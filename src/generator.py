@@ -90,7 +90,7 @@ SKIP_PATTERNS = [
     # 境外台 / 宗教台 / 明星点播（国内直播列表里没意义）
     re.compile(
         r'^HBO|^Discovery|^动物星球$|^半岛新闻$|^新加坡|^朝鲜中央台|'
-        r'^泰国ASTV|^Alabbassia|^龙祥时代$|^刘德华$|^BBS|^VOA',
+        r'^泰国ASTV|^Alabbassia|^龙祥时代$|^刘德华$|^王晶$|^BBS|^VOA',
         re.IGNORECASE
     ),
     # 影视片段（短视频平台）
