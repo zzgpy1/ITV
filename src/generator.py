@@ -207,6 +207,13 @@ class Generator:
         except Exception as e:
             logger.warning(f"本省完整包生成失败: {e}")
 
+        # 5) 站点首页（更新结果页）+ 结果日志
+        try:
+            from src.site import build_site
+            build_site(categorized)
+        except Exception as e:
+            logger.warning(f"站点首页生成失败: {e}")
+
     def _log_coverage(self, categorized) -> None:
         """打出央视/卫视覆盖缺口，方便一眼看出到底缺哪几个台"""
         names = [ch.get("name", "") for chs in categorized.values() for ch in chs]
