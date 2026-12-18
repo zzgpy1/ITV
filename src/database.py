@@ -231,6 +231,12 @@ class DatabaseCache:
         max_h = int(config.freeze_retest_max_hours)
         # 指数退避：2h -> 4h -> 8h ... 封顶 max_h
         hours = min(base * (2 ** max(0, fail_streak - 1)), max_h)
+        # 多次实测都拉不起来的地址，判定为永久失效：不再安排重测，省下每轮几百次必然超时的探测
+        dead_threshold = int(config.get("dead_source_threshold", 8))
+        if fail_streak >= dead_threshold and reason != "永久失效":
+            hours = 24 * 365 * 5
+            reason = "永久失效"
+            logger.info(f"⚰️ 源连续失败 {fail_streak} 次，拉黑不再检测: {url[:80]}")
         retest_after = (now + timedelta(hours=hours)).isoformat()
         await self._conn.execute('''
             INSERT OR REPLACE INTO frozen_sources (url, reason, frozen_at, retest_after, fail_streak)
@@ -304,15 +310,20 @@ class DatabaseCache:
         return row[0] if row else 0
 
     async def reset_toxic_frozen(self, threshold: int = 5000) -> int:
-        """冻结表异常膨胀（大量源被历史误冻结）时整表重置，避免持续丢失频道"""
+        """冻结表异常膨胀（大量源被历史误冻结）时整表重置，避免持续丢失频道。
+        但「永久失效」的黑名单必须保留：那是多轮实测确认过的死地址。"""
         if not self._conn: return 0
         total = await self.get_frozen_count()
         if total <= threshold:
             return 0
-        await self._conn.execute('DELETE FROM frozen_sources')
+        cursor = await self._conn.execute("SELECT COUNT(*) FROM frozen_sources WHERE reason = '永久失效'")
+        row = await cursor.fetchone()
+        dead = row[0] if row else 0
+        cursor = await self._conn.execute("DELETE FROM frozen_sources WHERE reason != '永久失效'")
+        deleted = cursor.rowcount or 0
         await self._conn.commit()
-        logger.warning(f"🧨 冻结表 {total} 条（超过 {threshold}），判定为历史误冻结，已整表重置")
-        return total
+        logger.warning(f"🧨 冻结表 {total} 条（超过 {threshold}），已重置误冻结 {deleted} 条，保留永久黑名单 {dead} 条")
+        return deleted
 
     async def cleanup_frozen(self) -> int:
         """清理长期未再失败的计数残留，保留仍在退避中的有效冻结"""
