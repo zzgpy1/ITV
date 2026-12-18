@@ -47,6 +47,7 @@ gate_segments: 3            # 连着拉几个分片
 gate_min_kbps: 200          # 吞吐下限（KB/s，200 ≈ 1.6Mbps）
 gate_max_ttfb_ms: 3000      # 首字节上限，超过就是点开转圈
 gate_top_per_channel: 2     # 每个台最多真播几个候选
+gate_priority_extra: 6      # 央视/卫视前两个候选全播不动时，再往后补测几个
 gate_read_bytes: 1572864    # 单段只读到 1.5MB 就够算吞吐了，省带宽
 download_chunk_size: 262144
 
