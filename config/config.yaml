@@ -4,9 +4,9 @@ data_dir: data
 output_dir: output
 
 # ========== 性能配置 ==========
-max_workers: 20
-timeout: 8
-http_timeout: 8
+max_workers: 40
+timeout: 6
+http_timeout: 6
 fetch_timeout: 20            # 单源拉取超时（秒），新增
 
 # ========== ffmpeg ==========
@@ -20,6 +20,7 @@ cache_raw_hours: 48
 cache_speed_hours: 24
 speed_history_days: 7            # 测速历史保留天数，超期自动清理
 candidate_stale_days: 30         # 候选池长期未提升的回收天数
+candidate_test_limit: 800        # 每轮最多测多少个候选源（按最久未检查轮转）
 
 # ========== 功能开关 ==========
 enable_demo_filter: true
