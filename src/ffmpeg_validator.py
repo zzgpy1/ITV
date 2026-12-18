@@ -100,7 +100,7 @@ async def validate_batch(channels: list) -> list:
     semaphore = asyncio.Semaphore(config.max_workers)
     async def validate_one(ch):
         async with semaphore:
-            result = await validate_with_ffprobe(ch["url"], config.timeout)
+            result = await validate_with_ffprobe(ch["url"], int(config.get("probe_timeout", config.timeout)))
             if result.get("valid"):
                 ch["video_codec"] = result.get("video_codec", "")
                 await db.save_probe_result(ch["url"], result)
