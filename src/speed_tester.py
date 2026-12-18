@@ -413,8 +413,12 @@ GATE_SEGMENTS = int(config.get("gate_segments", 3))
 GATE_MIN_KBPS = float(config.get("gate_min_kbps", 200))
 GATE_MAX_TTFB_MS = int(config.get("gate_max_ttfb_ms", 3000))
 GATE_TOP_PER_CHANNEL = int(config.get("gate_top_per_channel", 3))
+# 重点台（央视/卫视）多播几个候选：真实高码率的地址往往延迟不占优，只试前 3 个会白白错过
+GATE_PRIORITY_TOP = int(config.get("gate_priority_top", 8))
 # 央视/卫视这类重点频道：前几个候选播不动时，继续往后试几个（只在前面全失败时才花钱）
 GATE_PRIORITY_EXTRA = int(config.get("gate_priority_extra", 6))
+# 重点台全部候选都没过闸门时，保留排名最靠前的一条（标"备用"），保证台名不消失
+GATE_PRIORITY_FALLBACK = bool(config.get("gate_priority_fallback", True))
 PRIORITY_CHANNEL_RE = re.compile(r'cctv|央视|cgtn|cetv|卫视|电视', re.IGNORECASE)
 GATE_READ_LIMIT = int(config.get("gate_read_bytes", 1572864))   # 单段最多读多少，够量吞吐就停
 
@@ -521,16 +525,22 @@ async def apply_playback_gate(channels: list) -> list:
         groups.setdefault(ch.get("name", ""), []).append(ch)
 
     def _rank(items):
-        return sorted(items, key=lambda c: (c.get("latency", 9999),
-                                            -float(c.get("segment_kbps") or 0)))
+        # 吞吐优先、延迟次之：latency 只是“响应快”，不代表播得动；
+        # 以前按 latency 排前 N 个，容易整批都是“点开快、播两秒就卡”的地址。
+        def key(c):
+            kbps = float(c.get("segment_kbps") or 0)
+            return (0 if kbps > 0 else 1, -kbps, c.get("latency", 9999))
+        return sorted(items, key=key)
 
     picked = []
     remaining = {}
     for name, items in groups.items():
         ordered = _rank(items)
-        picked.extend(ordered[:GATE_TOP_PER_CHANNEL])
-        if PRIORITY_CHANNEL_RE.search(name or ""):
-            remaining[name] = ordered[GATE_TOP_PER_CHANNEL:]
+        priority = bool(PRIORITY_CHANNEL_RE.search(name or ""))
+        take = GATE_PRIORITY_TOP if priority else GATE_TOP_PER_CHANNEL
+        picked.extend(ordered[:take])
+        if priority:
+            remaining[name] = ordered[take:]
 
     sem = asyncio.Semaphore(int(getattr(config, "max_workers", 20)))
 
@@ -570,9 +580,30 @@ async def apply_playback_gate(channels: list) -> list:
                 passed.append(ch)
             logger.info(f"🎬 补测救回 {len(passed) - len(winners)} 个重点频道")
 
-    logger.info(f"🎬 流畅度闸门: {len(passed)}/{len(picked) + len(retry)} 通过"
-                f"（≥{GATE_MIN_KBPS:.0f}KB/s，首字节≤{GATE_MAX_TTFB_MS}ms，连拉{GATE_SEGMENTS}段）")
-    if passed:
-        kbps = sorted(c.get("kbps", 0) for c in passed)
+    # 第三轮：重点台兜底。央视/卫视的源大量是省级运营商内网/tsfile，云端 runner 拉不动，
+    # 但不代表用户家里拉不动。全部候选都没过闸门时保留一条（标备用），别让整台从列表里消失。
+    if GATE_PRIORITY_FALLBACK:
+        winners = {c.get("name") for c in passed}
+        rescued = 0
+        for name, items in groups.items():
+            if name in winners or not PRIORITY_CHANNEL_RE.search(name or ""):
+                continue
+            ordered = _rank(items)
+            if not ordered:
+                continue
+            ch = ordered[0]
+            ch["fallback"] = True
+            ch["smooth"] = False
+            passed.append(ch)
+            rescued += 1
+        if rescued:
+            logger.info(f"🎬 重点台兜底: {rescued} 个央视/卫视无源过闸门，保留排名第一的地址作备用")
+
+    smooth_n = sum(1 for c in passed if not c.get("fallback"))
+    logger.info(f"🎬 流畅度闸门: {smooth_n}/{len(picked) + len(retry)} 通过"
+                f"（≥{GATE_MIN_KBPS:.0f}KB/s，首字节≤{GATE_MAX_TTFB_MS}ms，连拉{GATE_SEGMENTS}段）"
+                f"，备用兜底 {len(passed) - smooth_n} 个")
+    if smooth_n:
+        kbps = sorted((c.get("kbps") or 0) for c in passed if not c.get("fallback"))
         logger.info(f"🎬 吞吐中位数 {kbps[len(kbps)//2]}KB/s，最低 {kbps[0]}KB/s")
     return passed
