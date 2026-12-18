@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# 运行日志（体积大、每轮变化，不入库）
+*.log
+output/*.log
+output/run.log*
+
+# 本地临时文件
+.DS_Store
+Thumbs.db
+
+# 运行期数据库（体积大且每轮变化，不入库；Actions 用 cache 保留状态）
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm

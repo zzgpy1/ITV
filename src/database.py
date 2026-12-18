@@ -1,0 +1,506 @@
+import aiosqlite
+import hashlib
+from datetime import datetime, timedelta
+from typing import Optional, Dict, List
+from pathlib import Path
+from src.config_loader import config
+from src.logger import logger
+
+
+class DatabaseCache:
+    _instance = None
+    _conn = None
+
+    def __new__(cls):
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
+
+    async def init(self):
+        if not config.database_enable:
+            return
+        try:
+            config.data_dir.mkdir(parents=True, exist_ok=True)
+            self._conn = await aiosqlite.connect(str(config.data_dir / "iptv_cache.db"))
+            await self._create_tables()
+            await self._migrate_from_blacklist()
+            logger.info(f"✅ 数据库缓存已启用: {config.data_dir / 'iptv_cache.db'}")
+        except Exception as e:
+            logger.warning(f"⚠️ 数据库初始化失败: {e}")
+            self._conn = None
+
+    async def _create_tables(self):
+        await self._conn.execute('''
+            CREATE TABLE IF NOT EXISTS channel_cache (
+                channel_key TEXT PRIMARY KEY,
+                name TEXT,
+                url TEXT,
+                latency INTEGER,
+                video_codec TEXT,
+                updated_at TIMESTAMP
+            )
+        ''')
+        await self._conn.execute('''
+            CREATE TABLE IF NOT EXISTS raw_cache (
+                url TEXT PRIMARY KEY,
+                content TEXT,
+                updated_at TIMESTAMP
+            )
+        ''')
+        await self._conn.execute('''
+            CREATE TABLE IF NOT EXISTS metadata (
+                key TEXT PRIMARY KEY,
+                value TEXT
+            )
+        ''')
+        # 冻结表（替代旧 blacklist）
+        await self._conn.execute('''
+            CREATE TABLE IF NOT EXISTS frozen_sources (
+                url TEXT PRIMARY KEY,
+                reason TEXT,
+                frozen_at TIMESTAMP,
+                retest_after TIMESTAMP,
+                fail_streak INTEGER DEFAULT 1
+            )
+        ''')
+        await self._conn.execute('''
+            CREATE TABLE IF NOT EXISTS speed_history (
+                channel_key TEXT,
+                url TEXT,
+                timestamp TIMESTAMP,
+                latency INTEGER,
+                success INTEGER,
+                PRIMARY KEY (channel_key, timestamp)
+            )
+        ''')
+        await self._conn.execute('''
+            CREATE TABLE IF NOT EXISTS candidate_pool (
+                channel_key TEXT PRIMARY KEY,
+                name TEXT,
+                url TEXT,
+                discovered_at TIMESTAMP,
+                last_check TIMESTAMP,
+                success_count INTEGER DEFAULT 0,
+                fail_count INTEGER DEFAULT 0,
+                avg_latency INTEGER DEFAULT 0,
+                status TEXT DEFAULT 'observing'
+            )
+        ''')
+        await self._conn.execute('''
+            CREATE TABLE IF NOT EXISTS ffprobe_cache (
+                url TEXT PRIMARY KEY,
+                valid INTEGER,
+                video_codec TEXT,
+                has_video INTEGER,
+                updated_at TIMESTAMP
+            )
+        ''')
+        await self._conn.execute('''
+            CREATE TABLE IF NOT EXISTS stable_sources (
+                channel_name TEXT PRIMARY KEY,
+                url TEXT,
+                latency INTEGER,
+                video_codec TEXT,
+                is_fixed INTEGER DEFAULT 0,
+                auto_optimize INTEGER DEFAULT 1,
+                promoted_at TIMESTAMP,
+                last_verified TIMESTAMP,
+                fail_count INTEGER DEFAULT 0,
+                status TEXT DEFAULT 'active'
+            )
+        ''')
+        await self._conn.execute('CREATE INDEX IF NOT EXISTS idx_channel_cache_updated ON channel_cache(updated_at)')
+        await self._conn.execute('CREATE INDEX IF NOT EXISTS idx_speed_history_key_time ON speed_history(channel_key, timestamp)')
+        await self._conn.execute('CREATE INDEX IF NOT EXISTS idx_candidate_status ON candidate_pool(status)')
+        await self._conn.execute('CREATE INDEX IF NOT EXISTS idx_stable_channel ON stable_sources(channel_name)')
+        await self._conn.execute('CREATE INDEX IF NOT EXISTS idx_frozen_retest ON frozen_sources(retest_after)')
+        await self._conn.commit()
+
+    async def _migrate_from_blacklist(self):
+        """若存在旧 blacklist 表，迁移到 frozen_sources 后删除"""
+        try:
+            cursor = await self._conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='blacklist'"
+            )
+            row = await cursor.fetchone()
+            await cursor.close()
+            if not row:
+                return
+            # 迁移
+            await self._conn.execute('''
+                INSERT OR IGNORE INTO frozen_sources (url, reason, frozen_at, retest_after, fail_streak)
+                SELECT url, COALESCE(reason, 'migrated'), COALESCE(added_at, ?), ?, COALESCE(fail_count, 1)
+                FROM blacklist
+            ''', (datetime.now().isoformat(), datetime.now().isoformat()))
+            await self._conn.execute('DROP TABLE blacklist')
+            await self._conn.commit()
+            logger.info("🔁 已将旧 blacklist 表迁移至 frozen_sources")
+        except Exception as e:
+            logger.warning(f"迁移 blacklist 失败: {e}")
+
+    # ------- 原始缓存 -------
+    async def get_raw_source(self, url: str) -> Optional[str]:
+        if not self._conn: return None
+        cursor = await self._conn.execute('SELECT content, updated_at FROM raw_cache WHERE url = ?', (url,))
+        row = await cursor.fetchone()
+        await cursor.close()
+        if row and datetime.now() - datetime.fromisoformat(row[1]) < timedelta(hours=config.cache_raw_hours):
+            return row[0]
+        return None
+
+    async def set_raw_source(self, url: str, content: str):
+        if not self._conn: return
+        await self._conn.execute('INSERT OR REPLACE INTO raw_cache (url, content, updated_at) VALUES (?,?,?)',
+                                 (url, content, datetime.now().isoformat()))
+        await self._conn.commit()
+
+    # ------- 测速缓存 -------
+    async def get_speed_result(self, channel_key: str, max_age_hours: int = None) -> Optional[Dict]:
+        if not self._conn: return None
+        cursor = await self._conn.execute(
+            'SELECT name, url, latency, video_codec, updated_at FROM channel_cache WHERE channel_key = ?', (channel_key,))
+        row = await cursor.fetchone()
+        await cursor.close()
+        if row:
+            age_limit = max_age_hours if max_age_hours is not None else config.cache_speed_hours
+            if datetime.now() - datetime.fromisoformat(row[4]) < timedelta(hours=age_limit):
+                return {"name": row[0], "url": row[1], "latency": row[2], "video_codec": row[3]}
+        return None
+
+    async def set_speed_result(self, channel_key: str, channel_data: Dict):
+        if not self._conn: return
+        await self._conn.execute('''INSERT OR REPLACE INTO channel_cache (channel_key, name, url, latency, video_codec, updated_at)
+                                    VALUES (?,?,?,?,?,?)''',
+                                 (channel_key, channel_data.get("name",""), channel_data.get("url",""),
+                                  channel_data.get("latency",9999), channel_data.get("video_codec",""),
+                                  datetime.now().isoformat()))
+        await self._conn.commit()
+
+    async def save_speed_results(self, channels: List[Dict]):
+        """批量写入测速缓存（key 与 channel_key() 保持一致，统一走 md5）"""
+        if not self._conn or not channels: return
+        now = datetime.now().isoformat()
+        data = [(channel_key(ch.get("name", ""), ch.get("url", "")), ch.get("name",""), ch.get("url",""),
+                 ch.get("latency",9999), ch.get("video_codec",""), now) for ch in channels if ch.get("url")]
+        if not data:
+            return
+        await self._conn.executemany('''INSERT OR REPLACE INTO channel_cache VALUES (?,?,?,?,?,?)''', data)
+        await self._conn.commit()
+
+    # ------- 历史数据保留策略 -------
+    async def cleanup_speed_history(self, keep_days: int = 7) -> int:
+        """清理超过保留期的测速历史，避免 speed_history 无限膨胀"""
+        if not self._conn: return 0
+        cutoff = (datetime.now() - timedelta(days=keep_days)).isoformat()
+        cursor = await self._conn.execute('DELETE FROM speed_history WHERE timestamp < ?', (cutoff,))
+        await self._conn.commit()
+        deleted = cursor.rowcount or 0
+        if deleted > 0:
+            logger.info(f"🧹 清理 {deleted} 条过期测速历史（保留 {keep_days} 天）")
+        return deleted
+
+    async def cleanup_candidate_pool(self, stale_days: int = 30) -> int:
+        """回收长期未被提升的僵尸候选，避免候选池只进不出"""
+        if not self._conn: return 0
+        cutoff = (datetime.now() - timedelta(days=stale_days)).isoformat()
+        cursor = await self._conn.execute(
+            "DELETE FROM candidate_pool WHERE status = 'stable' AND COALESCE(last_check, discovered_at) < ?",
+            (cutoff,)
+        )
+        await self._conn.commit()
+        deleted = cursor.rowcount or 0
+        if deleted > 0:
+            logger.info(f"🧹 回收 {deleted} 个长期未提升的候选源（>{stale_days} 天）")
+        return deleted
+
+    # ------- 冻结机制 -------
+    async def freeze_source(self, url: str, reason: str = "连续失败", fail_streak: int = None):
+        """冻结一个源，按失败次数指数退避计算 retest_after"""
+        if not self._conn: return
+        now = datetime.now()
+        if fail_streak is None:
+            cursor = await self._conn.execute('SELECT fail_streak FROM frozen_sources WHERE url = ?', (url,))
+            row = await cursor.fetchone()
+            await cursor.close()
+            fail_streak = (row[0] if row else 0) + 1
+        base = int(config.freeze_retest_hours)
+        max_h = int(config.freeze_retest_max_hours)
+        # 指数退避：2h -> 4h -> 8h ... 封顶 max_h
+        hours = min(base * (2 ** max(0, fail_streak - 1)), max_h)
+        retest_after = (now + timedelta(hours=hours)).isoformat()
+        await self._conn.execute('''
+            INSERT OR REPLACE INTO frozen_sources (url, reason, frozen_at, retest_after, fail_streak)
+            VALUES (?, ?, ?, ?, ?)
+        ''', (url, reason, now.isoformat(), retest_after, fail_streak))
+        await self._conn.commit()
+
+    async def unfreeze_source(self, url: str):
+        if not self._conn: return
+        await self._conn.execute('DELETE FROM frozen_sources WHERE url = ?', (url,))
+        await self._conn.commit()
+
+    async def is_frozen(self, url: str) -> bool:
+        """是否处于冻结状态：需要同时满足「连续失败达到阈值」与「冷却期未结束」"""
+        if not self._conn: return False
+        cursor = await self._conn.execute('SELECT retest_after, fail_streak FROM frozen_sources WHERE url = ?', (url,))
+        row = await cursor.fetchone()
+        await cursor.close()
+        if not row: return False
+        retest_after, fail_streak = row[0], (row[1] or 0)
+        if fail_streak < int(config.max_retry_before_blacklist):
+            # 未达阈值，仅处于计数阶段，允许继续参与测速
+            return False
+        try:
+            return datetime.now() < datetime.fromisoformat(retest_after)
+        except Exception:
+            return False
+
+    async def get_sources_to_retest(self, limit: int = 2000) -> List[str]:
+        """获取到期可重测的冻结源 URL 列表"""
+        if not self._conn: return []
+        now = datetime.now().isoformat()
+        cursor = await self._conn.execute(
+            'SELECT url FROM frozen_sources WHERE retest_after <= ? LIMIT ?', (now, limit)
+        )
+        rows = await cursor.fetchall()
+        await cursor.close()
+        return [r[0] for r in rows]
+
+    async def increment_fail_count(self, url: str) -> int:
+        """兼容旧接口，返回当前连续失败次数（冻结表内）"""
+        if not self._conn: return 0
+        cursor = await self._conn.execute('SELECT fail_streak FROM frozen_sources WHERE url = ?', (url,))
+        row = await cursor.fetchone()
+        await cursor.close()
+        if row:
+            new = row[0] + 1
+            await self.freeze_source(url, "连续失败", new)
+            return new
+        # 首次失败也写入，用于计数
+        await self.freeze_source(url, "首次失败", 1)
+        return 1
+
+    async def get_frozen_count(self) -> int:
+        if not self._conn: return 0
+        cursor = await self._conn.execute('SELECT COUNT(*) FROM frozen_sources')
+        row = await cursor.fetchone()
+        await cursor.close()
+        return row[0] if row else 0
+
+    async def cleanup_frozen(self) -> int:
+        """清理长期未再失败的计数残留，保留仍在退避中的有效冻结"""
+        if not self._conn: return 0
+        # 仅清理 fail_streak 未达阈值、且最后失败时间已超过保留期的记录
+        cutoff = (datetime.now() - timedelta(days=7)).isoformat()
+        cursor = await self._conn.execute(
+            'DELETE FROM frozen_sources WHERE fail_streak < ? AND COALESCE(frozen_at, retest_after) < ?',
+            (config.max_retry_before_blacklist, cutoff)
+        )
+        await self._conn.commit()
+        deleted = cursor.rowcount or 0
+        if deleted > 0:
+            logger.info(f"🧹 清理 {deleted} 条过期的失败计数记录")
+        return deleted
+
+    # 兼容旧方法名
+    async def add_to_blacklist(self, url: str, reason: str = "多次失败"):
+        await self.freeze_source(url, reason)
+
+    async def is_blacklisted(self, url: str) -> bool:
+        return await self.is_frozen(url)
+
+    async def get_blacklist_count(self) -> int:
+        return await self.get_frozen_count()
+
+    async def cleanup_blacklist(self) -> int:
+        return await self.cleanup_frozen()
+
+    # ------- 候选池 -------
+    async def add_to_candidate(self, channel_key: str, name: str, url: str, latency: int = 0):
+        """加入候选池；已存在时保留累计计数，只刷新状态与延迟"""
+        if not self._conn: return
+        now = datetime.now().isoformat()
+        await self._conn.execute('''
+            INSERT INTO candidate_pool
+                (channel_key, name, url, discovered_at, last_check, success_count, fail_count, avg_latency, status)
+            VALUES (?,?,?,?,?,0,0,?,'observing')
+            ON CONFLICT(channel_key) DO UPDATE SET
+                name = CASE WHEN excluded.name <> '' THEN excluded.name ELSE candidate_pool.name END,
+                url = CASE WHEN excluded.url <> '' THEN excluded.url ELSE candidate_pool.url END,
+                last_check = excluded.last_check,
+                avg_latency = CASE WHEN excluded.avg_latency > 0 THEN excluded.avg_latency ELSE candidate_pool.avg_latency END
+        ''', (channel_key, name, url, now, now, latency))
+        await self._conn.commit()
+
+    async def update_candidate_latency(self, channel_key: str, latency: int, success: bool):
+        if not self._conn: return
+        cursor = await self._conn.execute('SELECT success_count, fail_count, avg_latency FROM candidate_pool WHERE channel_key = ?', (channel_key,))
+        row = await cursor.fetchone()
+        await cursor.close()
+        if row:
+            sc, fc, avg = row[0] or 0, row[1] or 0, row[2] or 0
+            if success:
+                sc += 1
+                avg = (avg * (sc - 1) + latency) // sc if sc > 0 else latency
+            else:
+                fc += 1
+            total = sc + fc
+            rate = (sc / total) if total else 0.0
+            min_success = int(config.get("candidate_min_success", 3))
+            min_rate = float(config.get("candidate_min_success_rate", 0.5))
+            max_latency = int(config.get("candidate_max_latency", 3000))
+            status = 'stable' if (sc >= min_success and rate >= min_rate and 0 < avg <= max_latency) else 'observing'
+            await self._conn.execute('''UPDATE candidate_pool SET success_count=?, fail_count=?, avg_latency=?, last_check=?, status=?
+                                        WHERE channel_key=?''', (sc, fc, avg, datetime.now().isoformat(), status, channel_key))
+        else:
+            if success:
+                await self.add_to_candidate(channel_key, '', '', latency)
+        await self._conn.commit()
+
+    async def get_candidate_stats_batch(self) -> Dict[str, Dict]:
+        if not self._conn: return {}
+        cursor = await self._conn.execute('SELECT channel_key, success_count, fail_count, avg_latency FROM candidate_pool')
+        rows = await cursor.fetchall()
+        return {r[0]: {'success': r[1], 'fail': r[2], 'avg': r[3]} for r in rows}
+
+    async def get_candidates_for_promotion(self, limit: int = 500) -> List[Dict]:
+        if not self._conn: return []
+        cursor = await self._conn.execute('''SELECT channel_key, name, url, avg_latency, success_count, fail_count
+                                             FROM candidate_pool WHERE status = 'stable' AND fail_count < 3
+                                             ORDER BY last_check ASC LIMIT ?''', (limit,))
+        rows = await cursor.fetchall()
+        await cursor.close()
+        return [{'key': r[0], 'name': r[1], 'url': r[2], 'latency': r[3], 'success': r[4], 'fail': r[5]} for r in rows]
+
+    async def touch_candidate(self, channel_key: str):
+        """刷新候选的检查时间，用于提升阶段的公平轮转"""
+        if not self._conn: return
+        await self._conn.execute('UPDATE candidate_pool SET last_check = ? WHERE channel_key = ?',
+                                 (datetime.now().isoformat(), channel_key))
+        await self._conn.commit()
+
+    # ------- 速度历史 -------
+    async def save_speed_history(self, channel_key: str, url: str, latency: int, success: bool):
+        if not self._conn: return
+        await self._conn.execute('INSERT OR REPLACE INTO speed_history (channel_key, url, timestamp, latency, success) VALUES (?,?,?,?,?)',
+                                 (channel_key, url, datetime.now().isoformat(), latency, 1 if success else 0))
+        await self._conn.commit()
+
+    async def get_speed_history(self, channel_key: str, days: int = 30) -> List[Dict]:
+        if not self._conn: return []
+        cutoff = (datetime.now() - timedelta(days=days)).isoformat()
+        cursor = await self._conn.execute('SELECT timestamp, latency, success FROM speed_history WHERE channel_key = ? AND timestamp > ? ORDER BY timestamp ASC',
+                                          (channel_key, cutoff))
+        rows = await cursor.fetchall()
+        return [{'timestamp': r[0], 'latency': r[1], 'success': r[2]} for r in rows]
+
+    # ------- 稳定源 -------
+    async def get_stable_source(self, channel_name: str) -> Optional[Dict]:
+        if not self._conn: return None
+        cursor = await self._conn.execute('SELECT * FROM stable_sources WHERE channel_name = ?', (channel_name,))
+        row = await cursor.fetchone()
+        await cursor.close()
+        if row:
+            return {
+                'channel_name': row[0], 'url': row[1], 'latency': row[2], 'video_codec': row[3],
+                'is_fixed': bool(row[4]), 'auto_optimize': bool(row[5]), 'promoted_at': row[6],
+                'last_verified': row[7], 'fail_count': row[8], 'status': row[9]
+            }
+        return None
+
+    async def upsert_stable_source(self, channel_name: str, url: str, latency: int, video_codec: str = '',
+                                   is_fixed: bool = False, auto_optimize: bool = True):
+        if not self._conn: return
+        await self._conn.execute('''INSERT OR REPLACE INTO stable_sources
+                                    (channel_name, url, latency, video_codec, is_fixed, auto_optimize, promoted_at, last_verified, fail_count, status)
+                                    VALUES (?,?,?,?,?,?,?,?,?,?)''',
+                                 (channel_name, url, latency, video_codec, 1 if is_fixed else 0, 1 if auto_optimize else 0,
+                                  datetime.now().isoformat(), datetime.now().isoformat(), 0, 'active'))
+        await self._conn.commit()
+
+    async def delete_stable_source(self, channel_name: str):
+        if not self._conn: return
+        await self._conn.execute('DELETE FROM stable_sources WHERE channel_name = ?', (channel_name,))
+        await self._conn.commit()
+
+    async def get_all_stable_sources(self) -> Dict[str, Dict]:
+        if not self._conn: return {}
+        cursor = await self._conn.execute('SELECT * FROM stable_sources')
+        rows = await cursor.fetchall()
+        result = {}
+        for row in rows:
+            result[row[0]] = {
+                'url': row[1], 'latency': row[2], 'video_codec': row[3],
+                'is_fixed': bool(row[4]), 'auto_optimize': bool(row[5]),
+                'promoted_at': row[6], 'last_verified': row[7],
+                'fail_count': row[8], 'status': row[9]
+            }
+        return result
+
+    async def update_stable_status(self, channel_name: str, fail_count: int = None, status: str = None):
+        if not self._conn: return
+        updates, params = [], []
+        if fail_count is not None:
+            updates.append("fail_count=?")
+            params.append(fail_count)
+        if status is not None:
+            updates.append("status=?")
+            params.append(status)
+        if not updates: return
+        updates.append("last_verified=?")
+        params.append(datetime.now().isoformat())
+        params.append(channel_name)
+        await self._conn.execute(f"UPDATE stable_sources SET {','.join(updates)} WHERE channel_name = ?", params)
+        await self._conn.commit()
+
+    # ------- FFprobe缓存 -------
+    async def get_cached_probe_result(self, url: str) -> Optional[Dict]:
+        try:
+            cursor = await self._conn.execute('SELECT valid, video_codec, has_video, updated_at FROM ffprobe_cache WHERE url = ?', (url,))
+            row = await cursor.fetchone()
+            if row and datetime.now() - datetime.fromisoformat(row[3]) < timedelta(hours=config.ffprobe_cache_hours):
+                return {"valid": bool(row[0]), "video_codec": row[1], "has_video": bool(row[2])}
+        except: pass
+        return None
+
+    async def save_probe_result(self, url: str, result: dict):
+        try:
+            await self._conn.execute('INSERT OR REPLACE INTO ffprobe_cache (url, valid, video_codec, has_video, updated_at) VALUES (?,?,?,?,?)',
+                                     (url, 1 if result.get("valid") else 0, result.get("video_codec",""), 1 if result.get("has_video") else 0, datetime.now().isoformat()))
+            await self._conn.commit()
+        except: pass
+
+    async def close(self):
+        if self._conn:
+            await self._conn.close()
+            self._conn = None
+
+    async def vacuum(self) -> bool:
+        """大批量删除后回收磁盘空间（VACUUM 必须在事务之外执行）"""
+        if not self._conn: return False
+        try:
+            await self._conn.commit()
+            await self._conn.execute('VACUUM')
+            await self._conn.commit()
+            logger.info("🗜️ 数据库已压缩（VACUUM）")
+            return True
+        except Exception as e:
+            logger.warning(f"数据库压缩失败: {e}")
+            return False
+
+
+_db_cache = None
+
+
+async def get_db_cache() -> DatabaseCache:
+    global _db_cache
+    if _db_cache is None:
+        _db_cache = DatabaseCache()
+        await _db_cache.init()
+    elif _db_cache._conn is None:
+        await _db_cache.init()
+    return _db_cache
+
+
+def channel_key(name: str, url: str) -> str:
+    return hashlib.md5(f"{name}|{url}".encode()).hexdigest()
