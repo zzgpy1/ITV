@@ -303,8 +303,18 @@ class DatabaseCache:
         await cursor.close()
         return row[0] if row else 0
 
-    async def cleanup_frozen(self) -> int:
-        """清理长期未再失败的计数残留，保留仍在退避中的有效冻结"""
+    async def reset_toxic_frozen(self, threshold: int = 5000) -> int:
+        """冻结表异常膨胀（大量源被历史误冻结）时整表重置，避免持续丢失频道"""
+        if not self._conn: return 0
+        total = await self.get_frozen_count()
+        if total <= threshold:
+            return 0
+        await self._conn.execute('DELETE FROM frozen_sources')
+        await self._conn.commit()
+        logger.warning(f"🧨 冻结表 {total} 条（超过 {threshold}），判定为历史误冻结，已整表重置")
+        return total
+
+    async def cleanup_frozen(self) -> int:        """清理长期未再失败的计数残留，保留仍在退避中的有效冻结"""
         if not self._conn: return 0
         # 仅清理 fail_streak 未达阈值、且最后失败时间已超过保留期的记录
         cutoff = (datetime.now() - timedelta(days=7)).isoformat()
