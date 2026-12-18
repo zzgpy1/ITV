@@ -102,7 +102,11 @@ def match_channel_name(channel_name: str, demo_name: str) -> bool:
     cctv_pattern = re.compile(r'cctv[-\s]*(\d+(?:k)?)', re.IGNORECASE)
     m1 = cctv_pattern.search(channel_name)
     m2 = cctv_pattern.search(demo_name)
-    if m1 and m2 and m1.group(1).lower() == m2.group(1).lower():
+    if m1 and m2:
+        # 两边都是央视台：只看编号，编号不同就直接判不匹配。
+        # 否则后面的“双向包含”会让 demo 的 CCTV-1 抢走 CCTV-10 / CCTV-12 这类频道。
+        if m1.group(1).lower() != m2.group(1).lower():
+            return False
         num = m1.group(1).lower()
         # CCTV-5 与 CCTV-5+ 区分
         if num == "5":
