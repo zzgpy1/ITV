@@ -127,7 +127,7 @@ class IPTVOrchestrator:
                     if await self.stable_manager.promote_candidate(obs.channel_name, obs.url, obs.avg_latency, ""):
                         promoted += 1
                         await self.candidate_observer.mark_promoted(obs.source_key)
-                        logger.info(f"📌 已提升: {obs.channel_name}")
+                        logger.debug(f"📌 已提升: {obs.channel_name}")
                 self.stats["total_promoted"] += promoted
                 logger.info(f"✅ 提升阶段完成: {promoted} 个源被提升")
                 return promoted
@@ -149,7 +149,7 @@ class IPTVOrchestrator:
                 if await self.stable_manager.promote_candidate(name, url, latency, ""):
                     promoted += 1
                     await self.candidate_observer.mark_promoted(row['key'])
-                    logger.info(f"📌 已提升: {name}")
+                    logger.debug(f"📌 已提升: {name}")
             self.stats["total_promoted"] += promoted
             logger.info(f"✅ 提升阶段完成: {promoted} 个源被提升")
             return promoted
