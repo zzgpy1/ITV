@@ -7,7 +7,8 @@ output_dir: output
 max_workers: 40
 timeout: 6
 http_timeout: 6
-host_dead_threshold: 99       # 同一主机连续失败几次，本轮直接跳过该主机其余地址
+host_dead_threshold: 3       # 同一主机连续失败几次，本轮直接跳过该主机其余地址
+fail_count_interval_minutes: 30   # 同一地址 30 分钟内重复失败不叠加计数，避免连续几轮误冻结
 fetch_timeout: 20            # 单源拉取超时（秒），新增
 
 # ========== ffmpeg ==========
@@ -40,7 +41,7 @@ max_sources_per_channel: 3
 # ========== 测速与黑名单（冻结机制） ==========
 max_retry_before_blacklist: 3        # 连续失败 N 次触发冻结
 freeze_retest_hours: 2                # 冻结后首次重测间隔（小时）
-freeze_retest_max_hours: 24           # 冻结重测最大间隔（小时）
+freeze_retest_max_hours: 6           # 冻结重测最大间隔（小时）
 slow_speed_threshold: 3000
 download_chunk_size: 262144
 
