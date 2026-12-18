@@ -87,6 +87,12 @@ SKIP_PATTERNS = [
     ),
     # 影视解说（短视频内容，不是直播频道）
     re.compile(r'^解说[_\-\s·]|^.*侃电影$|^.*看电影$|^.*说电影$|^.*说剧$'),
+    # 境外台 / 宗教台 / 明星点播（国内直播列表里没意义）
+    re.compile(
+        r'^HBO|^Discovery|^动物星球$|^半岛新闻$|^新加坡|^朝鲜中央台|'
+        r'^泰国ASTV|^Alabbassia|^龙祥时代$|^刘德华$|^BBS|^VOA',
+        re.IGNORECASE
+    ),
     # 影视片段（短视频平台）
     re.compile(r'倩女幽魂|龙门飞甲|飞碟之谜'),
     # 景区/风景直播
@@ -172,6 +178,7 @@ class Generator:
         categorized = self._categorize_by_demo(channels, demo_order)
 
         # 3) 输出：只保留 tv.m3u 与 tv.txt
+        self._log_coverage(categorized)
         self._generate_m3u(categorized, output_dir / "tv.m3u")
         self._generate_txt(categorized, output_dir / "tv.txt")
         # 清理历史遗留的多余产物，避免旧文件一直被提交
@@ -183,6 +190,36 @@ class Generator:
             except Exception:
                 pass
         logger.info("✅ 输出文件已生成（tv.m3u / tv.txt）")
+
+    def _log_coverage(self, categorized) -> None:
+        """打出央视/卫视覆盖缺口，方便一眼看出到底缺哪几个台"""
+        names = [ch.get("name", "") for chs in categorized.values() for ch in chs]
+        blob = " | ".join(names)
+
+        cctv_targets = [str(i) for i in range(1, 18)] + ["5+"]
+        cctv_missing = []
+        for num in cctv_targets:
+            if num == "5+":
+                pat = r'cctv[-\s]*5\s*\+'
+            else:
+                pat = rf'cctv[-\s]*{num}(?!\d|\+|欧洲|美洲|欧|美)'
+            if not re.search(pat, blob, re.IGNORECASE):
+                cctv_missing.append(f"CCTV-{num}")
+        cctv_have = len(cctv_targets) - len(cctv_missing)
+
+        sat_targets = list(PROVINCES)
+        sat_missing = [f"{p}卫视" for p in sat_targets
+                       if not re.search(rf'{p}\s*卫视|{p}\s*TV', blob, re.IGNORECASE)]
+        sat_have = len(sat_targets) - len(sat_missing)
+
+        logger.info(
+            f"📋 覆盖检查: 央视 {cctv_have}/{len(cctv_targets)}"
+            + (f"（缺 {', '.join(cctv_missing)}）" if cctv_missing else "")
+        )
+        logger.info(
+            f"📋 覆盖检查: 卫视 {sat_have}/{len(sat_targets)}"
+            + (f"（缺 {', '.join(sat_missing)}）" if sat_missing else "")
+        )
 
     def _flatten(self, categorized) -> List[Dict]:
         """把分类结果摊平为频道列表，并补上 group_title"""
