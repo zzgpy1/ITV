@@ -162,6 +162,39 @@ CCTV_FIXED_SOURCES = {
 - `set_fixed_source(name, url, auto_optimize=True)` — 允许系统挑更快的备源替换。
 - `auto_optimize=False` — 锁定该源，任何候选都不许顶替。
 
+### 两类固定源，别混用
+
+| 类型 | 变量 | 怎么进的输出 | 适用场景 |
+| --- | --- | --- | --- |
+| 候选固定源 | `CCTV_FIXED_SOURCES` | 每个地址都进测速队列，**本轮实测通过**才用 | 公网源，谁都能测 |
+| 国内直连源 | `CCTV_TRUSTED_SOURCES` | 不测速、直接锁定写入 | 只有国内网络能连的地址 |
+
+为什么要有第二类：GitHub Actions 的 runner 跑在海外机房，**它测通的源你家里不一定能播，它测不通的源你家里反而很顺**。央视这种受地域策略影响的频道尤其明显。`CCTV_TRUSTED_SOURCES` 里的地址是在国内家宽上逐条实拉分片验证过的，所以直接锁定、不交给云端判死活。
+
+```python
+# 序号即频道：0001~0015 对应 CCTV-1~15
+_TSFILE = "http://{host}/tsfile/live/{idx:04d}_1.m3u8?key=txiptv&playlive=1&authid=0"
+```
+
+换台或失效时，重跑 `tools/check_playable.py` 复验，把新地址填进这张表即可。
+
+---
+
+## 🩺 本地可播性体检
+
+输出的频道是「GitHub 机房测通」，不等于「你家能播」。这份脚本在你的电脑 / NAS 上按你家的网络再判一次：
+
+```bash
+python tools/check_playable.py                              # 检查本地 output/tv.m3u
+python tools/check_playable.py https://你的域名/output/tv.m3u  # 检查线上清单
+```
+
+- 判定：播放列表能拉到 → 顺着 m3u8 最多下钻 2 层 → 真的拉到一个分片，且分片不是网页、不是又一个 m3u8。
+- 输出：`output/tv_local.m3u`（只留能播的）、`output/tv_local.txt`、`output/check_report.txt`（逐条原因）。
+- 纯标准库，无第三方依赖，可直接扔进 NAS 的定时任务。
+
+电视端 / 播放器优先挂 `tv_local.m3u`，`tv.m3u` 当全集兜底。
+
 ---
 
 ## 📋 自定义频道顺序
@@ -277,6 +310,9 @@ ITV/
 │  ├─ stable/              # 稳定源管理
 │  ├─ source_pool/         # 新源发现
 │  └─ database.py          # SQLite 状态库
+├─ tools/
+│  ├─ check_playable.py    # 本地网络可播性体检 → tv_local.m3u
+│  └─ sdt_probe.py         # 读 TS 流节目名，核对频道序号映射
 ├─ output/                 # tv.m3u、tv.txt
 └─ data/                   # 运行期状态（不入库）
 ```
