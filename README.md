@@ -188,14 +188,14 @@ _TSFILE = "http://{host}/tsfile/live/{idx:04d}_1.m3u8?key=txiptv&playlive=1&auth
 - 量两个指标：**首字节时间**（点开要不要等）和**吞吐**（播起来会不会卡）；
 - 首字节超过 `gate_max_ttfb_ms` 或吞吐低于 `gate_min_kbps` 的，直接不进输出。
 
-`yaml
+```yaml
 gate_enable: true
 gate_segments: 3          # 连着拉几个分片
 gate_min_kbps: 200        # 吞吐下限（KB/s，约 1.6Mbps）
 gate_max_ttfb_ms: 3000    # 首字节上限，超过就是点开转圈
 gate_top_per_channel: 2   # 每个台最多真播几个候选，省时间
 gate_read_bytes: 1572864  # 单段读这么多就够算吞吐
-`
+```
 
 日志会给出通过率、吞吐中位数与最低值，方便判断是否要调阈值。
 
@@ -205,19 +205,19 @@ gate_read_bytes: 1572864  # 单段读这么多就够算吞吐
 
 GitHub 的 runner 在海外机房，它测通 ≠ 你家能播，它测死 ≠ 你家不能播，央视这类受地域策略影响的频道差别最大。
 
-**解法：给 runner 一个国内出口代理。** 在仓库 Settings → Secrets and variables → Actions 新建 Secret IPTV_PROXY：
+**解法：给 runner 一个国内出口代理。** 在仓库 `Settings → Secrets and variables → Actions` 新建 Secret `IPTV_PROXY`：
 
-`	ext
+```text
 http://用户名:密码@国内代理地址:端口
-`
+```
 
 设置后，采集、测速、流畅度闸门全部走这个出口，测出来的首字节与吞吐就接近你家的真实观感，输出可以直接信。本地 Docker 部署同理：
 
-`ash
+```bash
 docker run --rm -e IPTV_PROXY=http://user:pass@host:port ...
-`
+```
 
-没设代理时，CCTV_TRUSTED_SOURCES 里那批国内直连源会直接锁定进输出（日志标注「未经云端验证」），因为它们从海外机房测不到。
+没设代理时，`CCTV_TRUSTED_SOURCES` 里那批国内直连源会直接锁定进输出（日志标注「未经云端验证」），因为它们从海外机房测不到。
 
 ---
 
