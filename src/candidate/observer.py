@@ -66,7 +66,7 @@ class CandidateObserver:
                 await self.db._conn.execute('UPDATE candidate_pool SET status = ? WHERE channel_key = ?', ('stable', key))
                 await self.db._conn.commit()
                 stable_results.append(obs)
-                logger.info(f"✅ 候选源稳定: {name} (成功率 {obs.success_rate:.2%}, 延迟 {obs.avg_latency}ms)")
+                logger.debug(f"✅ 候选源稳定: {name} (成功率 {obs.success_rate:.2%}, 延迟 {obs.avg_latency}ms)")
             processed += 1
             if processed % 100 == 0:
                 logger.info(f"  📊 观察进度: {processed}/{len(keys)}，稳定 {len(stable_results)} 个")
