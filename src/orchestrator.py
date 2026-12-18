@@ -66,7 +66,8 @@ class IPTVOrchestrator:
             cursor = await self.db._conn.execute(
                 """SELECT channel_key, name, url FROM candidate_pool
                    WHERE status = 'observing' AND COALESCE(fail_count, 0) < 2
-                   ORDER BY COALESCE(last_check, discovered_at) ASC
+                   ORDER BY (CASE WHEN COALESCE(success_count, 0) > 0 THEN 0 ELSE 1 END),
+                            COALESCE(last_check, discovered_at) ASC
                    LIMIT ?""",
                 (limit,)
             )
@@ -99,6 +100,16 @@ class IPTVOrchestrator:
             logger.warning(f"⚠️ 候选源测速失败，跳过本阶段: {e}")
             return
         logger.info(f"✅ 测速完成: {len(valid_channels)}/{len(channels_dict)} 个有效")
+        # 被同主机去重/冻结跳过、以及失败的候选，也要推进 last_check，
+        # 不然它们每轮都排在「最久未检查」队头，后面的候选永远轮不到，稳定池就涨不起来。
+        try:
+            valid_keys = {c.get("source_key") for c in valid_channels if isinstance(c, dict)}
+            stale = [k for k in channels_dict if k not in valid_keys]
+            if stale:
+                await self.db.touch_candidates(stale)
+                logger.info(f"🔁 本轮未通过/未测的候选已推后轮转: {len(stale)} 个")
+        except Exception as e:
+            logger.warning(f"⚠️ 候选轮转推进失败: {e}")
         # 注意：这里只负责测速与计数（update_candidate_latency 会按阈值标记 stable），
         # 真正的提升统一交给 promote_phase，避免「测一次就上线」绕过成功率门槛。
 
