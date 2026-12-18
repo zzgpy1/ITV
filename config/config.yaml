@@ -7,7 +7,7 @@ output_dir: output
 max_workers: 40
 timeout: 6
 http_timeout: 6
-host_dead_threshold: 2       # 同一主机连续失败几次，本轮直接跳过该主机其余地址
+host_dead_threshold: 3       # 同一主机连续失败几次，本轮直接跳过该主机其余地址
 fetch_timeout: 20            # 单源拉取超时（秒），新增
 
 # ========== ffmpeg ==========
