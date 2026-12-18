@@ -77,7 +77,7 @@ jobs:
           DATABASE_ENABLE: true
           FFMPEG_ENABLE: true
           FFMPEG_MODE: deep
-          MAX_WORKERS: 40
+          MAX_WORKERS: 24
           # 有国内出口代理就填仓库 Secret IPTV_PROXY（http://user:pass@host:port），
           # 采集、测速、流畅度闸门都会走它，测出来的结果才等于你家的实际观感
           IPTV_PROXY: ${{ secrets.IPTV_PROXY }}
