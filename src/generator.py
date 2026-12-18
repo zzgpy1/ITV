@@ -80,11 +80,13 @@ SKIP_PATTERNS = [
     re.compile(r'^(电视剧|动漫|综艺|纪录片)_'),
     # 服务端/负载均衡的内部频道（“服务器01 未知”之类）
     re.compile(r'^服务器\s*\d*$|^服务器\s*\d+\s|^server\s*\d*$|^服务器\d+'),
-    # 单部剧/单片循环台
+    # 单部剧/单片循环台、明星点播台
     re.compile(
         r'^航拍中国|^动物世界$|^人与自然$|^倚天屠龙记$|^天龙八部$|^陀枪师姐$|'
-        r'^西游记$|^三国演义$|^水浒传$|^红楼梦$'
+        r'^西游记$|^三国演义$|^水浒传$|^红楼梦$|^寻秦记$|^新动漫$'
     ),
+    # 影视解说（短视频内容，不是直播频道）
+    re.compile(r'^解说[_\-\s·]|^.*侃电影$|^.*看电影$|^.*说电影$|^.*说剧$'),
     # 影视片段（短视频平台）
     re.compile(r'倩女幽魂|龙门飞甲|飞碟之谜'),
     # 景区/风景直播
@@ -102,7 +104,7 @@ SKIP_PATTERNS = [
     re.compile(
         r'^(RT|VOA|VoA|CNA|Arirang|Newsmax|WionNews|Wild Earth|'
         r'Pet Club TV|Trace Sports|Supreme Master TV|Home Plus|Good|Good 2|'
-        r'Bread TV|Beautiful Life TV|ABN China|Angel TV Chinese)(\s|$)',
+        r'Bread TV|Beautiful Life TV|ABN China|Angel TV Chinese|美国之音|BBS佛教)(\s|$|[^\x00-\x7f])',
         re.IGNORECASE
     ),
     # 韩国台
