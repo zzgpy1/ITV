@@ -64,19 +64,31 @@ async def validate_batch(channels: list) -> list:
     db = await get_db_cache()
     cached_valid = []
     need_validate = []
-    for ch in channels:
+
+    # 预检查必须并发：原来逐个 HEAD 最多 2 秒，1900 个频道会把整个任务拖到超时
+    pre_sem = asyncio.Semaphore(config.max_workers)
+
+    async def precheck(ch):
         cached = await db.get_cached_probe_result(ch["url"])
         if cached:
             if cached.get("valid"):
                 ch["video_codec"] = cached.get("video_codec", "")
-                cached_valid.append(ch)
-            continue
+                return "cached", ch
+            return "invalid", None
         # 快速HTTP检查（只作为本轮通过的临时标记，不写入 ffprobe 缓存，
         # 否则一次 HEAD 就会让该源 7 天内跳过真正的深度验证）
-        if await quick_http_check(ch["url"], timeout=2):
+        async with pre_sem:
+            ok = await quick_http_check(ch["url"], timeout=2)
+        if ok:
             ch["video_codec"] = "http_ok"
+            return "http", ch
+        return "need", ch
+
+    pairs = await asyncio.gather(*[precheck(ch) for ch in channels])
+    for kind, ch in pairs:
+        if kind in ("cached", "http"):
             cached_valid.append(ch)
-        else:
+        elif kind == "need":
             need_validate.append(ch)
 
     logger.info(f"🔍 ffmpeg 深度验证: {len(need_validate)} 个需验证，{len(cached_valid)} 个来自缓存/HTTP")
