@@ -10,7 +10,7 @@ from datetime import datetime
 from src.config_loader import config
 from src.constants import PROVINCES
 from src.logger import logger
-from src.demo_filter import parse_demo_order_with_categories, detect_province
+from src.demo_filter import parse_demo_order_with_categories, detect_province, match_channel_name
 from src.alias_matcher import get_alias_matcher
 
 
@@ -19,6 +19,9 @@ SATELLITE_CATEGORY = "📡卫视频道"
 HKMT_CATEGORY = "🌊港·澳·台"
 OTHER_CATEGORY = "🧩其他频道"
 CATEGORY_PREFIXES = ("☘️", "📺", "📡", "🌊")
+# 输出时给这些台额外写一条备选地址（主地址挂了还能切）
+PRIORITY_OUTPUT_RE = re.compile(r'cctv|央视|cgtn|cetv|卫视', re.IGNORECASE)
+M3U_ALT_MAX = 2
 
 
 # ========== 频道名（英文/别名）→ 可识别中文名（仅用于分类判断，不改变输出名） ==========
@@ -349,12 +352,14 @@ class Generator:
             ch_found = None
             if dn in channel_map:
                 ch_found = channel_map[dn]
-            elif self.alias_matcher:
+            else:
+                # 用带央视编号边界的匹配函数，禁止裸子串：
+                # 否则 demo 的“CCTV-1”会被 CCTV-10 / CCTV-12 抢先满足，导致位置错乱、看起来少了台
                 for name, c in channel_map.items():
                     if name in matched:
                         continue
                     std = alias_cache.get(name, name)
-                    if std == dn or dn in std or std in dn:
+                    if std == dn or match_channel_name(std, dn) or match_channel_name(name, dn):
                         ch_found = c
                         break
             if ch_found and ch_found["name"] not in matched:
@@ -421,8 +426,21 @@ class Generator:
         return result
 
     # ---------- 输出 ----------
+    @staticmethod
+    def _url_list(ch: Dict) -> List[str]:
+        """一个频道收集到的全部地址（主地址在前，备选去重后跟上）"""
+        urls = []
+        primary = ch.get("url", "")
+        if primary:
+            urls.append(primary)
+        for u in (ch.get("urls") or []):
+            if u and u not in urls:
+                urls.append(u)
+        return urls
+
     def _generate_m3u(self, categorized, path):
         total = sum(len(v) for v in categorized.values())
+        alt_count = 0
         with open(path, 'w', encoding='utf-8') as f:
             f.write("#EXTM3U\n")
             f.write(f"# Generated: {datetime.now().isoformat()}\n")
@@ -432,10 +450,18 @@ class Generator:
                     continue
                 f.write(f"\n# ----- {cat} ({len(chs)}个频道) -----\n")
                 for ch in chs:
-                    url = ch.get("url", "")
-                    if url:
-                        f.write(f'#EXTINF:-1 group-title="{cat}",{ch.get("name", "未知频道")}\n{url}\n')
-        logger.info(f"✅ M3U 已生成: {path} ({total})")
+                    name = ch.get("name", "未知频道")
+                    urls = self._url_list(ch)
+                    if not urls:
+                        continue
+                    f.write(f'#EXTINF:-1 group-title="{cat}",{name}\n{urls[0]}\n')
+                    # 央视/卫视额外写出备选地址：主地址卡住时客户端可以直接切到下一条，
+                    # 而不是整台“点了播不了”。普通台保持一条，避免列表翻倍。
+                    if PRIORITY_OUTPUT_RE.search(name or ""):
+                        for alt in urls[1:1 + M3U_ALT_MAX]:
+                            f.write(f'#EXTINF:-1 group-title="{cat}",{name}·备\n{alt}\n')
+                            alt_count += 1
+        logger.info(f"✅ M3U 已生成: {path} ({total} 个频道，附加备选 {alt_count} 条)")
 
     def _generate_txt(self, categorized, path):
         with open(path, 'w', encoding='utf-8') as f:
@@ -445,9 +471,11 @@ class Generator:
                     continue
                 f.write(f"\n{cat},#genre#\n")
                 for ch in chs:
-                    url = ch.get("url", "")
-                    if url:
-                        f.write(f"{ch.get('name', '未知频道')},{url}\n")
+                    urls = self._url_list(ch)
+                    if not urls:
+                        continue
+                    # 多地址用 # 连接：影视仓/DIYP 这类客户端会自动在主地址失败时切备选
+                    f.write(f"{ch.get('name', '未知频道')},{'#'.join(urls)}\n")
         logger.info(f"✅ TXT 已生成: {path}")
 
 
