@@ -445,6 +445,12 @@ class DatabaseCache:
                                   datetime.now().isoformat(), datetime.now().isoformat(), 0, 'active'))
         await self._conn.commit()
 
+    async def set_stable_status(self, channel_name: str, status: str):
+        if not self._conn: return
+        await self._conn.execute('UPDATE stable_sources SET status = ? WHERE channel_name = ?',
+                                 (status, channel_name))
+        await self._conn.commit()
+
     async def delete_stable_source(self, channel_name: str):
         if not self._conn: return
         await self._conn.execute('DELETE FROM stable_sources WHERE channel_name = ?', (channel_name,))
