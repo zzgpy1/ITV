@@ -273,11 +273,23 @@ class DatabaseCache:
     async def increment_fail_count(self, url: str) -> int:
         """兼容旧接口，返回当前连续失败次数（冻结表内）"""
         if not self._conn: return 0
-        cursor = await self._conn.execute('SELECT fail_streak FROM frozen_sources WHERE url = ?', (url,))
+        interval_min = int(config.get("fail_count_interval_minutes", 30))
+        cursor = await self._conn.execute(
+            'SELECT fail_streak, frozen_at FROM frozen_sources WHERE url = ?', (url,))
         row = await cursor.fetchone()
         await cursor.close()
         if row:
-            new = row[0] + 1
+            streak = row[0] or 0
+            last = row[1]
+            # 短时间内（默认 30 分钟内）重复失败不叠加计数：
+            # 否则连续几轮跑任务会把只是临时抽风的源迅速凑够 3 次、误冻结丢频道
+            if last and interval_min > 0:
+                try:
+                    if (datetime.now() - datetime.fromisoformat(last)).total_seconds() < interval_min * 60:
+                        return streak
+                except Exception:
+                    pass
+            new = streak + 1
             await self.freeze_source(url, "连续失败", new)
             return new
         # 首次失败也写入，用于计数
