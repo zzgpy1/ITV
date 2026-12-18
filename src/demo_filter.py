@@ -24,6 +24,24 @@ PROVINCE_ALIASES: Dict[str, str] = {
     "陇": "甘肃", "云": "云南", "滇": "云南", "贵": "贵州", "黔": "贵州",
     "桂": "广西", "琼": "海南", "蒙": "内蒙古", "新": "新疆", "藏": "西藏",
     "青": "青海", "宁": "宁夏",
+    "内蒙": "内蒙古",
+}
+
+# ========== 电视台缩写 / 城市拼音 -> 省份（只收含义唯一的） ==========
+TV_ABBR_PROVINCE: Dict[str, str] = {
+    "fztv": "福建", "xmtv": "福建", "fjstv": "福建",   # 福州 / 厦门 / 福建
+    "brtv": "北京", "btv": "北京",
+    "sztv": "广东", "gdtv": "广东",                   # 深圳 / 广东
+    "hztv": "浙江", "nbtv": "浙江", "zjtv": "浙江",   # 杭州 / 宁波 / 浙江
+    "jstv": "江苏", "njtv": "江苏",
+    "sdtv": "山东", "qdtv": "山东",
+    "cqtv": "重庆", "cdtv": "四川", "sctv": "四川",
+    "hntv": "湖南",
+    "lntv": "辽宁", "jltv": "吉林", "hljtv": "黑龙江",
+    "sxtv": "山西", "sxstv": "陕西",
+    "ahtv": "安徽", "jxtv": "江西", "gxtv": "广西",
+    "hainantv": "海南", "nxtv": "宁夏", "xjtv": "新疆", "nmtv": "内蒙古",
+    "tjstv": "天津", "dali": "云南",
 }
 
 
@@ -158,6 +176,11 @@ def detect_province(channel_name: str) -> str:
     if re.fullmatch(r'[\x00-\x7f]+', name):
         ascii_key = re.sub(r'[^a-z]', '', name.lower())
         if ascii_key:
+            # 2.5.1 电视台缩写 / 城市拼音（FZTV1、BRTV、Dali TV…）
+            for abbr, prov in TV_ABBR_PROVINCE.items():
+                if ascii_key.startswith(abbr):
+                    return prov
+            # 2.5.2 省份全拼
             for prov in PROVINCES:
                 py = to_pinyin(prov)
                 if py and py in ascii_key:
