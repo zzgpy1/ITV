@@ -9,6 +9,7 @@ from src.logger import logger
 from src.subscribe_manager import SubscribeManager
 from src.fetcher import fetch_all_sources_incremental
 from src.parser import parse_and_dedupe
+from src.regional import build_regional_playlists
 from src.speed_tester import test_channels_concurrent, apply_playback_gate
 from src.ffmpeg_validator import validate_batch
 from src.merger import merge_channels_by_name
@@ -64,6 +65,12 @@ async def main():
 
     raw_contents = await fetch_all_sources_incremental(sources, db)
     channels_dict = parse_and_dedupe(raw_contents)
+
+    # 分省订阅：把运营商内网地址按 省-运营商 单独出包（不进主列表，云端测不了，本省能播）
+    try:
+        build_regional_playlists(raw_contents)
+    except Exception as e:
+        logger.warning(f"分省订阅生成失败: {e}")
     if not channels_dict:
         logger.warning("⚠️ 未获取到任何频道，保留缓存初版输出")
         await db.close()
