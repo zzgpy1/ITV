@@ -114,3 +114,15 @@ CCTV_FIXED_SOURCES = {
 }
 
 ENABLE_FIXED_SOURCES = True
+
+# ===== 国内直连的央视源（2026-12-18 在家宽上逐条实拉分片验证通过）=====
+# GitHub 的 runner 在海外，够不到这些地址，因此它们不参与云端测速，直接锁定进输出。
+# 换台/失效时优先重测这两个网关的 0001~0015 序号（1~15 对应 CCTV-1~15）。
+_TSFILE = "http://{host}/tsfile/live/{idx:04d}_1.m3u8?key=txiptv&playlive=1&authid=0"
+_TSFILE_HOSTS = ["124.165.251.82:85", "222.169.85.8:9901"]
+
+CCTV_TRUSTED_SOURCES = {
+    f"CCTV-{i}": [_TSFILE.format(host=h, idx=i) for h in _TSFILE_HOSTS]
+    for i in range(1, 16)
+}
+CCTV_TRUSTED_SOURCES["CCTV-16"] = ["http://183.11.239.36:808/hls/169/index.m3u8"]
