@@ -75,6 +75,16 @@ CHANNEL_CLASSIFY_ALIAS = {
 SKIP_PATTERNS = [
     # 春晚录像
     re.compile(r'\d{4}\s*年?春晚|春晚\s*\d{4}'),
+    # 电影/点播片库（不是直播电视频道）
+    re.compile(r'^电影[_\-\s·]|^电影$|经典电影|^影院|院线|^点播|VOD', re.IGNORECASE),
+    re.compile(r'^(电视剧|动漫|综艺|纪录片)_'),
+    # 服务端/负载均衡的内部频道（“服务器01 未知”之类）
+    re.compile(r'^服务器\s*\d*$|^服务器\s*\d+\s|^server\s*\d*$|^服务器\d+'),
+    # 单部剧/单片循环台
+    re.compile(
+        r'^航拍中国|^动物世界$|^人与自然$|^倚天屠龙记$|^天龙八部$|^陀枪师姐$|'
+        r'^西游记$|^三国演义$|^水浒传$|^红楼梦$'
+    ),
     # 影视片段（短视频平台）
     re.compile(r'倩女幽魂|龙门飞甲|飞碟之谜'),
     # 景区/风景直播
@@ -220,8 +230,8 @@ class Generator:
         name_lower = mapped.lower()
         all_set = existing["all_set"]
 
-        # 1. 央视
-        for kw in ("cctv", "央视", "中央电视", "cntv", "cgtn"):
+        # 1. 央视（CETV 中国教育台同属国家级，一并归入）
+        for kw in ("cctv", "央视", "中央电视", "cntv", "cgtn", "cetv"):
             if kw in name_lower:
                 if CCTV_CATEGORY in all_set:
                     return CCTV_CATEGORY
@@ -230,7 +240,8 @@ class Generator:
         # 2. 港澳台
         for kw in ("tvb", "翡翠", "明珠", "凤凰", "无线", "rthk", "hoy", "viu",
                    "东森", "民视", "台视", "华视", "中视", "三立", "纬来", "tvbs",
-                   "香港", "澳门", "台湾", "澳视", "八大", "中天"):
+                   "香港", "澳门", "台湾", "澳视", "八大", "中天",
+                   "靖天", "靖洋", "龙华", "大立", "非凡", "寰宇"):
             if kw in name_lower:
                 if HKMT_CATEGORY in all_set:
                     return HKMT_CATEGORY
