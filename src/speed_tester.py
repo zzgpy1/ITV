@@ -9,6 +9,17 @@ from src.logger import logger
 from src.database import get_db_cache, channel_key
 from src.http_client import HttpClient
 
+def _looks_textual(data: bytes) -> bool:
+    """判断一段数据是不是网页/文本（不能用首字节判断：TS 载荷里 0x3C 也常见）"""
+    head = data[:512]
+    if not head:
+        return False
+    if head[:7] == b'#EXTM3U':
+        return True
+    printable = sum(1 for b in head if 32 <= b <= 126 or b in (9, 10, 13))
+    return printable / len(head) > 0.9
+
+
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
 HTTP_TIMEOUT = config.http_timeout
 HEAD_TIMEOUT = int(config.get("timeout", 6))
@@ -20,6 +31,10 @@ HOST_CACHE_TTL = int(config.get("host_cache_ttl_seconds", 300))
 FINAL_VERIFY_ENABLE = bool(config.get("final_verify_enable", True))
 # 同一主机连续失败多少次就本轮直接放弃该主机的其余地址（省掉大量必然超时的探测）
 HOST_DEAD_THRESHOLD = int(config.get("host_dead_threshold", 3))
+# 分片级「能不能流畅播」阈值：读多少字节、小于多少算空流、低于多少 KB/s 算卡
+SEGMENT_READ_BYTES = int(config.get("segment_read_bytes", 262144))
+MIN_SEGMENT_BYTES = int(config.get("min_segment_bytes", 16384))
+MIN_SEGMENT_KBPS = float(config.get("min_segment_kbps", 120))
 
 INVALID_CONTENT_PATTERNS = [r'<html', r'<!DOCTYPE', r'404 not found', r'access denied',
                             r'forbidden', r'请勿滥用', r'该资源暂不可用', r'live\.twitch\.tv/embed', r'youtube\.com']
@@ -98,35 +113,63 @@ async def _head_verify(session: aiohttp.ClientSession, url: str, timeout: int = 
 
 
 async def _verify_hls_segment(session: aiohttp.ClientSession, url: str, playlist: bytes,
-                              depth: int = 0) -> bool:
-    """真正拉一个分片：m3u8 壳子（分片 404 / 返回网页 / 又是 m3u8）不算能播"""
+                              depth: int = 0):
+    """
+    真正的「能流畅播」判定（不依赖本地，云端就能判）：
+      1. 播放列表必须是活的直播窗口（>=2 个分片、TARGETDURATION 合理），假壳子/单分片桩子直接毙；
+      2. 顺着 m3u8 最多下钻 2 层（主播放列表 -> 子播放列表）；
+      3. 拉直播沿（最后一段）的真实分片，量大小与速度，太小或太慢都算不能流畅播。
+    返回 (ok, kbps, seg_bytes, seg_seconds)
+    """
     try:
         text = playlist.decode('utf-8', 'replace')
         head_low = text.lstrip()[:200].lower()
         if head_low.startswith('<!doctype') or '<html' in head_low:
-            return False
+            return False, 0.0, 0, 0.0
+
+        # 直播窗口合理性
+        seg_lines = [ln for ln in text.splitlines() if ln.startswith('#EXTINF')]
         refs = [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.strip().startswith('#')]
         if not refs:
-            return False
-        first = refs[0] if refs[0].startswith('http') else urljoin(url, refs[0])
-        async with session.get(first, timeout=HEAD_TIMEOUT, headers=HEADERS) as resp:
+            return False, 0.0, 0, 0.0
+        m = re.search(r'#EXT-X-TARGETDURATION:\s*(\d+)', text)
+        if m:
+            td = int(m.group(1))
+            if td <= 0 or td > 20:
+                return False, 0.0, 0, 0.0
+        if len(refs) < 2 or len(seg_lines) < 2:
+            return False, 0.0, 0, 0.0
+
+        # 直播沿：最后一段最不容易被窗口滚掉
+        target = refs[-1] if refs[-1].startswith('http') else urljoin(url, refs[-1])
+        start = time.time()
+        async with session.get(target, timeout=HEAD_TIMEOUT, headers=HEADERS) as resp:
             if resp.status not in (200, 206):
-                return False
-            chunk = await resp.content.read(8192)
+                return False, 0.0, 0, 0.0
+            chunk = await resp.content.read(SEGMENT_READ_BYTES)
+        elapsed = max(time.time() - start, 0.001)
         if not chunk:
-            return False
+            return False, 0.0, 0, 0.0
+
         body = chunk.lstrip()
-        # 拉到的还是 m3u8（二级播放列表）→ 继续往下钻，最多 2 层
+        # 拉到的还是 m3u8（主播放列表）-> 继续往下钻
         if body[:7] == b'#EXTM3U':
             if depth >= 2:
-                return False
-            return await _verify_hls_segment(session, first, chunk, depth + 1)
+                return False, 0.0, 0, 0.0
+            return await _verify_hls_segment(session, target, chunk, depth + 1)
         # 网页 / 错误页
-        if body[:1] == b'<' or b'<html' in body[:200].lower():
-            return False
-        return True
+        if _looks_textual(chunk):
+            return False, 0.0, 0, 0.0
+
+        # 分片太小 -> 空流 / 占位黑屏
+        if len(chunk) < MIN_SEGMENT_BYTES:
+            return False, 0.0, len(chunk), 0.0
+        kbps = len(chunk) / elapsed / 1024
+        if kbps < MIN_SEGMENT_KBPS:
+            return False, kbps, len(chunk), elapsed
+        return True, kbps, len(chunk), elapsed
     except Exception:
-        return False
+        return False, 0.0, 0, 0.0
 
 
 async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, db):
@@ -208,15 +251,20 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
             if not is_valid:
                 await _record_failure(db, url, key, host)
                 return channel, head_latency, False, 0, False
-            # m3u8 壳子还要验证分片真的能拉，否则「能播」是假的
-            if is_playlist and not await _verify_hls_segment(session, url, data):
-                logger.debug(f"🕳️ 分片不可用: {url[:80]}")
-                await _record_failure(db, url, key, host)
-                return channel, head_latency, False, 0, False
-
             download_time = time.time() - start_download
             speed = len(data) / max(download_time, 0.001) / 1024
-            final_latency = head_latency + int(download_time * 1000)
+            segment_ms = 0
+            # m3u8 还要下钻到分片：拿得到、够大、够快才算真能流畅播
+            if is_playlist:
+                ok, seg_kbps, seg_bytes, seg_secs = await _verify_hls_segment(session, url, data)
+                if not ok:
+                    logger.debug(f"🕳️ 分片不可用或太慢: {url[:80]} ({seg_bytes}B, {seg_kbps:.0f}KB/s)")
+                    await _record_failure(db, url, key, host)
+                    return channel, head_latency, False, 0, False
+                speed = seg_kbps
+                segment_ms = int(seg_secs * 1000)
+                channel["segment_kbps"] = round(seg_kbps, 1)
+            final_latency = head_latency + segment_ms
             is_slow = final_latency > SLOW_SPEED_THRESHOLD
 
             # 记录成功 + 写测速缓存 + 解冻
@@ -356,3 +404,143 @@ async def test_channels_concurrent(channels_dict: dict) -> list:
     logger.info(f"📊 测速完成，有效频道: {len(verified)}/{len(normal_channels)}"
                 f"（唯一地址 {len(by_url)}，冻结跳过 {frozen_in_batch}，解冻重测 {len(retest_urls)}）")
     return verified
+
+# ===== 流畅度闸门 =====
+# 测速那一步只判“能拉到”，这一步真播：连着拉 3 个分片，量首字节、吞吐、连续性。
+# 首字节慢 = 点开要转圈；吞吐低 = 播几秒就卡。两个都过才允许进输出。
+GATE_ENABLE = bool(config.get("gate_enable", True))
+GATE_SEGMENTS = int(config.get("gate_segments", 3))
+GATE_MIN_KBPS = float(config.get("gate_min_kbps", 200))
+GATE_MAX_TTFB_MS = int(config.get("gate_max_ttfb_ms", 3000))
+GATE_TOP_PER_CHANNEL = int(config.get("gate_top_per_channel", 3))
+GATE_READ_LIMIT = int(config.get("gate_read_bytes", 1572864))   # 单段最多读多少，够量吞吐就停
+
+
+def _pick_variant(text: str, base_url: str) -> str:
+    """主播放列表里挑码率最高的那个变体"""
+    lines = [ln.strip() for ln in text.splitlines()]
+    best_url, best_bw = None, -1
+    for i, ln in enumerate(lines):
+        if not ln.upper().startswith("#EXT-X-STREAM-INF"):
+            continue
+        m = re.search(r'BANDWIDTH=(\d+)', ln, re.I)
+        bw = int(m.group(1)) if m else 0
+        for j in range(i + 1, min(i + 4, len(lines))):
+            nxt = lines[j]
+            if not nxt or nxt.startswith('#'):
+                continue
+            if bw > best_bw:
+                best_bw, best_url = bw, (nxt if nxt.startswith('http') else urljoin(base_url, nxt))
+            break
+    return best_url
+
+
+async def _probe_playback(session: aiohttp.ClientSession, url: str) -> dict:
+    """真的播一遍：拉连续几个分片，返回首字节/吞吐；不可播返回 None"""
+    try:
+        t0 = time.time()
+        async with session.get(url, timeout=HEAD_TIMEOUT + 3, headers=HEADERS) as resp:
+            if resp.status not in (200, 206):
+                return None
+            raw = await resp.content.read(200 * 1024)
+        first_ttfb = time.time() - t0
+        if not raw:
+            return None
+        text = raw.decode('utf-8', 'replace')
+        low = text.lstrip()[:200].lower()
+        if low.startswith('<!doctype') or '<html' in low:
+            return None
+
+        base = url
+        if text.lstrip().startswith('#EXTM3U'):
+            if '#EXT-X-STREAM-INF' in text:
+                variant = _pick_variant(text, url)
+                if not variant:
+                    return None
+                base = variant
+                async with session.get(base, timeout=HEAD_TIMEOUT + 3, headers=HEADERS) as resp:
+                    if resp.status not in (200, 206):
+                        return None
+                    raw = await resp.content.read(200 * 1024)
+                text = raw.decode('utf-8', 'replace')
+            refs = [ln.strip() for ln in text.splitlines()
+                    if ln.strip() and not ln.strip().startswith('#')]
+            if not refs:
+                return None
+            segs = [r if r.startswith('http') else urljoin(base, r) for r in refs][-GATE_SEGMENTS:]
+        else:
+            segs = [url]
+
+        total, elapsed = 0, 0.0
+        for seg in segs:
+            ts = time.time()
+            got = 0
+            async with session.get(seg, timeout=HTTP_TIMEOUT + 8, headers=HEADERS) as resp:
+                if resp.status not in (200, 206):
+                    return None
+                async for chunk in resp.content.iter_chunked(16384):
+                    if not chunk:
+                        break
+                    if _looks_textual(chunk[:512]):
+                        return None          # 分片位置上还是播放列表/网页
+                    if first_ttfb is None:
+                        first_ttfb = time.time() - ts
+                    got += len(chunk)
+                    total += len(chunk)
+                    if got >= GATE_READ_LIMIT:
+                        break
+            elapsed += time.time() - ts
+        if not total or first_ttfb is None:
+            return None
+
+        kbps = total / 1024 / max(elapsed, 0.001)
+        ttfb_ms = int(first_ttfb * 1000)
+        return {
+            "kbps": round(kbps),
+            "ttfb_ms": ttfb_ms,
+            "bytes": total,
+            "segments": len(segs),
+            "ok": kbps >= GATE_MIN_KBPS and ttfb_ms <= GATE_MAX_TTFB_MS,
+        }
+    except Exception as e:
+        logger.debug(f"播放探测异常 {url[:70]}: {e}")
+        return None
+
+
+async def apply_playback_gate(channels: list) -> list:
+    """每个频道只挑最靠前的几个候选真播一遍，播不动的直接不要"""
+    if not GATE_ENABLE or not channels:
+        return channels
+
+    groups = {}
+    for ch in channels:
+        groups.setdefault(ch.get("name", ""), []).append(ch)
+
+    picked = []
+    for items in groups.values():
+        items.sort(key=lambda c: (c.get("latency", 9999), -float(c.get("segment_kbps") or 0)))
+        picked.extend(items[:GATE_TOP_PER_CHANNEL])
+
+    sem = asyncio.Semaphore(int(getattr(config, "max_workers", 20)))
+
+    async def run(ch):
+        async with sem:
+            r = await _probe_playback(session, ch["url"])
+        if r and r["ok"]:
+            ch["kbps"] = r["kbps"]
+            ch["ttfb_ms"] = r["ttfb_ms"]
+            ch["smooth"] = True
+            return ch
+        logger.debug(f"🎬 流畅度不过: {ch.get('name')} {ch['url'][:70]} {r}")
+        return None
+
+    async with HttpClient.session_context() as session:
+        results = await asyncio.gather(*[run(ch) for ch in picked], return_exceptions=True)
+
+    passed = [r for r in results if isinstance(r, dict)]
+    logger.info(f"🎬 流畅度闸门: {len(passed)}/{len(picked)} 通过"
+                f"（≥{GATE_MIN_KBPS:.0f}KB/s，首字节≤{GATE_MAX_TTFB_MS}ms，连拉{GATE_SEGMENTS}段）")
+    if passed:
+        kbps = sorted(c.get("kbps", 0) for c in passed)
+        logger.info(f"🎬 吞吐中位数 {kbps[len(kbps)//2]}KB/s，最低 {kbps[0]}KB/s")
+    return passed
