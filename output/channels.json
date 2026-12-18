@@ -1,16 +1,16 @@
 {
   "version": "2.0",
-  "total": 554,
-  "generated": "2026-12-18T08:49:25.008019",
+  "total": 620,
+  "generated": "2026-12-18T08:58:26.294613",
   "channels": [
     {
       "name": "CCTV-1",
       "url": "http://45.192.97.170:8880/play/1.m3u8",
       "urls": [
         "http://45.192.97.170:8880/play/1.m3u8",
+        "http://45.192.97.170:8880/play/339662.m3u8",
         "http://cdn5.163189.xyz/163189/cctv1",
-        "http://cdn5.163189.xyz/163189/rthk33",
-        "http://php.jdshipin.com:8880/TVOD/iptv.php?id=rthk33"
+        "http://cdn5.163189.xyz/163189/rthk33"
       ],
       "latency": 0,
       "group_title": "📺央视频道",
@@ -187,9 +187,9 @@
       "url": "http://45.192.97.170:8880/play/14.m3u8",
       "urls": [
         "http://45.192.97.170:8880/play/14.m3u8",
+        "http://45.192.97.170:8880/play/1844.m3u8",
         "https://10.fast.hidns.vip/163189/cctv13/",
-        "http://192.151.150.154/live/cctv13hd.m3u8",
-        "http://107.150.60.122/live/cctv13hd.m3u8"
+        "http://192.151.150.154/live/cctv13hd.m3u8"
       ],
       "latency": 0,
       "group_title": "📺央视频道",
@@ -215,9 +215,9 @@
       "url": "http://45.192.97.170:8880/play/16.m3u8",
       "urls": [
         "http://45.192.97.170:8880/play/16.m3u8",
+        "http://45.192.97.170:8880/play/339676.m3u8",
         "http://204.12.221.218:8181/3m1080p/cctv15.m3u8",
-        "http://192.151.150.154/live/cctv15hd.m3u8",
-        "http://173.208.212.130:8181/1080p/cctv15.m3u8"
+        "http://192.151.150.154/live/cctv15hd.m3u8"
       ],
       "latency": 0,
       "group_title": "📺央视频道",
@@ -502,8 +502,8 @@
       "url": "http://192.151.150.154/live/fxzl.m3u8",
       "urls": [
         "http://192.151.150.154/live/fxzl.m3u8",
-        "http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_FAXIANZL/G_FAXIANZL.m3u8",
-        "http://8.138.7.223/tv/migu3.php?id=fxzl"
+        "http://8.138.7.223/tv/migu3.php?id=fxzl",
+        "http://38.75.136.137:98/gslb/dsdqpub/fxzl.m3u8?auth=testpub"
       ],
       "latency": 271,
       "video_codec": "http_ok",
@@ -541,14 +541,14 @@
     },
     {
       "name": "CHC影迷电影",
-      "url": "http://192.151.150.154/live/chchd.m3u8",
+      "url": "http://110.40.170.5:8890/diai/live_iptv.php?id=52&token=sfjfd78tfk",
       "urls": [
+        "http://110.40.170.5:8890/diai/live_iptv.php?id=52&token=sfjfd78tfk",
         "http://192.151.150.154/live/chchd.m3u8",
-        "http://107.150.60.122/live/chchd.m3u8",
-        "http://110.40.170.5:8890/diai/live_iptv.php?id=52&token=sfjfd78tfk"
+        "http://107.150.60.122/live/chchd.m3u8"
       ],
-      "latency": 272,
-      "video_codec": "http_ok",
+      "latency": 807,
+      "video_codec": "hevc",
       "group_title": "📺央视频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -599,7 +599,8 @@
       "name": "CGTN法语",
       "url": "http://espanol-liveali.cgtn.com/hls/LSveOGBaBw41Ea7ukkVAUdKQ220802LSTexu6xAuFH8VZNBLE1ZNEa220802cd.m3u8",
       "urls": [
-        "http://espanol-liveali.cgtn.com/hls/LSveOGBaBw41Ea7ukkVAUdKQ220802LSTexu6xAuFH8VZNBLE1ZNEa220802cd.m3u8"
+        "http://espanol-liveali.cgtn.com/hls/LSveOGBaBw41Ea7ukkVAUdKQ220802LSTexu6xAuFH8VZNBLE1ZNEa220802cd.m3u8",
+        "http://45.192.97.170:8880/play/1852.m3u8"
       ],
       "latency": 364,
       "video_codec": "http_ok",
@@ -635,7 +636,8 @@
       "name": "CGTN记录",
       "url": "https://english-livetx.cgtn.com/hls/yypdjlctzb_hd.m3u8",
       "urls": [
-        "https://english-livetx.cgtn.com/hls/yypdjlctzb_hd.m3u8"
+        "https://english-livetx.cgtn.com/hls/yypdjlctzb_hd.m3u8",
+        "http://45.192.97.170:8880/play/1850.m3u8"
       ],
       "latency": 1413,
       "video_codec": "http_ok",
@@ -713,14 +715,14 @@
     },
     {
       "name": "内蒙古卫视",
-      "url": "http://192.151.150.154/live/nmgws.m3u8",
+      "url": "http://play1-qk.nmtv.cn/live/1769652018126032.m3u8",
       "urls": [
+        "http://play1-qk.nmtv.cn/live/1769652018126032.m3u8",
         "http://192.151.150.154/live/nmgws.m3u8",
-        "http://107.150.60.122/live/nmgws.m3u8",
-        "http://8.138.7.223/so/tool/live/20261201111421_00011.m3u8"
+        "http://107.150.60.122/live/nmgws.m3u8"
       ],
-      "latency": 349,
-      "video_codec": "http_ok",
+      "latency": 2106,
+      "video_codec": "h264",
       "group_title": "📡卫视频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -769,14 +771,14 @@
     },
     {
       "name": "东方卫视",
-      "url": "http://107.150.60.122/live/dfwshd.m3u8",
+      "url": "http://45.192.97.170:8880/play/1856.m3u8",
       "urls": [
+        "http://45.192.97.170:8880/play/1856.m3u8",
         "http://107.150.60.122/live/dfwshd.m3u8",
-        "http://107.150.60.122/live/dfws4k.m3u8",
-        "http://192.151.150.154/live/dfwshd.m3u8"
+        "http://107.150.60.122/live/dfws4k.m3u8"
       ],
-      "latency": 269,
-      "video_codec": "http_ok",
+      "latency": 1948,
+      "video_codec": "h264",
       "group_title": "📡卫视频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -866,6 +868,20 @@
       "source_state": "fresh"
     },
     {
+      "name": "河南卫视",
+      "url": "http://45.192.97.170:8880/play/339682.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/339682.m3u8",
+        "http://38.75.136.137:98/gslb/dsdqpub/hawshd.m3u8?auth=testpub",
+        "http://38.75.136.137:98/gslb/dsdqbv/hawshd.m3u8?auth=test20251009"
+      ],
+      "latency": 1948,
+      "video_codec": "h264",
+      "group_title": "📡卫视频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
       "name": "湖北卫视",
       "url": "http://192.151.150.154/live/hbwshd.m3u8",
       "urls": [
@@ -895,14 +911,14 @@
     },
     {
       "name": "广东卫视",
-      "url": "https://h5cdn3.kylintv.tv/live/gdtvhd_iphone.m3u8",
+      "url": "http://45.192.97.170:8880/play/339657.m3u8",
       "urls": [
+        "http://45.192.97.170:8880/play/339657.m3u8",
         "https://h5cdn3.kylintv.tv/live/gdtvhd_iphone.m3u8",
-        "http://74.91.26.218:82/live/gdwshd.m3u8",
-        "http://173.208.234.146/live/nfws.m3u8"
+        "http://74.91.26.218:82/live/gdwshd.m3u8"
       ],
-      "latency": 221,
-      "video_codec": "http_ok",
+      "latency": 1948,
+      "video_codec": "h264",
       "group_title": "📡卫视频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -979,14 +995,14 @@
     },
     {
       "name": "四川卫视",
-      "url": "http://107.150.60.122/live/scws4k.m3u8",
+      "url": "http://45.192.97.170:8880/play/339693.m3u8",
       "urls": [
+        "http://45.192.97.170:8880/play/339693.m3u8",
         "http://107.150.60.122/live/scws4k.m3u8",
-        "http://204.12.221.218:8181/3m1080p/scws.m3u8",
-        "http://38.75.136.137:98/gslb/dsdqpub/scwshd.m3u8?auth=testpub"
+        "http://204.12.221.218:8181/3m1080p/scws.m3u8"
       ],
-      "latency": 226,
-      "video_codec": "http_ok",
+      "latency": 1948,
+      "video_codec": "h264",
       "group_title": "📡卫视频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -1170,14 +1186,14 @@
     },
     {
       "name": "嘉佳卡通",
-      "url": "http://192.151.150.154/live/gdjjkt.m3u8",
+      "url": "http://222.89.19.39:808/hls/61/index.m3u8",
       "urls": [
+        "http://222.89.19.39:808/hls/61/index.m3u8",
         "http://192.151.150.154/live/gdjjkt.m3u8",
-        "http://38.75.136.137:98/gslb/dsdqpub/gdjjkt.m3u8?auth=testpub",
-        "http://sagrad.org:8181/3m1080p/gdjjkt.m3u8"
+        "http://38.75.136.137:98/gslb/dsdqpub/gdjjkt.m3u8?auth=testpub"
       ],
-      "latency": 272,
-      "video_codec": "http_ok",
+      "latency": 816,
+      "video_codec": "h264",
       "group_title": "📡卫视频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -1279,18 +1295,6 @@
       "source_state": "fresh"
     },
     {
-      "name": "Hebei TV",
-      "url": "https://restream.pdtvhd.com/memfs/1db8c005-9365-4b32-94a4-3736987b5646.m3u8",
-      "urls": [
-        "https://restream.pdtvhd.com/memfs/1db8c005-9365-4b32-94a4-3736987b5646.m3u8"
-      ],
-      "latency": 2399,
-      "video_codec": "http_ok",
-      "group_title": "📡卫视频道",
-      "is_fixed": false,
-      "source_state": "fresh"
-    },
-    {
       "name": "Hunan TV",
       "url": "http://hlsal-ldvt.qing.mgtv.com/nn_live/nn_x64/dWlwPTEyNy4wLjAuMSZ1aWQ9cWluZy1jbXMmbm5fdGltZXpvbmU9OCZjZG5leF9pZD1hbF9obHNfbGR2dCZ1dWlkPTliODY4NmU5ZTM2YzYwMmMmZT02OTE0NjA0JnY9MSZpZD1ITldTWkdTVCZzPTcwN2RiYTc2YzJjNmJmMTQ4MmUyZGYzOWU2NWM3YWFi/HNWSZGST.m3u8",
       "urls": [
@@ -1333,8 +1337,8 @@
       "url": "http://live.zohi.tv/video/s10001-fztv-3/index.m3u8",
       "urls": [
         "http://live.zohi.tv/video/s10001-fztv-3/index.m3u8",
-        "http://107.150.60.122/live/dnwshd.m3u8",
-        "http://192.151.150.154/live/dnwshd.m3u8"
+        "http://45.192.97.170:8880/play/339694.m3u8",
+        "http://107.150.60.122/live/dnwshd.m3u8"
       ],
       "latency": 754,
       "video_codec": "h264",
@@ -1578,28 +1582,28 @@
     },
     {
       "name": "南京新闻综合",
-      "url": "http://8.138.7.223/tv/migu3.php?id=njxwzh",
+      "url": "http://nklive.nbs.cn/hls/d511bc9d-a694-4453-b3a2-4fc842cc97a1/index.m3u8",
       "urls": [
+        "http://nklive.nbs.cn/hls/d511bc9d-a694-4453-b3a2-4fc842cc97a1/index.m3u8",
         "http://8.138.7.223/tv/migu3.php?id=njxwzh",
-        "http://110.40.170.5:8890/diai/live_iptv.php?id=62&token=sfjfd78tfk",
-        "http://nklive.nbs.cn/hls/d511bc9d-a694-4453-b3a2-4fc842cc97a1/index.m3u8"
+        "http://110.40.170.5:8890/diai/live_iptv.php?id=62&token=sfjfd78tfk"
       ],
-      "latency": 694,
-      "video_codec": "http_ok",
+      "latency": 943,
+      "video_codec": "h264",
       "group_title": "☘️江苏频道",
       "is_fixed": false,
       "source_state": "fresh"
     },
     {
       "name": "南京教科",
-      "url": "http://8.138.7.223/tv/migu3.php?id=njkj",
+      "url": "http://nklive.nbs.cn/hls/75b3c462-b831-4de7-a34b-5d3221db2069/index.m3u8",
       "urls": [
+        "http://nklive.nbs.cn/hls/75b3c462-b831-4de7-a34b-5d3221db2069/index.m3u8",
         "http://8.138.7.223/tv/migu3.php?id=njkj",
-        "http://110.40.170.5:8890/diai/live_iptv.php?id=61&token=sfjfd78tfk",
-        "http://nklive.nbs.cn/hls/75b3c462-b831-4de7-a34b-5d3221db2069/index.m3u8"
+        "http://110.40.170.5:8890/diai/live_iptv.php?id=61&token=sfjfd78tfk"
       ],
-      "latency": 694,
-      "video_codec": "http_ok",
+      "latency": 943,
+      "video_codec": "h264",
       "group_title": "☘️江苏频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -1882,18 +1886,6 @@
       "source_state": "fresh"
     },
     {
-      "name": "句容生活频道",
-      "url": "http://jrlive.jrntv.com/live/_definst_/shenghuos/playlist.m3u8",
-      "urls": [
-        "http://jrlive.jrntv.com/live/_definst_/shenghuos/playlist.m3u8"
-      ],
-      "latency": 1825,
-      "video_codec": "http_ok",
-      "group_title": "☘️江苏频道",
-      "is_fixed": false,
-      "source_state": "fresh"
-    },
-    {
       "name": "句容党建频道",
       "url": "http://jrlive.jrntv.com/live/_definst_/dangjians/playlist.m3u8",
       "urls": [
@@ -1926,7 +1918,7 @@
         "https://jiangning-tv-playing-t.cm.jstv.com/jiangning-tv/jnxwzh.m3u8"
       ],
       "latency": 2130,
-      "video_codec": "http_ok",
+      "video_codec": "h264",
       "group_title": "☘️江苏频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -2020,12 +2012,189 @@
       "source_state": "fresh"
     },
     {
-      "name": "镇江二套社会民生",
-      "url": "http://zjtv-wshls.homecdn.com/live/2aa16.m3u8",
+      "name": "江苏交通广",
+      "url": "http://45.192.97.170:8880/play/1361.m3u8",
       "urls": [
-        "http://zjtv-wshls.homecdn.com/live/2aa16.m3u8"
+        "http://45.192.97.170:8880/play/1361.m3u8",
+        "http://45.192.97.170:8880/play/1361.m3u8"
       ],
-      "latency": 1141,
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️江苏频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "江苏健康广",
+      "url": "http://45.192.97.170:8880/play/1362.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1362.m3u8",
+        "http://45.192.97.170:8880/play/1362.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️江苏频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "江苏故事广",
+      "url": "http://45.192.97.170:8880/play/1356.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1356.m3u8",
+        "http://45.192.97.170:8880/play/1356.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️江苏频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "江苏文艺广",
+      "url": "http://45.192.97.170:8880/play/1359.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1359.m3u8",
+        "http://45.192.97.170:8880/play/1359.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️江苏频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "江苏新闻广",
+      "url": "http://45.192.97.170:8880/play/1358.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1358.m3u8",
+        "http://45.192.97.170:8880/play/1358.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️江苏频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "江苏经典流行音乐广",
+      "url": "http://45.192.97.170:8880/play/1499.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1499.m3u8",
+        "http://45.192.97.170:8880/play/1499.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️江苏频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "江苏财经广",
+      "url": "http://45.192.97.170:8880/play/1203.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1203.m3u8",
+        "http://45.192.97.170:8880/play/1203.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️江苏频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "江苏金陵之声",
+      "url": "http://45.192.97.170:8880/play/1360.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1360.m3u8"
+      ],
+      "latency": 1937,
+      "video_codec": "http_ok",
+      "group_title": "☘️江苏频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "江苏音乐广",
+      "url": "http://45.192.97.170:8880/play/1309.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1309.m3u8",
+        "http://45.192.97.170:8880/play/1309.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️江苏频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "苏州台",
+      "url": "http://45.192.97.170:8880/play/6336.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6336.m3u8",
+        "http://45.192.97.170:8880/play/6336.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️江苏频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "苏州娱乐",
+      "url": "http://45.192.97.170:8880/play/6334.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6334.m3u8"
+      ],
+      "latency": 1948,
+      "video_codec": "http_ok",
+      "group_title": "☘️江苏频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "苏州生活",
+      "url": "http://45.192.97.170:8880/play/6333.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6333.m3u8"
+      ],
+      "latency": 2885,
+      "video_codec": "http_ok",
+      "group_title": "☘️江苏频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "苏州经济",
+      "url": "http://45.192.97.170:8880/play/6332.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6332.m3u8"
+      ],
+      "latency": 2885,
+      "video_codec": "http_ok",
+      "group_title": "☘️江苏频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "苏州综合",
+      "url": "http://45.192.97.170:8880/play/6331.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6331.m3u8"
+      ],
+      "latency": 2885,
+      "video_codec": "http_ok",
+      "group_title": "☘️江苏频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "苏州资讯",
+      "url": "http://45.192.97.170:8880/play/6335.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6335.m3u8"
+      ],
+      "latency": 1285,
       "video_codec": "http_ok",
       "group_title": "☘️江苏频道",
       "is_fixed": false,
@@ -2073,13 +2242,13 @@
     },
     {
       "name": "浙江民生",
-      "url": "https://ali-m-l.cztv.com/channels/lantian/channel006/1080p.m3u8",
+      "url": "http://ali-m-l.cztv.com/channels/lantian/channel06/1080p.m3u8",
       "urls": [
-        "https://ali-m-l.cztv.com/channels/lantian/channel006/1080p.m3u8",
-        "https://ali-m-l.cztv.com/channels/lantian/channel006/1080p.m3u8?",
-        "http://ali-m-l.cztv.com/channels/lantian/channel06/1080p.m3u8"
+        "http://ali-m-l.cztv.com/channels/lantian/channel06/1080p.m3u8",
+        "http://ali-m-l.cztv.com/channels/lantian/channel06/720p.m3u8",
+        "http://ali-m-l.cztv.com/channels/lantian/channel006/1080p.m3u8"
       ],
-      "latency": 956,
+      "latency": 1590,
       "video_codec": "http_ok",
       "group_title": "☘️浙江频道",
       "is_fixed": false,
@@ -2115,13 +2284,11 @@
     },
     {
       "name": "浙江教科",
-      "url": "https://ali-m-l.cztv.com/channels/lantian/channel004/1080p.m3u8",
+      "url": "http://ali-m-l.cztv.com/channels/lantian/channel004/1080p.m3u8",
       "urls": [
-        "https://ali-m-l.cztv.com/channels/lantian/channel004/1080p.m3u8",
-        "http://ali-m-l.cztv.com/channels/lantian/channel004/1080p.m3u8",
-        "https://ali-m-l.cztv.com/channels/lantian/channel005/1080p.m3u8?"
+        "http://ali-m-l.cztv.com/channels/lantian/channel004/1080p.m3u8"
       ],
-      "latency": 1120,
+      "latency": 1590,
       "video_codec": "http_ok",
       "group_title": "☘️浙江频道",
       "is_fixed": false,
@@ -2131,8 +2298,7 @@
       "name": "浙江经视",
       "url": "http://ali-m-l.cztv.com/channels/lantian/channel003/720p.m3u8",
       "urls": [
-        "http://ali-m-l.cztv.com/channels/lantian/channel003/720p.m3u8",
-        "https://ali-m-l.cztv.com/channels/lantian/channel003/1080p.m3u8"
+        "http://ali-m-l.cztv.com/channels/lantian/channel003/720p.m3u8"
       ],
       "latency": 1590,
       "video_codec": "http_ok",
@@ -2196,13 +2362,11 @@
     },
     {
       "name": "之江纪录",
-      "url": "https://ali-m-l.cztv.com/channels/lantian/channel012/1080p.m3u8",
+      "url": "http://ali-m-l.cztv.com/channels/lantian/channel012/1080p.m3u8",
       "urls": [
-        "https://ali-m-l.cztv.com/channels/lantian/channel012/1080p.m3u8",
-        "http://ali-m-l.cztv.com/channels/lantian/channel012/1080p.m3u8",
-        "https://ali-m-l.cztv.com/channels/lantian/channel12/720p.m3u8"
+        "http://ali-m-l.cztv.com/channels/lantian/channel012/1080p.m3u8"
       ],
-      "latency": 956,
+      "latency": 1590,
       "video_codec": "http_ok",
       "group_title": "☘️浙江频道",
       "is_fixed": false,
@@ -2212,8 +2376,7 @@
       "name": "中国蓝新闻",
       "url": "http://ali-m-l.cztv.com/channels/lantian/channel009/1080p.m3u8",
       "urls": [
-        "http://ali-m-l.cztv.com/channels/lantian/channel009/1080p.m3u8",
-        "https://ali-m-l.cztv.com/channels/lantian/channel009/1080p.m3u8?"
+        "http://ali-m-l.cztv.com/channels/lantian/channel009/1080p.m3u8"
       ],
       "latency": 729,
       "video_codec": "http_ok",
@@ -2347,6 +2510,18 @@
       "source_state": "fresh"
     },
     {
+      "name": "浙江新昌新闻综合",
+      "url": "http://45.192.97.170:8880/play/6357.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6357.m3u8"
+      ],
+      "latency": 1948,
+      "video_codec": "http_ok",
+      "group_title": "☘️浙江频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
       "name": "萧山新闻综合",
       "url": "http://live.zohi.tv:80/video/s10001-fztv-3/index.m3u8",
       "urls": [
@@ -2413,8 +2588,7 @@
       "name": "余姚综合",
       "url": "https://l.cztvcloud.com/channels/lantian/SXyuyao1/720p.m3u8",
       "urls": [
-        "https://l.cztvcloud.com/channels/lantian/SXyuyao1/720p.m3u8",
-        "http://l.cztvcloud.com/channels/lantian/SXyuyao1/720p.m3u8?cWlkPSZzPTg3OWMwYmMyZDMzYTFhZGY3NDQxMjgyYTg1MmUzNTY0JmVzPTE3MDY2Nzc4NzMmdXVpZD0yMjdiY2MzNGNiNGY0MThlYjRiY2IxYzcwNmZjODNkMS02NzQ3NDY2NyZ2PTImYXM9MCZjZG5leF9pZD10eF9waG9uZV9saXZl"
+        "https://l.cztvcloud.com/channels/lantian/SXyuyao1/720p.m3u8"
       ],
       "latency": 2712,
       "video_codec": "h264",
@@ -2652,6 +2826,18 @@
       "source_state": "fresh"
     },
     {
+      "name": "浙江庆元新闻综合",
+      "url": "http://45.192.97.170:8880/play/6365.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6365.m3u8"
+      ],
+      "latency": 1948,
+      "video_codec": "http_ok",
+      "group_title": "☘️浙江频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
       "name": "庆元综合",
       "url": "http://l.cztvcloud.com/channels/lantian/SXqingyuan1/720p.m3u8?%E5%85%B3%E6%B3%A8%E5%BE%AE%E4%BF%A1%E5%85%AC%E4%BC%97%E5%8F%B7[%E6%99%B4%E5%9B%AD]",
       "urls": [
@@ -2705,6 +2891,18 @@
       "source_state": "fresh"
     },
     {
+      "name": "浙江松阳新闻综合",
+      "url": "http://45.192.97.170:8880/play/6368.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6368.m3u8"
+      ],
+      "latency": 1948,
+      "video_codec": "http_ok",
+      "group_title": "☘️浙江频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
       "name": "松阳综合",
       "url": "http://l.cztvcloud.com/channels/lantian/SXsongyang1/720p.m3u8?%E5%85%B3%E6%B3%A8%E5%BE%AE%E4%BF%A1%E5%85%AC%E4%BC%97%E5%8F%B7[%E6%99%B4%E5%9B%AD]",
       "urls": [
@@ -2719,30 +2917,6 @@
       "source_state": "fresh"
     },
     {
-      "name": "Zhejiang International Channel",
-      "url": "https://ali-m-l.cztv.com/channels/lantian/channel10/1080p.m3u8",
-      "urls": [
-        "https://ali-m-l.cztv.com/channels/lantian/channel10/1080p.m3u8"
-      ],
-      "latency": 956,
-      "video_codec": "http_ok",
-      "group_title": "☘️浙江频道",
-      "is_fixed": false,
-      "source_state": "fresh"
-    },
-    {
-      "name": "Zhejiang TV International",
-      "url": "https://ali-m-l.cztv.com/channels/lantian/channel10/1080p.m3u8",
-      "urls": [
-        "https://ali-m-l.cztv.com/channels/lantian/channel10/1080p.m3u8"
-      ],
-      "latency": 956,
-      "video_codec": "http_ok",
-      "group_title": "☘️浙江频道",
-      "is_fixed": false,
-      "source_state": "fresh"
-    },
-    {
       "name": "上虞新商都",
       "url": "http://l.cztvcloud.com/channels/lantian/SXshangyu3/720p.m3u8?zzhed\\r\\n",
       "urls": [
@@ -2751,6 +2925,19 @@
       ],
       "latency": 789,
       "video_codec": "h264",
+      "group_title": "☘️浙江频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "宇宁《千里江山",
+      "url": "http://45.192.97.170:8880/play/6556.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6556.m3u8",
+        "http://45.192.97.170:8880/play/6556.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
       "group_title": "☘️浙江频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -2780,12 +2967,46 @@
       "source_state": "fresh"
     },
     {
+      "name": "浙江之声",
+      "url": "http://45.192.97.170:8880/play/1226.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1226.m3u8"
+      ],
+      "latency": 1937,
+      "video_codec": "http_ok",
+      "group_title": "☘️浙江频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "浙江交通之声",
+      "url": "http://45.192.97.170:8880/play/1228.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1228.m3u8"
+      ],
+      "latency": 1937,
+      "video_codec": "http_ok",
+      "group_title": "☘️浙江频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "浙江城市之声",
+      "url": "http://45.192.97.170:8880/play/1405.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1405.m3u8"
+      ],
+      "latency": 1937,
+      "video_codec": "http_ok",
+      "group_title": "☘️浙江频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
       "name": "浙江教科影视",
       "url": "https://ali-xwl.cztv.com/live/channel041080Pnew.m3u8",
       "urls": [
-        "https://ali-xwl.cztv.com/live/channel041080Pnew.m3u8",
-        "http://ali-m-l.cztv.com/channels/lantian/channel04/1080p.m3u8",
-        "https://ali-m-l.cztv.com/channels/lantian/channel004/1080p.m3u8"
+        "https://ali-xwl.cztv.com/live/channel041080Pnew.m3u8"
       ],
       "latency": 910,
       "video_codec": "http_ok",
@@ -2810,10 +3031,45 @@
       "name": "浙江教育",
       "url": "http://ali-m-l.cztv.com/channels/lantian/channel04/720p.m3u8",
       "urls": [
-        "http://ali-m-l.cztv.com/channels/lantian/channel04/720p.m3u8",
-        "https://ali-m-l.cztv.com/channels/lantian/channel004/1080p.m3u8?"
+        "http://ali-m-l.cztv.com/channels/lantian/channel04/720p.m3u8"
       ],
       "latency": 1590,
+      "video_codec": "http_ok",
+      "group_title": "☘️浙江频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "浙江文成新闻综合",
+      "url": "http://45.192.97.170:8880/play/6356.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6356.m3u8"
+      ],
+      "latency": 1948,
+      "video_codec": "http_ok",
+      "group_title": "☘️浙江频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "浙江旅游之声",
+      "url": "http://45.192.97.170:8880/play/1231.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1231.m3u8"
+      ],
+      "latency": 1937,
+      "video_codec": "http_ok",
+      "group_title": "☘️浙江频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "浙江松阳综合",
+      "url": "http://45.192.97.170:8880/play/6368.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6368.m3u8"
+      ],
+      "latency": 1948,
       "video_codec": "http_ok",
       "group_title": "☘️浙江频道",
       "is_fixed": false,
@@ -2825,7 +3081,7 @@
       "urls": [
         "http://ali-xwl.cztv.com/live/channel06720Plxw.m3u8",
         "https://ali-xwl.cztv.com/live/channel061080Pnew.m3u8",
-        "https://ali-m-l.cztv.com/channels/lantian/channel006/1080p.m3u8"
+        "http://ali-m-l.cztv.com/channels/lantian/channel06/1080p.m3u8"
       ],
       "latency": 2467,
       "video_codec": "h264",
@@ -2848,26 +3104,62 @@
       "source_state": "fresh"
     },
     {
-      "name": "浙江留学",
-      "url": "https://ali-m-l.cztv.com/channels/lantian/channel009/1080p.m3u8",
+      "name": "浙江经济",
+      "url": "http://ali-m-l.cztv.com/channels/lantian/channel003/1080p.m3u8",
       "urls": [
-        "https://ali-m-l.cztv.com/channels/lantian/channel009/1080p.m3u8"
+        "http://ali-m-l.cztv.com/channels/lantian/channel003/1080p.m3u8",
+        "http://ali-m-l.cztv.com/channels/lantian/channel03/720p.m3u8"
       ],
-      "latency": 1632,
+      "latency": 1590,
       "video_codec": "http_ok",
       "group_title": "☘️浙江频道",
       "is_fixed": false,
       "source_state": "fresh"
     },
     {
-      "name": "浙江经济",
-      "url": "http://ali-m-l.cztv.com/channels/lantian/channel003/1080p.m3u8",
+      "name": "浙江经济广",
+      "url": "http://45.192.97.170:8880/play/1402.m3u8",
       "urls": [
-        "http://ali-m-l.cztv.com/channels/lantian/channel003/1080p.m3u8",
-        "http://ali-m-l.cztv.com/channels/lantian/channel03/720p.m3u8",
-        "https://ali-m-l.cztv.com/channels/lantian/channel003/1080p.m3u8?"
+        "http://45.192.97.170:8880/play/1402.m3u8",
+        "http://45.192.97.170:8880/play/1402.m3u8"
       ],
-      "latency": 1590,
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️浙江频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "浙江萧山综合",
+      "url": "http://45.192.97.170:8880/play/6355.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6355.m3u8"
+      ],
+      "latency": 1948,
+      "video_codec": "http_ok",
+      "group_title": "☘️浙江频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "浙江衢江新闻综合",
+      "url": "http://45.192.97.170:8880/play/6369.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6369.m3u8"
+      ],
+      "latency": 1948,
+      "video_codec": "http_ok",
+      "group_title": "☘️浙江频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "浙江诸暨新闻综合",
+      "url": "http://45.192.97.170:8880/play/6367.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6367.m3u8"
+      ],
+      "latency": 1948,
       "video_codec": "http_ok",
       "group_title": "☘️浙江频道",
       "is_fixed": false,
@@ -2891,8 +3183,7 @@
       "url": "http://ali-xwl.cztv.com/live/channel021080Plxw.m3u8",
       "urls": [
         "http://ali-xwl.cztv.com/live/channel021080Plxw.m3u8",
-        "http://ali-xwl.cztv.com/live/channel02720Plxw.m3u8",
-        "https://ali-m-l.cztv.com/channels/lantian/channel002/1080p.m3u8"
+        "http://ali-xwl.cztv.com/live/channel02720Plxw.m3u8"
       ],
       "latency": 2618,
       "video_codec": "h264",
@@ -2907,6 +3198,30 @@
         "http://ali-m-l.cztv.com/channels/lantian/channel02/1080p.m3u8"
       ],
       "latency": 1590,
+      "video_codec": "http_ok",
+      "group_title": "☘️浙江频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "浙江龙游新闻综合",
+      "url": "http://45.192.97.170:8880/play/6359.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6359.m3u8"
+      ],
+      "latency": 1948,
+      "video_codec": "http_ok",
+      "group_title": "☘️浙江频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "浙江龙游生活娱乐",
+      "url": "http://45.192.97.170:8880/play/6360.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6360.m3u8"
+      ],
+      "latency": 1948,
       "video_codec": "http_ok",
       "group_title": "☘️浙江频道",
       "is_fixed": false,
@@ -2988,18 +3303,6 @@
       "source_state": "fresh"
     },
     {
-      "name": "象山新闻",
-      "url": "http://l.cztvcloud.com/channels/lantian/SXxiangshan1/720p.m3u8?zzhed?",
-      "urls": [
-        "http://l.cztvcloud.com/channels/lantian/SXxiangshan1/720p.m3u8?zzhed?"
-      ],
-      "latency": 789,
-      "video_codec": "http_ok",
-      "group_title": "☘️浙江频道",
-      "is_fixed": false,
-      "source_state": "fresh"
-    },
-    {
       "name": "象山新闻综合",
       "url": "http://play-sh13.quklive.com/live/1702360350551252.m3u8?auth_key=2037107484-800189c57a5a44d3b823b60cf84f6756-0-a6f6828a62d5c167cff5e68735fa0d39",
       "urls": [
@@ -3045,6 +3348,18 @@
       "latency": 789,
       "video_codec": "http_ok",
       "group_title": "☘️浙江频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "经济生活",
+      "url": "http://45.192.97.170:8880/play/6319.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6319.m3u8"
+      ],
+      "latency": 1249,
+      "video_codec": "h264",
+      "group_title": "☘️安徽频道",
       "is_fixed": false,
       "source_state": "fresh"
     },
@@ -3179,6 +3494,96 @@
       "source_state": "fresh"
     },
     {
+      "name": "安徽之声",
+      "url": "http://45.192.97.170:8880/play/1204.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1204.m3u8"
+      ],
+      "latency": 1937,
+      "video_codec": "http_ok",
+      "group_title": "☘️安徽频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "安徽交通广",
+      "url": "http://45.192.97.170:8880/play/1207.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1207.m3u8",
+        "http://45.192.97.170:8880/play/1207.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️安徽频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "安徽戏曲广·动听995",
+      "url": "http://45.192.97.170:8880/play/1209.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1209.m3u8",
+        "http://45.192.97.170:8880/play/1209.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️安徽频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "安徽故事广",
+      "url": "http://45.192.97.170:8880/play/1369.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1369.m3u8",
+        "http://45.192.97.170:8880/play/1369.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️安徽频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "安徽生活广·城市之声",
+      "url": "http://45.192.97.170:8880/play/1364.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1364.m3u8",
+        "http://45.192.97.170:8880/play/1364.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️安徽频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "安徽经济广",
+      "url": "http://45.192.97.170:8880/play/1206.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1206.m3u8",
+        "http://45.192.97.170:8880/play/1206.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️安徽频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "安徽音乐广",
+      "url": "http://45.192.97.170:8880/play/1483.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1483.m3u8",
+        "http://45.192.97.170:8880/play/1483.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️安徽频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
       "name": "福建综合",
       "url": "http://192.151.150.154/live/fjzh.m3u8",
       "urls": [
@@ -3187,6 +3592,18 @@
         "http://173.208.212.130:8181/1080p/fjzh.m3u8"
       ],
       "latency": 271,
+      "video_codec": "http_ok",
+      "group_title": "☘️福建频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "福建乡村振兴",
+      "url": "http://45.192.97.170:8880/play/1540.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1540.m3u8"
+      ],
+      "latency": 1937,
       "video_codec": "http_ok",
       "group_title": "☘️福建频道",
       "is_fixed": false,
@@ -3221,14 +3638,24 @@
       "source_state": "fresh"
     },
     {
-      "name": "福建经济",
-      "url": "http://satellitepull.cnr.cn/live/wx32fjdnjjgb/playlist.m3u8",
+      "name": "福建旅游",
+      "url": "http://45.192.97.170:8880/play/1543.m3u8",
       "urls": [
-        "http://satellitepull.cnr.cn/live/wx32fjdnjjgb/playlist.m3u8",
-        "http://live.xmcdn.com/live/789/64.m3u8",
-        "http://183.250.156.180:9999/newlive/live/hls/25/live.m3u8"
+        "http://45.192.97.170:8880/play/1543.m3u8"
       ],
-      "latency": 851,
+      "latency": 1937,
+      "video_codec": "http_ok",
+      "group_title": "☘️福建频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "福建经济生活",
+      "url": "http://45.192.97.170:8880/play/1545.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1545.m3u8"
+      ],
+      "latency": 1937,
       "video_codec": "http_ok",
       "group_title": "☘️福建频道",
       "is_fixed": false,
@@ -3352,6 +3779,85 @@
       "source_state": "fresh"
     },
     {
+      "name": "福建东南广",
+      "url": "http://45.192.97.170:8880/play/1214.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1214.m3u8",
+        "http://45.192.97.170:8880/play/1214.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️福建频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "福建交通广",
+      "url": "http://45.192.97.170:8880/play/1383.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1383.m3u8",
+        "http://45.192.97.170:8880/play/1383.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️福建频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "福建新闻广",
+      "url": "http://45.192.97.170:8880/play/1381.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1381.m3u8",
+        "http://45.192.97.170:8880/play/1381.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️福建频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "福建经济",
+      "url": "http://satellitepull.cnr.cn/live/wx32fjdnjjgb/playlist.m3u8",
+      "urls": [
+        "http://satellitepull.cnr.cn/live/wx32fjdnjjgb/playlist.m3u8",
+        "http://live.xmcdn.com/live/789/64.m3u8",
+        "http://183.250.156.180:9999/newlive/live/hls/25/live.m3u8"
+      ],
+      "latency": 851,
+      "video_codec": "http_ok",
+      "group_title": "☘️福建频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "福建经济广",
+      "url": "http://45.192.97.170:8880/play/1384.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1384.m3u8",
+        "http://45.192.97.170:8880/play/1384.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️福建频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "福建都市广·私家车987",
+      "url": "http://45.192.97.170:8880/play/1382.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1382.m3u8",
+        "http://45.192.97.170:8880/play/1382.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️福建频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
       "name": "江西都市",
       "url": "http://63.141.230.178:82/gslb/zbdq5.m3u8?id=jxtv2",
       "urls": [
@@ -3452,6 +3958,19 @@
       "source_state": "fresh"
     },
     {
+      "name": "江西信息交通广",
+      "url": "http://45.192.97.170:8880/play/1388.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1388.m3u8",
+        "http://45.192.97.170:8880/play/1388.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️江西频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
       "name": "江西少儿家庭",
       "url": "http://107.150.60.122/live/jxtv6.m3u8",
       "urls": [
@@ -3479,6 +3998,32 @@
       "source_state": "fresh"
     },
     {
+      "name": "江西综合新闻广",
+      "url": "http://45.192.97.170:8880/play/1386.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1386.m3u8",
+        "http://45.192.97.170:8880/play/1386.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️江西频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "江西音乐广",
+      "url": "http://45.192.97.170:8880/play/1321.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1321.m3u8",
+        "http://45.192.97.170:8880/play/1321.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️江西频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
       "name": "瑞金综合频道",
       "url": "https://play-a2.quklive.com/live/1760408109205119.m3u8",
       "urls": [
@@ -3487,18 +4032,6 @@
       "latency": 1587,
       "video_codec": "http_ok",
       "group_title": "☘️江西频道",
-      "is_fixed": false,
-      "source_state": "fresh"
-    },
-    {
-      "name": "山东新闻",
-      "url": "http://ls.qingting.fm/live/60180.m3u8",
-      "urls": [
-        "http://ls.qingting.fm/live/60180.m3u8"
-      ],
-      "latency": 2878,
-      "video_codec": "http_ok",
-      "group_title": "☘️山东频道",
       "is_fixed": false,
       "source_state": "fresh"
     },
@@ -3567,12 +4100,11 @@
     },
     {
       "name": "山东少儿",
-      "url": "http://144.123.165.186:9901/tsfile/live/1030_1.m3u8?key=txiptv&playlive=1&authid=0",
+      "url": "http://58.57.40.22:9901/tsfile/live/1024_1.m3u8",
       "urls": [
-        "http://144.123.165.186:9901/tsfile/live/1030_1.m3u8?key=txiptv&playlive=1&authid=0",
         "http://58.57.40.22:9901/tsfile/live/1024_1.m3u8"
       ],
-      "latency": 892,
+      "latency": 1588,
       "video_codec": "http_ok",
       "group_title": "☘️山东频道",
       "is_fixed": false,
@@ -3645,6 +4177,97 @@
         "http://video10.qtv.com.cn/drm/qtv2at/manifest.m3u8"
       ],
       "latency": 917,
+      "video_codec": "http_ok",
+      "group_title": "☘️山东频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "山东乡村广",
+      "url": "http://45.192.97.170:8880/play/1394.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1394.m3u8",
+        "http://45.192.97.170:8880/play/1394.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️山东频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "山东交通广",
+      "url": "http://45.192.97.170:8880/play/1391.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1391.m3u8",
+        "http://45.192.97.170:8880/play/1391.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️山东频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "山东体育休闲广",
+      "url": "http://45.192.97.170:8880/play/1217.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1217.m3u8",
+        "http://45.192.97.170:8880/play/1217.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️山东频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "山东经典音乐广",
+      "url": "http://45.192.97.170:8880/play/1295.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1295.m3u8",
+        "http://45.192.97.170:8880/play/1295.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️山东频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "山东经济广",
+      "url": "http://45.192.97.170:8880/play/1393.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1393.m3u8",
+        "http://45.192.97.170:8880/play/1393.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️山东频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "山东音乐广",
+      "url": "http://45.192.97.170:8880/play/1294.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1294.m3u8",
+        "http://45.192.97.170:8880/play/1294.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️山东频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "青岛音乐体育广",
+      "url": "http://45.192.97.170:8880/play/1325.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1325.m3u8",
+        "http://45.192.97.170:8880/play/1325.m3u8"
+      ],
+      "latency": 936,
       "video_codec": "http_ok",
       "group_title": "☘️山东频道",
       "is_fixed": false,
@@ -3728,6 +4351,18 @@
       "source_state": "fresh"
     },
     {
+      "name": "开州之声",
+      "url": "http://45.192.97.170:8880/play/1284.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1284.m3u8"
+      ],
+      "latency": 1937,
+      "video_codec": "http_ok",
+      "group_title": "☘️重庆频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
       "name": "江津新闻",
       "url": "http://222.179.155.21:1935/ch1.m3u8?zzhongqd",
       "urls": [
@@ -3748,6 +4383,32 @@
       ],
       "latency": 1042,
       "video_codec": "h264",
+      "group_title": "☘️重庆频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "重庆都市广·私家车938",
+      "url": "http://45.192.97.170:8880/play/1407.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1407.m3u8",
+        "http://45.192.97.170:8880/play/1407.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️重庆频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "重庆音乐广",
+      "url": "http://45.192.97.170:8880/play/1320.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1320.m3u8",
+        "http://45.192.97.170:8880/play/1320.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
       "group_title": "☘️重庆频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -3816,6 +4477,19 @@
       "source_state": "fresh"
     },
     {
+      "name": "河综合",
+      "url": "http://45.192.97.170:8880/play/339701.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/339701.m3u8",
+        "http://45.192.97.170:8880/play/339701.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️四川频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
       "name": "井研综合",
       "url": "http://tvfile.jyrmt.cn/nmip-media/channellive/channel104452/playlist.m3u8",
       "urls": [
@@ -3877,13 +4551,25 @@
       "source_state": "fresh"
     },
     {
+      "name": "四川广安公共",
+      "url": "http://45.192.97.170:8880/play/6388.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6388.m3u8"
+      ],
+      "latency": 1948,
+      "video_codec": "http_ok",
+      "group_title": "☘️四川频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
       "name": "大竹新闻综合",
       "url": "https://lmt.dazhutv.cn/live1/live1.m3u8",
       "urls": [
         "https://lmt.dazhutv.cn/live1/live1.m3u8"
       ],
       "latency": 1951,
-      "video_codec": "http_ok",
+      "video_codec": "h264",
       "group_title": "☘️四川频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -3953,6 +4639,18 @@
       "source_state": "fresh"
     },
     {
+      "name": "四川金川新闻综合",
+      "url": "http://45.192.97.170:8880/play/6392.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6392.m3u8"
+      ],
+      "latency": 1948,
+      "video_codec": "h264",
+      "group_title": "☘️四川频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
       "name": "甘孜综合",
       "url": "https://m3u8channel.ganzitv.com/nmip-media/channellive/channel1/playlist.m3u8",
       "urls": [
@@ -3960,6 +4658,92 @@
       ],
       "latency": 1637,
       "video_codec": "h264",
+      "group_title": "☘️四川频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "四川乡村",
+      "url": "http://45.192.97.170:8880/play/1636.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1636.m3u8"
+      ],
+      "latency": 1948,
+      "video_codec": "http_ok",
+      "group_title": "☘️四川频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "四川交通广",
+      "url": "http://45.192.97.170:8880/play/1421.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1421.m3u8",
+        "http://45.192.97.170:8880/play/1421.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️四川频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "四川文体",
+      "url": "http://45.192.97.170:8880/play/1631.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1631.m3u8"
+      ],
+      "latency": 1948,
+      "video_codec": "http_ok",
+      "group_title": "☘️四川频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "四川综合广四川之声",
+      "url": "http://45.192.97.170:8880/play/1239.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1239.m3u8",
+        "http://45.192.97.170:8880/play/1239.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️四川频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "四川金堂电视台",
+      "url": "http://45.192.97.170:8880/play/6390.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6390.m3u8"
+      ],
+      "latency": 1948,
+      "video_codec": "http_ok",
+      "group_title": "☘️四川频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "四川金川乡村",
+      "url": "http://45.192.97.170:8880/play/6391.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6391.m3u8"
+      ],
+      "latency": 1948,
+      "video_codec": "http_ok",
+      "group_title": "☘️四川频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "山歌《阿里山的姑娘》《康定情歌》《山路十八弯》《敖包相会》",
+      "url": "http://45.192.97.170:8880/play/6529.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/6529.m3u8"
+      ],
+      "latency": 1948,
+      "video_codec": "http_ok",
       "group_title": "☘️四川频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -3977,6 +4761,71 @@
       "source_state": "fresh"
     },
     {
+      "name": "贵州故事广",
+      "url": "http://45.192.97.170:8880/play/1426.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1426.m3u8",
+        "http://45.192.97.170:8880/play/1426.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️贵州频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "贵州旅游广",
+      "url": "http://45.192.97.170:8880/play/1242.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1242.m3u8",
+        "http://45.192.97.170:8880/play/1242.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️贵州频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "贵州经济广",
+      "url": "http://45.192.97.170:8880/play/1241.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1241.m3u8",
+        "http://45.192.97.170:8880/play/1241.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️贵州频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "贵州综合广",
+      "url": "http://45.192.97.170:8880/play/1427.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1427.m3u8",
+        "http://45.192.97.170:8880/play/1427.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️贵州频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "贵州都市广",
+      "url": "http://45.192.97.170:8880/play/1318.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1318.m3u8",
+        "http://45.192.97.170:8880/play/1318.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️贵州频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
       "name": "Chuxiong News Channel [Not 24/7]",
       "url": "http://hwapi.yntv.net/ew265l/848y54.m3u8",
       "urls": [
@@ -3984,6 +4833,18 @@
       ],
       "latency": 1957,
       "video_codec": "h264",
+      "group_title": "☘️云南频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "云南交通之声",
+      "url": "http://45.192.97.170:8880/play/1474.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1474.m3u8"
+      ],
+      "latency": 1937,
+      "video_codec": "http_ok",
       "group_title": "☘️云南频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -4190,18 +5051,6 @@
       "source_state": "fresh"
     },
     {
-      "name": "新疆天山",
-      "url": "http://gctxyc.liveplay.myqcloud.com/gc/xjtcdhsz_1/index.m3u8",
-      "urls": [
-        "http://gctxyc.liveplay.myqcloud.com/gc/xjtcdhsz_1/index.m3u8"
-      ],
-      "latency": 1245,
-      "video_codec": "http_ok",
-      "group_title": "☘️新疆频道",
-      "is_fixed": false,
-      "source_state": "fresh"
-    },
-    {
       "name": "奎屯汉语",
       "url": "http://218.84.12.186:8001/hls/main/playlist.m3u8?zxinjd",
       "urls": [
@@ -4217,11 +5066,22 @@
       "name": "兵团五师双河新闻综合",
       "url": "http://liveout.btzx.com.cn/62ds9e/4nxdih.m3u8?fbl=",
       "urls": [
-        "http://liveout.btzx.com.cn/62ds9e/4nxdih.m3u8?fbl=",
-        "https://liveout.btzx.com.cn/62ds9e/4nxdih.m3u8?zxinjd"
+        "http://liveout.btzx.com.cn/62ds9e/4nxdih.m3u8?fbl="
       ],
       "latency": 1622,
       "video_codec": "h264",
+      "group_title": "☘️新疆频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
+      "name": "兵团七师胡杨河新闻综合",
+      "url": "https://liveout.btzx.com.cn/ybtkau/078syl.m3u8",
+      "urls": [
+        "https://liveout.btzx.com.cn/ybtkau/078syl.m3u8"
+      ],
+      "latency": 2309,
+      "video_codec": "http_ok",
       "group_title": "☘️新疆频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -4363,8 +5223,8 @@
       "url": "https://tencentplay.gztv.com/live/zonghes.m3u8?txSecret=82c6bfd1d14bdd5cefbeb40aae404dd5&txTime=194d0c43cd6",
       "urls": [
         "https://tencentplay.gztv.com/live/zonghes.m3u8?txSecret=82c6bfd1d14bdd5cefbeb40aae404dd5&txTime=194d0c43cd6",
-        "http://cdn5.163189.xyz/163189/gzxw",
-        "https://tencentplay.gztv.com/live/zonghes.m3u8?txSecret=f0147ae6453a80f5989f382368b72aad&txTime=18d00acf487"
+        "https://tencentplay.gztv.com/live/zonghes.m3u8?txSecret=1b3fcaebe0459e7ca2876c2d5493cfac&txTime=18d047b699e",
+        "http://cdn5.163189.xyz/163189/gzxw"
       ],
       "latency": 1211,
       "video_codec": "h264",
@@ -4377,8 +5237,8 @@
       "url": "https://tencentplay.gztv.com/live/xinwen.m3u8?txSecret=d217bd6cf85c93e3b47b96504cd2dc1c&txTime=18e6ff29019",
       "urls": [
         "https://tencentplay.gztv.com/live/xinwen.m3u8?txSecret=d217bd6cf85c93e3b47b96504cd2dc1c&txTime=18e6ff29019",
-        "http://206.187.210.30/sf/yt.php?l=1&type=play&id=gdgzxw",
-        "https://tencentplaywebsite.gztv.com/live/xinwen.m3u8?txSecret=c53d0e4d014632321a8e0efd6abecda4&txTime=193108637cb"
+        "https://tencentplaybusiness.gztv.com/live/xinwen.m3u8",
+        "http://45.192.97.170:8880/play/6381.m3u8"
       ],
       "latency": 1211,
       "video_codec": "h264",
@@ -4426,11 +5286,11 @@
     },
     {
       "name": "南国都市",
-      "url": "https://tencentplay.gztv.com/live/nanguodushi.m3u8?txSecret=97b6afb13ea8ad993056a9bb796d59d4&txTime=18d1f31b605",
+      "url": "https://tencentplay.gztv.com/live/nanguodushi.m3u8?txSecret=550af55c0ea34ce492748481415b6dfa&txTime=1903e7b17de",
       "urls": [
-        "https://tencentplay.gztv.com/live/nanguodushi.m3u8?txSecret=97b6afb13ea8ad993056a9bb796d59d4&txTime=18d1f31b605",
         "https://tencentplay.gztv.com/live/nanguodushi.m3u8?txSecret=550af55c0ea34ce492748481415b6dfa&txTime=1903e7b17de",
-        "https://tencentplay.gztv.com/live/nanguodushi.m3u8?txSecret=550af55c0ea34ce492748481415b6dfa&txTime=1903e7b17de"
+        "https://tencentplay.gztv.com/live/nanguodushi.m3u8?txSecret=550af55c0ea34ce492748481415b6dfa&txTime=1903e7b17de",
+        "https://tencentplay.gztv.com/live/nanguodushi.m3u8?txSecret=97b6afb13ea8ad993056a9bb796d59d4&txTime=18d1f31b605"
       ],
       "latency": 1026,
       "video_codec": "h264",
@@ -4631,18 +5491,6 @@
       "source_state": "fresh"
     },
     {
-      "name": "海南少儿",
-      "url": "http://123.207.224.130:123/hainan/hainan.php?id=sepd",
-      "urls": [
-        "http://123.207.224.130:123/hainan/hainan.php?id=sepd"
-      ],
-      "latency": 2062,
-      "video_codec": "http_ok",
-      "group_title": "☘️海南频道",
-      "is_fixed": false,
-      "source_state": "fresh"
-    },
-    {
       "name": "北京新闻",
       "url": "http://107.150.60.122/live/btv9.m3u8",
       "urls": [
@@ -4723,6 +5571,18 @@
       "source_state": "fresh"
     },
     {
+      "name": "北京经典969",
+      "url": "http://45.192.97.170:8880/play/1294.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1294.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️北京频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
       "name": "天津",
       "url": "https://newcntv.qcloudcdn.com/asp/hls/main/0303000a/3/default/5f03d9f1684241f696b25a19ffc44145/main.m3u8",
       "urls": [
@@ -4781,7 +5641,7 @@
         "http://play.jinnantv.top/live/JNTV1.m3u8?ztianjd"
       ],
       "latency": 1388,
-      "video_codec": "http_ok",
+      "video_codec": "h264",
       "group_title": "☘️天津频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -4904,13 +5764,13 @@
     },
     {
       "name": "邯郸公共",
-      "url": "https://jwcdnqx.hebyun.com.cn/live/hdgg/1500k/tzwj_video.m3u8?zhebd",
+      "url": "https://jwcdnqx.hebyun.com.cn/live/hdgg/1500k/tzwj_video.m3u8",
       "urls": [
-        "https://jwcdnqx.hebyun.com.cn/live/hdgg/1500k/tzwj_video.m3u8?zhebd",
         "https://jwcdnqx.hebyun.com.cn/live/hdgg/1500k/tzwj_video.m3u8",
+        "https://jwcdnqx.hebyun.com.cn/live/hdgg/1500k/tzwj_video.m3u8?zhebd",
         "http://8.138.7.223/tv/heb.php?id=0403"
       ],
-      "latency": 1942,
+      "latency": 1127,
       "video_codec": "h264",
       "group_title": "☘️河北频道",
       "is_fixed": false,
@@ -5083,7 +5943,7 @@
         "http://113.26.251.182:8009/hls/21/index.m3u8"
       ],
       "latency": 824,
-      "video_codec": "http_ok",
+      "video_codec": "mpeg2video",
       "group_title": "☘️山西频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -5096,18 +5956,6 @@
       ],
       "latency": 824,
       "video_codec": "mpeg2video",
-      "group_title": "☘️山西频道",
-      "is_fixed": false,
-      "source_state": "fresh"
-    },
-    {
-      "name": "山西文体生活",
-      "url": "http://113.26.251.182:8009/hls/23/index.m3u8",
-      "urls": [
-        "http://113.26.251.182:8009/hls/23/index.m3u8"
-      ],
-      "latency": 824,
-      "video_codec": "http_ok",
       "group_title": "☘️山西频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -5156,18 +6004,6 @@
         "http://60.222.246.220:19433/hls1.m3u8"
       ],
       "latency": 1026,
-      "video_codec": "http_ok",
-      "group_title": "☘️山西频道",
-      "is_fixed": false,
-      "source_state": "fresh"
-    },
-    {
-      "name": "汾西综合",
-      "url": "https://qmmqvzoz.live.sxmty.com/live/hls/f24f8a390c084386a564074c9260100c/be3fdf07606145739ab2c4b80fe0136a.m3u8?zshanxd",
-      "urls": [
-        "https://qmmqvzoz.live.sxmty.com/live/hls/f24f8a390c084386a564074c9260100c/be3fdf07606145739ab2c4b80fe0136a.m3u8?zshanxd"
-      ],
-      "latency": 2186,
       "video_codec": "http_ok",
       "group_title": "☘️山西频道",
       "is_fixed": false,
@@ -5340,12 +6176,25 @@
       "source_state": "fresh"
     },
     {
+      "name": "辽宁经典音乐广",
+      "url": "http://45.192.97.170:8880/play/1325.m3u8",
+      "urls": [
+        "http://45.192.97.170:8880/play/1325.m3u8",
+        "http://45.192.97.170:8880/play/1325.m3u8"
+      ],
+      "latency": 936,
+      "video_codec": "http_ok",
+      "group_title": "☘️辽宁频道",
+      "is_fixed": false,
+      "source_state": "fresh"
+    },
+    {
       "name": "吉林都市",
       "url": "http://107.150.60.122/live/jlds.m3u8",
       "urls": [
         "http://107.150.60.122/live/jlds.m3u8",
         "http://38.75.136.137:98/gslb/dsdqpub/jlds.m3u8?auth=testpub",
-        "http://173.208.212.130:8181/1080p/jlds.m3u8"
+        "http://173.208.212.130:8181/720p/jlds.m3u8"
       ],
       "latency": 226,
       "video_codec": "http_ok",
@@ -5388,7 +6237,7 @@
         "https://stream2.jlntv.cn/jlcc/sd/live.m3u8"
       ],
       "latency": 2824,
-      "video_codec": "http_ok",
+      "video_codec": "h264",
       "group_title": "☘️吉林频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -5438,8 +6287,8 @@
       "url": "http://stream10.jlntv.cn/huadian/sd/live.m3u8?zjild",
       "urls": [
         "http://stream10.jlntv.cn/huadian/sd/live.m3u8?zjild",
-        "http://stream10.jlntv.cn/huadian/sd/live.m3u8?%E5%85%B3%E6%B3%A8%E5%BE%AE%E4%BF%A1%E5%85%AC%E4%BC%97%E5%8F%B7[%E6%99%B4%E5%9B%AD]",
-        "http://stream10.jlntv.cn/huadian/playlist.m3u8"
+        "http://stream10.jlntv.cn/huadian/playlist.m3u8",
+        "http://stream10.jlntv.cn/huadian/sd/live.m3u8?%E5%85%B3%E6%B3%A8%E5%BE%AE%E4%BF%A1%E5%85%AC%E4%BC%97%E5%8F%B7[%E6%99%B4%E5%9B%AD]"
       ],
       "latency": 771,
       "video_codec": "h264",
@@ -5476,18 +6325,6 @@
       "source_state": "fresh"
     },
     {
-      "name": "四平新闻综合 [Geo-blocked]",
-      "url": "https://stream2.jlntv.cn/sptv/sd/live.m3u8",
-      "urls": [
-        "https://stream2.jlntv.cn/sptv/sd/live.m3u8"
-      ],
-      "latency": 2010,
-      "video_codec": "http_ok",
-      "group_title": "☘️吉林频道",
-      "is_fixed": false,
-      "source_state": "fresh"
-    },
-    {
       "name": "双辽综合",
       "url": "http://stream5.jlntv.cn/sl/sd/live.m3u8?_upt=73404dd11699197122",
       "urls": [
@@ -5496,7 +6333,7 @@
         "http://stream5.jlntv.cn/sl/sd/live.m3u8"
       ],
       "latency": 854,
-      "video_codec": "http_ok",
+      "video_codec": "h264",
       "group_title": "☘️吉林频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -5727,7 +6564,7 @@
         "http://stream5.jlntv.cn/wq/sd/live.m3u8?_upt=eb80947d1699080781"
       ],
       "latency": 880,
-      "video_codec": "http_ok",
+      "video_codec": "h264",
       "group_title": "☘️吉林频道",
       "is_fixed": false,
       "source_state": "fresh"
@@ -6095,13 +6932,13 @@
     },
     {
       "name": "河南都市",
-      "url": "http://123.207.224.130:123/henan/henan.php?id=hnds",
+      "url": "http://222.89.19.39:808/hls/17/index.m3u8",
       "urls": [
+        "http://222.89.19.39:808/hls/17/index.m3u8",
         "http://123.207.224.130:123/henan/henan.php?id=hnds",
-        "http://125.43.244.220:9901/tsfile/live/1001_1.m3u8?key=txiptv&playlive=1&authid=0",
-        "http://222.89.19.39:808/hls/17/index.m3u8"
+        "http://125.43.244.220:9901/tsfile/live/1001_1.m3u8?key=txiptv&playlive=1&authid=0"
       ],
-      "latency": 2180,
+      "latency": 816,
       "video_codec": "h264",
       "group_title": "☘️河南频道",
       "is_fixed": false,
@@ -6143,19 +6980,6 @@
         "http://198.204.228.26/live/hbzh.m3u8"
       ],
       "latency": 748,
-      "video_codec": "http_ok",
-      "group_title": "☘️湖北频道",
-      "is_fixed": false,
-      "source_state": "fresh"
-    },
-    {
-      "name": "湖北经视",
-      "url": "http://183.94.146.79:9901/tsfile/live/0128_1.m3u8?key=txiptv&playlive=1&authid=0",
-      "urls": [
-        "http://183.94.146.79:9901/tsfile/live/0128_1.m3u8?key=txiptv&playlive=1&authid=0",
-        "http://63.141.230.178:82/gslb/zbdq5.m3u8?id=hbjs"
-      ],
-      "latency": 720,
       "video_codec": "http_ok",
       "group_title": "☘️湖北频道",
       "is_fixed": false,
@@ -6328,7 +7152,7 @@
       "urls": [
         "http://173.208.212.130:8181/720p/hngg.m3u8",
         "http://192.151.150.154/live/hngga.m3u8",
-        "http://173.208.212.130:8181/1080p/hngg.m3u8"
+        "http://173.208.212.130:8181/720p/hngga.m3u8"
       ],
       "latency": 286,
       "video_codec": "http_ok",
@@ -6656,8 +7480,8 @@
       "url": "https://hrtv.118138.xyz/hr/5Lit5aSp5paw6Ze7.m3u8",
       "urls": [
         "https://hrtv.118138.xyz/hr/5Lit5aSp5paw6Ze7.m3u8",
-        "http://4gtv.cnlive.club/channel/3824d067/index.m3u8?q=1782639885837",
-        "http://43.143.112.172:8168/fytv/live.php?uid=13600944913&ukey=123456&id=1&s=3"
+        "http://43.143.112.172:8168/fytv/live.php?uid=13600944913&ukey=123456&id=1&s=3",
+        "http://4gtv.cnlive.club/channel/3824d067/index.m3u8?q=1782639885837"
       ],
       "latency": 1581,
       "video_codec": "h264",
@@ -7176,7 +8000,8 @@
       "url": "https://hrtv.118138.xyz/hr/5rCR6KeG57u86Im6.m3u8",
       "urls": [
         "https://hrtv.118138.xyz/hr/5rCR6KeG57u86Im6.m3u8",
-        "http://4gtv.cnlive.club/channel/nc46cff5/index.m3u8?q=1782639885837"
+        "http://4gtv.cnlive.club/channel/nc46cff5/index.m3u8?q=1782639885837",
+        "http://45.192.97.170:8880/play/1321.m3u8"
       ],
       "latency": 1210,
       "video_codec": "h264",
