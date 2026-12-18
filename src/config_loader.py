@@ -46,6 +46,7 @@ class Config:
             'timeout': 6,
             'http_timeout': 8,
             'host_dead_threshold': 3,
+            'fail_count_interval_minutes': 30,
             'fetch_timeout': 20,
             'ffmpeg_enable': True,
             'ffmpeg_mode': 'deep',
