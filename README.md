@@ -176,24 +176,48 @@ CCTV_FIXED_SOURCES = {
 _TSFILE = "http://{host}/tsfile/live/{idx:04d}_1.m3u8?key=txiptv&playlive=1&authid=0"
 ```
 
-换台或失效时，重跑 `tools/check_playable.py` 复验，把新地址填进这张表即可。
+换台或失效时把新地址填进这张表即可，测速与流畅度闸门会把关。
 
 ---
 
-## 🩺 本地可播性体检
+## 🎬 流畅度闸门：测速通过不等于能播
 
-输出的频道是「GitHub 机房测通」，不等于「你家能播」。这份脚本在你的电脑 / NAS 上按你家的网络再判一次：
+只判断「能拉到」是不够的：点开转圈、播十秒卡一下，都是「测速通过但没法看」。所以在测速、ffmpeg 之后还有一道闸门，**真的播一遍**：
 
-```bash
-python tools/check_playable.py                              # 检查本地 output/tv.m3u
-python tools/check_playable.py https://你的域名/output/tv.m3u  # 检查线上清单
-```
+- 顺着 m3u8 最多下钻 2 层，取直播沿的连续 `gate_segments`（默认 3）个分片，逐段拉流；
+- 量两个指标：**首字节时间**（点开要不要等）和**吞吐**（播起来会不会卡）；
+- 首字节超过 `gate_max_ttfb_ms` 或吞吐低于 `gate_min_kbps` 的，直接不进输出。
 
-- 判定：播放列表能拉到 → 顺着 m3u8 最多下钻 2 层 → 真的拉到一个分片，且分片不是网页、不是又一个 m3u8。
-- 输出：`output/tv_local.m3u`（只留能播的）、`output/tv_local.txt`、`output/check_report.txt`（逐条原因）。
-- 纯标准库，无第三方依赖，可直接扔进 NAS 的定时任务。
+`yaml
+gate_enable: true
+gate_segments: 3          # 连着拉几个分片
+gate_min_kbps: 200        # 吞吐下限（KB/s，约 1.6Mbps）
+gate_max_ttfb_ms: 3000    # 首字节上限，超过就是点开转圈
+gate_top_per_channel: 2   # 每个台最多真播几个候选，省时间
+gate_read_bytes: 1572864  # 单段读这么多就够算吞吐
+`
 
-电视端 / 播放器优先挂 `tv_local.m3u`，`tv.m3u` 当全集兜底。
+日志会给出通过率、吞吐中位数与最低值，方便判断是否要调阈值。
+
+---
+
+## 🧭 让云端检测等价于你家网络
+
+GitHub 的 runner 在海外机房，它测通 ≠ 你家能播，它测死 ≠ 你家不能播，央视这类受地域策略影响的频道差别最大。
+
+**解法：给 runner 一个国内出口代理。** 在仓库 Settings → Secrets and variables → Actions 新建 Secret IPTV_PROXY：
+
+`	ext
+http://用户名:密码@国内代理地址:端口
+`
+
+设置后，采集、测速、流畅度闸门全部走这个出口，测出来的首字节与吞吐就接近你家的真实观感，输出可以直接信。本地 Docker 部署同理：
+
+`ash
+docker run --rm -e IPTV_PROXY=http://user:pass@host:port ...
+`
+
+没设代理时，CCTV_TRUSTED_SOURCES 里那批国内直连源会直接锁定进输出（日志标注「未经云端验证」），因为它们从海外机房测不到。
 
 ---
 
@@ -310,9 +334,6 @@ ITV/
 │  ├─ stable/              # 稳定源管理
 │  ├─ source_pool/         # 新源发现
 │  └─ database.py          # SQLite 状态库
-├─ tools/
-│  ├─ check_playable.py    # 本地网络可播性体检 → tv_local.m3u
-│  └─ sdt_probe.py         # 读 TS 流节目名，核对频道序号映射
 ├─ output/                 # tv.m3u、tv.txt
 └─ data/                   # 运行期状态（不入库）
 ```
