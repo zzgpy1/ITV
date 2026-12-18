@@ -8,7 +8,7 @@
 - 智能分类 – 按央视、卫视、地方（省份）、港澳台自动归类，支持 demo.txt 自定义顺序。
 - 固定源保护 – 预设优质源，系统支持自动优化（选择延迟最低的备源），也可锁定禁止替换。
 - 自治模式 – 新源先进入候选池，经过多次验证（成功率、延迟）达标后才提升为稳定源，实现“发现-验证-提升”闭环。
-- 多格式输出 – 生成 tv.m3u、tv.txt、tv_multi.m3u、channels.json、tv_lite.m3u。
+- 输出 – 只生成 tv.m3u 与 tv.txt 两个文件。
 - 完全自动化 – 通过 GitHub Actions 每 6 小时自动运行，输出文件直接托管在仓库中。
 
 
@@ -21,7 +21,7 @@
 4.获取播放列表：
    - 标准 M3U：https://你的用户名.github.io/ITV/output/tv.m3u
    - 标准 TXT：https://你的用户名.github.io/ITV/output/tv.txt
-   - JSON API：https://你的用户名.github.io/ITV/output/channels.json
+   
   （替换 你的用户名 为你的 GitHub 账号名）
 ## 方式二：本地运行（调试用）
 ### Python 代码
@@ -62,10 +62,6 @@ python -m src.run
 |------------|----------------------|
 output/tv.m3u	  |  标准 M3U 播放列表（按 demo.txt 顺序）
 output/tv.txt	TXT 格式（频道名,URL）
-output/tv_multi.m3u	  |   多源 M3U（备选地址用 # 分隔）
-output/channels.json	 |   JSON API（与 tv.m3u 内容一致，含频道名、URL、延迟、编码、分类）
-output/tv_lite.m3u	 |   精简版（每个分类只保留前 50 个频道）
-output/tv_epg.m3u	 |   EPG 版（带 tvg-id / tvg-name / tvg-logo，便于节目单匹配）
 data/iptv_cache.db	 |   SQLite 数据库（缓存、候选池、稳定源，超出保留期自动清理）
 
 > `data/*.db` 属于运行期状态，不再提交进仓库（避免仓库膨胀）；GitHub Actions 通过 `actions/cache` 在每轮之间恢复它，学习状态不会丢。本地运行时会自动在 `data/` 下重建。
@@ -222,4 +218,3 @@ docker-compose up
 
 ## 📄 许可证
   MIT License
-
