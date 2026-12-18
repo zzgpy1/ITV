@@ -49,7 +49,12 @@ async def quick_http_check(url: str, timeout: int = 3) -> bool:
             async with session.head(url, timeout=timeout, allow_redirects=True) as resp:
                 if resp.status != 200: return False
                 ct = resp.headers.get("content-type", "").lower()
-                return any(x in ct for x in ["video", "mpegurl", "x-mpegurl", "application/vnd.apple.mpegurl"])
+                # 很多直播源返回 octet-stream / mp2t / text/plain（HLS 播放列表常是 text/plain），
+                # 只认 video/mpegurl 会把大量合法源误送进 ffprobe 深度验证，海外 runner 上必然失败。
+                return any(x in ct for x in [
+                    "video", "mpegurl", "x-mpegurl", "application/vnd.apple.mpegurl",
+                    "octet-stream", "mp2t", "text/plain", "audio/mpeg",
+                ])
     except:
         return False
 
