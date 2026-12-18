@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IPTV 分省订阅 · 选你所在省和宽带</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --text:#1c1e21; --sub:#6b7280;
+    --line:#e5e7eb; --accent:#2563eb; --accent-soft:#eef4ff; --ok:#0f9d58;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  .wrap{max-width:1000px; margin:0 auto; padding:28px 18px 60px}
+  h1{font-size:24px; margin:0 0 6px}
+  .lede{color:var(--sub); margin:0 0 20px; font-size:14px}
+  .panel{
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:16px 18px; margin-bottom:18px;
+  }
+  .detect{display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:14px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#c9ced6; flex:none}
+  .dot.ok{background:var(--ok)} .dot.warn{background:#e0a000}
+  select{
+    font:inherit; padding:7px 10px; border:1px solid var(--line);
+    border-radius:9px; background:#fff; color:var(--text);
+  }
+  .btn{
+    font:inherit; padding:7px 14px; border-radius:9px; border:1px solid var(--accent);
+    background:var(--accent); color:#fff; cursor:pointer;
+  }
+  .btn.ghost{background:#fff; color:var(--accent)}
+  .tip{color:var(--sub); font-size:13px; margin-top:10px}
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px}
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:13px;
+    padding:14px 15px; display:flex; flex-direction:column; gap:8px;
+    transition:border-color .15s, box-shadow .15s, transform .15s;
+  }
+  .card:hover{border-color:#c7d2fe; box-shadow:0 6px 18px rgba(37,99,235,.08)}
+  .card.hit{border-color:var(--accent); background:var(--accent-soft); box-shadow:0 8px 22px rgba(37,99,235,.14)}
+  .card h3{margin:0; font-size:16px; display:flex; align-items:center; gap:8px}
+  .badge{
+    font-size:11px; padding:1px 7px; border-radius:999px;
+    background:var(--accent); color:#fff; font-weight:600;
+  }
+  .badge.plain{background:#eef0f3; color:var(--sub); font-weight:500}
+  .nums{display:flex; gap:14px; color:var(--sub); font-size:13px}
+  .nums b{color:var(--text); font-weight:600}
+  .card a{
+    margin-top:2px; align-self:flex-start; text-decoration:none; font-size:14px;
+    color:var(--accent); border-bottom:1px dashed rgba(37,99,235,.4);
+  }
+  footer{color:var(--sub); font-size:12.5px; margin-top:26px; line-height:1.8}
+  code{background:#eef0f3; padding:1px 5px; border-radius:5px; font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>分省订阅</h1>
+  <p class="lede">这些地址是各运营商的 HTTP→组播网关，<b>只有对应省份 + 对应宽带</b>的网络能播。选你所在省和运营商那一条。</p>
+
+  <div class="panel">
+    <div class="detect">
+      <span class="dot" id="dot"></span>
+      <span id="detectText">正在识别你所在省份和宽带…</span>
+      <span style="flex:1"></span>
+      <label>省份 <select id="provSel"><option value="">手动选择</option></select></label>
+      <label>宽带 <select id="ispSel">
+        <option value="">不限</option>
+        <option>电信</option><option>联通</option><option>移动</option><option>广电</option>
+      </select></label>
+    </div>
+    <div class="tip">识别基于出口 IP 归属，可能不准（尤其是手机流量 / 代理 / 双栈网络）。识别错了直接在上面手动选。</div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <footer>
+    数据来自 <code>index.json</code>，由 GitHub Actions 每轮采集自动更新；清单里每个包都是一份独立 m3u，可整条贴进播放器订阅。<br>
+    同一省不同地市、不同城域网也可能不通，所以每个台在同一运营商下都留了多条备选，播放器会自动往下试。
+  </footer>
+</div>
+
+<script>
+const ISP_MAP = [
+  [/telecom|chinanet|ctcc/i, '电信'],
+  [/unicom|cncgroup/i, '联通'],
+  [/mobile|cmcc/i, '移动'],
+  [/broadnet|radio\s*&?\s*tv|cable|catv/i, '广电'],
+  [/cernet/i, '广电']
+];
+const REGION_CN = {
+  'beijing':'北京','tianjin':'天津','hebei':'河北','shanxi':'山西',
+  'inner mongolia':'内蒙古','nei mongol':'内蒙古','liaoning':'辽宁','jilin':'吉林',
+  'heilongjiang':'黑龙江','shanghai':'上海','jiangsu':'江苏','zhejiang':'浙江',
+  'anhui':'安徽','fujian':'福建','jiangxi':'江西','shandong':'山东','henan':'河南',
+  'hubei':'湖北','hunan':'湖南','guangdong':'广东','guangxi':'广西','hainan':'海南',
+  'chongqing':'重庆','sichuan':'四川','guizhou':'贵州','yunnan':'云南','tibet':'西藏',
+  'xizang':'西藏','shaanxi':'陕西','gansu':'甘肃','qinghai':'青海','ningxia':'宁夏',
+  'xinjiang':'新疆','hong kong':'香港','macau':'澳门','macao':'澳门','taiwan':'台湾'
+};
+
+const grid = document.getElementById('grid');
+const provSel = document.getElementById('provSel');
+const ispSel = document.getElementById('ispSel');
+const dot = document.getElementById('dot');
+const detectText = document.getElementById('detectText');
+let regions = [];
+
+function normalizeRegion(name){
+  if(!name) return '';
+  const key = name.trim().toLowerCase();
+  return REGION_CN[key] || name.trim();
+}
+
+function ispFromOrg(org){
+  if(!org) return '';
+  for(const [re, name] of ISP_MAP){ if(re.test(org)) return name; }
+  return '';
+}
+
+function render(){
+  const p = provSel.value, i = ispSel.value;
+  grid.innerHTML = '';
+  const list = regions.filter(r => (!p || r.province === p) && (!i || r.isp === i));
+  if(!list.length){
+    grid.innerHTML = '<div class="panel">没有匹配的包，换个省份或宽带试试。</div>';
+    return;
+  }
+  for(const r of list){
+    const hit = r.province === p && r.isp === i;
+    const el = document.createElement('div');
+    el.className = 'card' + (hit ? ' hit' : '');
+    el.innerHTML = `
+      <h3>${r.province} · ${r.isp}
+        ${hit ? '<span class="badge">推荐</span>' : ''}
+        ${(r.cctv >= 10 && r.satellite >= 20) ? '' : '<span class="badge plain">频道偏少</span>'}
+      </h3>
+      <div class="nums">
+        <span>频道 <b>${r.channels}</b></span>
+        <span>央视 <b>${r.cctv}</b></span>
+        <span>卫视 <b>${r.satellite}</b></span>
+      </div>
+      <a href="./${encodeURIComponent(r.file)}">订阅 ${r.file}</a>`;
+    grid.appendChild(el);
+  }
+}
+
+async function detect(){
+  const qs = new URLSearchParams(location.search);
+  const presetProv = qs.get('p'), presetIsp = qs.get('isp');
+  let prov = presetProv || localStorage.getItem('itv_prov') || '';
+  let isp = presetIsp || localStorage.getItem('itv_isp') || '';
+
+  if(!prov){
+    try{
+      const r = await fetch('https://ipapi.co/json/', {cache:'no-store'});
+      const j = await r.json();
+      prov = normalizeRegion(j.region || j.city);
+      isp = ispFromOrg(j.org);
+      if(prov){
+        dot.className = 'dot ok';
+        detectText.innerHTML = `识别到：<b>${prov}</b>${isp ? ' · ' + isp : ''} —— 如果不准，手动改`;
+      }
+    }catch(e){ /* 下面兜底 */ }
+    if(!prov){
+      dot.className = 'dot warn';
+      detectText.textContent = '没能识别你的网络归属，请手动选择省份和宽带';
+    }
+  }else{
+    dot.className = 'dot ok';
+    detectText.innerHTML = `已选：<b>${prov}</b>${isp ? ' · ' + isp : ''}`;
+  }
+
+  if(prov && ![...provSel.options].some(o => o.value === prov)){
+    const o = document.createElement('option'); o.value = o.textContent = prov; provSel.appendChild(o);
+  }
+  provSel.value = prov || '';
+  ispSel.value = isp || '';
+  localStorage.setItem('itv_prov', provSel.value);
+  localStorage.setItem('itv_isp', ispSel.value);
+  render();
+}
+
+async function boot(){
+  try{
+    const res = await fetch('./index.json', {cache:'no-store'});
+    const data = await res.json();
+    regions = data.regions || [];
+  }catch(e){
+    grid.innerHTML = '<div class="panel">读不到 index.json，稍后再试。</div>';
+    return;
+  }
+  const provs = [...new Set(regions.map(r => r.province))];
+  for(const p of provs){
+    const o = document.createElement('option'); o.value = o.textContent = p; provSel.appendChild(o);
+  }
+  provSel.addEventListener('change', () => {
+    localStorage.setItem('itv_prov', provSel.value);
+    localStorage.setItem('itv_isp', ispSel.value);
+    render();
+  });
+  ispSel.addEventListener('change', () => {
+    localStorage.setItem('itv_isp', ispSel.value);
+    render();
+  });
+  await detect();
+}
+
+boot();
+</script>
+</body>
+</html>
