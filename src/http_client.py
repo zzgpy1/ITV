@@ -1,3 +1,4 @@
+import os
 import aiohttp
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
@@ -15,7 +16,11 @@ class HttpClient:
                                              limit_per_host=max(20, workers),
                                              ttl_dns_cache=300)
             timeout = aiohttp.ClientTimeout(total=config.http_timeout + 5)
-            cls._session = aiohttp.ClientSession(connector=connector, timeout=timeout)
+            # 采集与测速统一走这里：设了 IPTV_PROXY / HTTPS_PROXY 就整个会话走代理，
+            # 让 GitHub 的海外 runner 也能用国内出口去测源（测出来才是你真机能不能播）
+            proxy = (os.environ.get('IPTV_PROXY') or os.environ.get('HTTPS_PROXY')
+                     or os.environ.get('HTTP_PROXY') or None)
+            cls._session = aiohttp.ClientSession(connector=connector, timeout=timeout, proxy=proxy)
         return cls._session
 
     @classmethod
