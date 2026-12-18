@@ -154,6 +154,15 @@ def detect_province(channel_name: str) -> str:
         if prov in name:
             return prov
 
+    # 2.5 纯英文/拼音台名：Zhejiang TV、hunan weishi、guangdong sports 之类
+    if re.fullmatch(r'[\x00-\x7f]+', name):
+        ascii_key = re.sub(r'[^a-z]', '', name.lower())
+        if ascii_key:
+            for prov in PROVINCES:
+                py = to_pinyin(prov)
+                if py and py in ascii_key:
+                    return prov
+
     # 3. 县市/区映射（调用 city_province 模块）
     prov = get_province_by_area(name)
     if prov:
