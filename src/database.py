@@ -406,6 +406,17 @@ class DatabaseCache:
                                  (datetime.now().isoformat(), channel_key))
         await self._conn.commit()
 
+    async def touch_candidates(self, channel_keys: List[str]):
+        """批量刷新检查时间：本轮被同主机去重/冻结跳过的候选也要推后，
+        否则它们的 last_check 永远最早，每轮都霸占队头，后面的行永远轮不到。"""
+        if not self._conn or not channel_keys: return
+        now = datetime.now().isoformat()
+        await self._conn.executemany(
+            'UPDATE candidate_pool SET last_check = ? WHERE channel_key = ?',
+            [(now, k) for k in channel_keys]
+        )
+        await self._conn.commit()
+
     # ------- 速度历史 -------
     async def save_speed_history(self, channel_key: str, url: str, latency: int, success: bool):
         if not self._conn: return
