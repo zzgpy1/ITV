@@ -17,6 +17,7 @@ from src.alias_matcher import get_alias_matcher
 CCTV_CATEGORY = "📺央视频道"
 SATELLITE_CATEGORY = "📡卫视频道"
 HKMT_CATEGORY = "🌊港·澳·台"
+OTHER_CATEGORY = "🧩其他频道"
 CATEGORY_PREFIXES = ("☘️", "📺", "📡", "🌊")
 
 
@@ -245,11 +246,11 @@ class Generator:
         if prov and prov != "港澳台":
             if prov in existing["province_map"]:
                 return existing["province_map"][prov]
-            # 有省份但 demo 无对应分类 → 跳过（不兜底到卫视）
-            return None
+            # demo 里没有这个省的分类，就地新建一个（不丢频道）
+            return f"☘️{prov}频道"
 
-        # 5. 无法识别 → 跳过（不再兜底到卫视）
-        return None
+        # 5. 认不出省份：兜到「其他频道」，也不丢
+        return OTHER_CATEGORY
 
     def _categorize_by_demo(self, channels, demo_order):
         existing = self._get_existing_categories(demo_order)
@@ -307,9 +308,19 @@ class Generator:
             if ch_found and ch_found["name"] not in matched:
                 if self._should_skip(ch_found["name"]):
                     continue
+                # demo 里可能有归错省的频道：以频道名里的省份为准
+                cat_use = cat
+                if cat.startswith("☘️"):
+                    cat_prov = cat[1:].replace("频道", "").strip()
+                    name_prov = detect_province(
+                        norm_cache.get(ch_found["name"]) or self._normalize_name(ch_found["name"])
+                    )
+                    if (name_prov and name_prov != "港澳台" and name_prov != cat_prov
+                            and name_prov in existing["province_map"]):
+                        cat_use = existing["province_map"][name_prov]
                 matched.add(ch_found["name"])
                 total_matched += 1
-                result[cat].append(ch_found)
+                result.setdefault(cat_use, []).append(ch_found)
 
         # 第二遍：分类行匹配
         for cat, demo_name in demo_order:
@@ -325,7 +336,7 @@ class Generator:
                             continue
                         matched.add(ch["name"])
                         total_matched += 1
-                        result[cat].append(ch)
+                        result.setdefault(cat, []).append(ch)
                         added += 1
                 if added:
                     logger.info(f"📌 分类匹配: {dn} -> 新增 {added} 个频道")
@@ -342,7 +353,7 @@ class Generator:
                     continue
                 cat = self._infer_category(ch["name"], existing)
                 if cat:
-                    result[cat].append(ch)
+                    result.setdefault(cat, []).append(ch)
                 else:
                     skipped_count += 1
                     logger.debug(f"⏭️ 跳过无法归类: {ch['name']}")
@@ -352,8 +363,8 @@ class Generator:
             f"📊 Demo 匹配: {total_matched}，未匹配: {len(unmatched)}"
             f"（其中跳过 {skipped_count}），最终输出: {total_out}"
         )
-        for cat in existing["all"]:
-            if result[cat]:
+        for cat in list(result.keys()):
+            if result.get(cat):
                 logger.info(f"   {cat}: {len(result[cat])} 个频道")
         return result
 
