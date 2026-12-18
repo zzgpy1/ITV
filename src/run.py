@@ -43,12 +43,7 @@ async def main():
         logger.warning(f"清理历史数据失败: {e}")
 
     stable_mgr = StableManager()
-
-    for name, urls in CCTV_FIXED_SOURCES.items():
-        url = urls[0] if isinstance(urls, list) and urls else urls
-        if url:
-            await stable_mgr.set_fixed_source(name, url, auto_optimize=True)
-    logger.info("📌 固定源已同步")
+    # 固定源不再启动即写库：改为每轮实测它的所有备选地址，谁能播才用谁（见下方 fixed_verified）
 
     demo_order = parse_demo_order_with_categories() if config.enable_demo_filter else []
 
@@ -74,6 +69,18 @@ async def main():
         await HttpClient.close()
         return 0
 
+    # 固定源的每个备选地址都进本轮测速队列，只有真正能播的才允许写进输出
+    fixed_urls = {}
+    for name, urls in CCTV_FIXED_SOURCES.items():
+        url_list = urls if isinstance(urls, list) else [urls]
+        for i, u in enumerate(url_list):
+            if not u:
+                continue
+            key = f"__fixed__{name}__{i}"
+            channels_dict[key] = {"name": name, "url": u, "source_key": key, "is_fixed": True}
+            fixed_urls.setdefault(name, set()).add(u)
+    logger.info(f"📌 固定源备选地址已入队: {sum(len(v) for v in fixed_urls.values())} 个")
+
     valid_channels = await test_channels_concurrent(channels_dict)
     logger.info(f"📊 通过测速: {len(valid_channels)}")
 
@@ -88,8 +95,27 @@ async def main():
         except Exception as e:
             logger.warning(f"写入测速缓存失败: {e}")
 
-    fixed_sources = await stable_mgr.get_stable_sources()
-    merged = merge_channels_by_name(valid_channels, fixed_sources, fixed_sources)
+    # 只用「本轮实测通过」的固定源参与合并，死链不再强行注入
+    fixed_verified = {}
+    for name, urls in fixed_urls.items():
+        best = None
+        for ch in valid_channels:
+            if ch.get("name") == name and ch.get("url") in urls:
+                if best is None or ch.get("latency", 9999) < best.get("latency", 9999):
+                    best = ch
+        if best:
+            fixed_verified[name] = {
+                "url": best["url"],
+                "latency": best.get("latency", 0),
+                "video_codec": best.get("video_codec", ""),
+                "is_fixed": True,
+                "auto_optimize": True,
+                "status": "active",
+            }
+    logger.info(f"📌 固定源可用: {len(fixed_verified)}")
+    await stable_mgr.sync_fixed_status(fixed_verified)
+
+    merged = merge_channels_by_name(valid_channels, fixed_verified, None)
     logger.info(f"📊 合并: {len(merged)}")
 
     if config.enable_blacklist:
