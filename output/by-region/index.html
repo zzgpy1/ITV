@@ -141,11 +141,14 @@ function render(){
         ${(r.cctv >= 10 && r.satellite >= 20) ? '' : '<span class="badge plain">频道偏少</span>'}
       </h3>
       <div class="nums">
-        <span>频道 <b>${r.channels}</b></span>
+        <span>频道 <b>${r.full_channels || r.channels}</b></span>
         <span>央视 <b>${r.cctv}</b></span>
         <span>卫视 <b>${r.satellite}</b></span>
       </div>
-      <a href="./${encodeURIComponent(r.file)}">订阅 ${r.file}</a>`;
+      ${r.full_file ? `
+        <a href="./${encodeURIComponent(r.full_file)}">完整包 ${r.full_file}</a>
+        <a href="./${encodeURIComponent(r.file)}" style="opacity:.7">仅本网 ${r.file}</a>`
+      : `<a href="./${encodeURIComponent(r.file)}">订阅 ${r.file}</a>`}`;
     grid.appendChild(el);
   }
 }
