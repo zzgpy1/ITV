@@ -56,14 +56,16 @@ def get_cctv_standard_name(name: str) -> str:
 
 def get_channel_quality_score(channel: dict) -> tuple:
     if channel.get("is_fixed"):
-        return (0, 0, 0, 0)
+        return (0, 0, 0, 0, 0)
     priority = int(channel.get("source_priority", 5))
     codec = channel.get("video_codec", "").lower()
     codec_priority = 1 if codec == "h264" else 2 if codec in ["hevc", "h265"] else 3
     latency = channel.get("latency", 9999)
+    # 闸门测出来的吞吐优先于延迟：吞吐低就会卡，延迟高只是开头等一下
+    kbps = float(channel.get("kbps") or 0)
     url = channel.get("url", "").lower()
     url_bonus = 0 if ".m3u8" in url else 1 if ".ts" in url else 2
-    return (priority, codec_priority, latency, url_bonus)
+    return (priority, codec_priority, -kbps, latency, url_bonus)
 
 
 def merge_channels_by_name(valid_channels: list, fixed_sources: dict = None,
