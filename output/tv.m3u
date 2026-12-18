@@ -1,8 +1,8 @@
 #EXTM3U
-# Generated: 2026-12-18T09:37:12.629148
+# Generated: 2026-12-18T09:45:44.169073
 # Total channels: 514
 
-# ----- 📺央视频道 (49个频道) -----
+# ----- 📺央视频道 (48个频道) -----
 #EXTINF:-1 group-title="📺央视频道",CCTV-1
 http://cdn5.163189.xyz/163189/cctv1
 #EXTINF:-1 group-title="📺央视频道",CCTV-2
@@ -71,8 +71,8 @@ http://47.97.252.137:8088/daili/ystq.m3u8?line=0
 http://107.150.60.122/live/nxss.m3u8
 #EXTINF:-1 group-title="📺央视频道",CCTV-电视指南
 http://63.141.230.178:82/gslb/zbdq5.m3u8?id=dszn
-#EXTINF:-1 group-title="📺央视频道",文化精品
-http://107.150.60.122/live/ysjp.m3u8
+#EXTINF:-1 group-title="📺央视频道",央视文化精品
+http://47.97.252.137:8088/daili/ysjp.m3u8?line=0
 #EXTINF:-1 group-title="📺央视频道",卫生健康
 http://206.187.210.30/sf/yt.php?l=0&type=play&id=wsjk
 #EXTINF:-1 group-title="📺央视频道",发现之旅
@@ -99,8 +99,6 @@ http://espanol-liveali.cgtn.com/hls/LSveOGBaBw41Ea7ukkVAUdKQ220802LSTexu6xAuFH8V
 https://english-livetx.cgtn.com/hls/yypdjlctzb_hd.m3u8
 #EXTINF:-1 group-title="📺央视频道",CGTN阿语
 http://espanol-liveali.cgtn.com/hls/LSveOGBaBw41Ea7ukkVAUdKQ220802LSTexu6xAuFH8VZNBLE1ZNEa220802cd.m3u8
-#EXTINF:-1 group-title="📺央视频道",央视文化精品
-http://47.97.252.137:8088/daili/ysjp.m3u8?line=0
 
 # ----- 📡卫视频道 (52个频道) -----
 #EXTINF:-1 group-title="📡卫视频道",北京卫视
@@ -328,7 +326,7 @@ http://ali-m-l.cztv.com/channels/lantian/channel003/720p.m3u8
 #EXTINF:-1 group-title="☘️浙江频道",浙江国际
 http://live.zohi.tv:80/video/s10001-fztv-3/index.m3u8
 #EXTINF:-1 group-title="☘️浙江频道",浙江数码时代
-http://ali-m-l.cztv.com/channels/lantian/channel012/1080p.m3u8
+http://ali-m-l.cztv.com/channels/lantian/channel12/720p.m3u8
 #EXTINF:-1 group-title="☘️浙江频道",浙江公共新闻
 https://ali-m-l.cztv.com/channels/lantian/channel007/1080p.m3u8
 #EXTINF:-1 group-title="☘️浙江频道",浙江休闲台
@@ -580,6 +578,10 @@ https://m3u8channel.ganzitv.com/nmip-media/channellive/channel1/playlist.m3u8
 #EXTINF:-1 group-title="☘️贵州频道",安顺新闻
 https://ls.qingting.fm/live/5022203/64k.m3u8
 
+# ----- ☘️云南频道 (1个频道) -----
+#EXTINF:-1 group-title="☘️云南频道",Chuxiong News Channel [Not 24/7]
+http://hwapi.yntv.net/ew265l/848y54.m3u8
+
 # ----- ☘️陕西频道 (4个频道) -----
 #EXTINF:-1 group-title="☘️陕西频道",陕西新闻资讯
 http://173.208.212.130:8181/1080p/sntv1.m3u8
@@ -644,9 +646,9 @@ http://198.204.228.26/live/gdxwa.m3u8
 #EXTINF:-1 group-title="☘️广东频道",广东民生
 http://63.141.230.178:82/gslb/zbdq5.m3u8?id=gdgga
 #EXTINF:-1 group-title="☘️广东频道",广州综合
-https://tencentplay.gztv.com/live/zonghes.m3u8?txSecret=1b3fcaebe0459e7ca2876c2d5493cfac&txTime=18d047b699e
+https://tencentplay.gztv.com/live/zonghes.m3u8?txSecret=439b0fd2cf766b363c93a59cbcbe1370&txTime=18d00acf488
 #EXTINF:-1 group-title="☘️广东频道",广州新闻
-https://tencentplay.gztv.com/live/xinwen.m3u8?txSecret=d217bd6cf85c93e3b47b96504cd2dc1c&txTime=18e6ff29019
+https://tencentplay.gztv.com/live/xinwen.m3u8?txSecret=6f73647cae387d01a3c2132074132a83&txTime=18d00acf487
 #EXTINF:-1 group-title="☘️广东频道",广州竞赛
 http://8.138.7.223/tv/gzjs.m3u8
 #EXTINF:-1 group-title="☘️广东频道",广州影视
@@ -768,7 +770,7 @@ http://113.26.251.182:8009/hls/22/index.m3u8
 #EXTINF:-1 group-title="☘️山西频道",怀仁综合
 https://1yp7hc5p.live.sxmty.com/live/hls/bff8529922344209985b6e49baa9555a/efa2543628fc4a7ea93d3d6c975f77dc-1.m3u8
 #EXTINF:-1 group-title="☘️山西频道",太谷新闻综合
-https://p2.vzan.com/slowlive/596867413819827251/live.m3u8?zbid=1725814272&amp;amp;tpid=1516989100&amp;amp;type=0
+https://p2.vzan.com/slowlive/596867413819827251/live.m3u8?zbid=1725814272&amp;tpid=1516989100&amp;type=0
 #EXTINF:-1 group-title="☘️山西频道",万荣综合
 http://60.222.246.220:19433/hls1.m3u8
 
@@ -788,7 +790,7 @@ http://play1-qk.nmtv.cn/live/1769652109096027.m3u8
 #EXTINF:-1 group-title="☘️辽宁频道",辽宁北方
 http://dassby.qqff.top:99/live/辽宁北方/index.m3u8
 #EXTINF:-1 group-title="☘️辽宁频道",辽宁都市
-http://ls.qingting.fm/live/1099/64k.m3u8
+https://ls.qingting.fm/live/1099/64k.m3u8
 #EXTINF:-1 group-title="☘️辽宁频道",辽宁生活
 http://dassby.qqff.top:99/live/辽宁生活/index.m3u8
 #EXTINF:-1 group-title="☘️辽宁频道",辽宁经济
@@ -820,13 +822,13 @@ http://stream11.jlntv.cn/dehuitv/playlist.m3u8
 #EXTINF:-1 group-title="☘️吉林频道",桦甸综合
 http://stream10.jlntv.cn/huadian/sd/live.m3u8?zjild
 #EXTINF:-1 group-title="☘️吉林频道",舒兰新闻综合
-http://stream8.jlntv.cn/shulan/sd/live.m3u8?zjild
+http://stream8.jlntv.cn/shulan/sd/live.m3u8?_upt=332db6421699196585
 #EXTINF:-1 group-title="☘️吉林频道",磐石综合
 http://stream5.jlntv.cn/ps/sd/live.m3u8?zjild
 #EXTINF:-1 group-title="☘️吉林频道",双辽综合
 http://stream5.jlntv.cn/sl/sd/live.m3u8?_upt=73404dd11699197122
 #EXTINF:-1 group-title="☘️吉林频道",东丰综合
-http://stream5.jlntv.cn/df/sd/live.m3u8?zjild
+http://stream5.jlntv.cn/df/playlist.m3u8
 #EXTINF:-1 group-title="☘️吉林频道",通化新闻 [Geo-blocked]
 https://stream2.jlntv.cn/tonghua1/sd/live.m3u8
 #EXTINF:-1 group-title="☘️吉林频道",通化县综合
@@ -856,7 +858,7 @@ http://stream8.jlntv.cn/ljtv/playlist.m3u8
 #EXTINF:-1 group-title="☘️吉林频道",敦化一套
 http://stream8.jlntv.cn/dhtv/playlist.m3u8
 #EXTINF:-1 group-title="☘️吉林频道",珲春新闻综合
-http://stream8.jlntv.cn/hctv/sd/live.m3u8
+http://stream8.jlntv.cn/hctv/sd/live.m3u8?zjild
 #EXTINF:-1 group-title="☘️吉林频道",龙井综合
 http://stream8.jlntv.cn/ljtv/sd/live.m3u8
 #EXTINF:-1 group-title="☘️吉林频道",汪清综合
@@ -900,7 +902,7 @@ http://stream8.jlntv.cn/ljtv/sd/live.m3u8?zjild
 #EXTINF:-1 group-title="☘️黑龙江频道",黑龙江新闻法治
 http://ls.qingting.fm/live/4974/64k.m3u8
 #EXTINF:-1 group-title="☘️黑龙江频道",黑龙江少儿
-https://ls.qingting.fm/live/4972/64k.m3u8
+http://ls.qingting.fm/live/4972/64k.m3u8
 #EXTINF:-1 group-title="☘️黑龙江频道",哈尔滨新闻综合
 http://stream.hrbtv.net/xwzh/sd/live.m3u8
 #EXTINF:-1 group-title="☘️黑龙江频道",哈尔滨资讯
@@ -958,7 +960,7 @@ http://173.208.212.130:8181/1080p/hnds.m3u8
 #EXTINF:-1 group-title="☘️湖南频道",湖南电视剧
 http://192.151.150.154/live/hndsj.m3u8
 #EXTINF:-1 group-title="☘️湖南频道",湖南娱乐
-http://173.208.212.130:8181/720p/hnyla.m3u8
+http://218.77.84.102:85/tsfile/live/151/2007_1.m3u8?key=txiptv
 #EXTINF:-1 group-title="☘️湖南频道",湖南爱晚
 http://173.208.212.130:8181/720p/hngg.m3u8
 #EXTINF:-1 group-title="☘️湖南频道",湖南教育
