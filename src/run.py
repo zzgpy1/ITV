@@ -18,7 +18,7 @@ from src.database import get_db_cache
 from src.stable.manager import StableManager
 from src.generator import generate_outputs_from_demo, quick_generate_from_stable
 from src.orchestrator import run_autonomous_mode
-from src.fixed_sources import CCTV_FIXED_SOURCES, CCTV_TRUSTED_SOURCES
+from src.fixed_sources import EXTRA_SOURCES
 from src.http_client import HttpClient
 
 
@@ -70,48 +70,18 @@ async def main():
         await HttpClient.close()
         return 0
 
-    # 固定源的每个备选地址都进本轮测速队列，只有真正能播的才允许写进输出
-    fixed_urls = {}
-    for name, urls in CCTV_FIXED_SOURCES.items():
-        url_list = urls if isinstance(urls, list) else [urls]
-        for i, u in enumerate(url_list):
-            if not u:
+    # 自带候选源（原固定源里的国内直连地址）：只当普通候选，跟订阅源一起测速、过流畅度闸门，
+    # 过不了就不要，不做任何强制注入。
+    extra_added = 0
+    for _name, _urls in EXTRA_SOURCES.items():
+        for _i, _u in enumerate(_urls if isinstance(_urls, list) else [_urls]):
+            if not _u:
                 continue
-            key = f"__fixed__{name}__{i}"
-            channels_dict[key] = {"name": name, "url": u, "source_key": key, "is_fixed": True}
-            fixed_urls.setdefault(name, set()).add(u)
-    logger.info(f"📌 固定源备选地址已入队: {sum(len(v) for v in fixed_urls.values())} 个")
-
-    # 国内直连源。分两种情况：
-    #   设了 IPTV_PROXY：整条链走代理，测速+流畅度闸门能真实反映国内网络，这批源也要过闸门；
-    #   没设代理：海外 runner 够不到它们，直接锁定注入（日志会标注「未验证」）。
-    using_proxy = bool(os.environ.get("IPTV_PROXY") or os.environ.get("HTTPS_PROXY")
-                       or os.environ.get("HTTP_PROXY"))
-    if using_proxy:
-        for _name, _urls in CCTV_TRUSTED_SOURCES.items():
-            for _i, _u in enumerate(_urls if isinstance(_urls, list) else [_urls]):
-                if not _u:
-                    continue
-                _key = f"__cn__{_name}__{_i}"
-                channels_dict[_key] = {"name": _name, "url": _u, "source_key": _key, "is_fixed": True}
-                fixed_urls.setdefault(_name, set()).add(_u)
-        logger.info(f"🧭 已启用代理，国内直连源 {sum(len(v) for v in fixed_urls.values())} 个地址一并进测速与闸门")
-    trusted_map = {}
-    for _name, _urls in ({} if using_proxy else CCTV_TRUSTED_SOURCES).items():
-        _list = _urls if isinstance(_urls, list) else [_urls]
-        _list = [u for u in _list if u]
-        if not _name or not _list:
-            continue
-        trusted_map[_name] = {
-            "url": _list[0],
-            "latency": 30,
-            "video_codec": "",
-            "is_fixed": True,
-            "auto_optimize": False,   # 锁死，不被候选源顶掉
-            "status": "active",
-            "urls": _list,
-        }
-    logger.info(f"📌 国内直连固定源: {len(trusted_map)} 个（不参与云端测速）")
+            _key = f"__extra__{_name}__{_i}"
+            channels_dict[_key] = {"name": _name, "url": _u, "source_key": _key}
+            extra_added += 1
+    if extra_added:
+        logger.info(f"➕ 自带候选源 {extra_added} 个（与订阅源同规则，需过测速与闸门）")
 
     valid_channels = await test_channels_concurrent(channels_dict)
     logger.info(f"📊 通过测速: {len(valid_channels)}")
@@ -131,28 +101,8 @@ async def main():
         except Exception as e:
             logger.warning(f"写入测速缓存失败: {e}")
 
-    # 只用「本轮实测通过」的固定源参与合并，死链不再强行注入
-    fixed_verified = {}
-    for name, urls in fixed_urls.items():
-        best = None
-        for ch in valid_channels:
-            if ch.get("name") == name and ch.get("url") in urls:
-                if best is None or ch.get("latency", 9999) < best.get("latency", 9999):
-                    best = ch
-        if best:
-            fixed_verified[name] = {
-                "url": best["url"],
-                "latency": best.get("latency", 0),
-                "video_codec": best.get("video_codec", ""),
-                "is_fixed": True,
-                "auto_optimize": True,
-                "status": "active",
-            }
-    fixed_verified.update(trusted_map)
-    logger.info(f"📌 固定源可用: {len(fixed_verified)}（含国内直连 {len(trusted_map)}）")
-    await stable_mgr.sync_fixed_status(fixed_verified)
-
-    merged = merge_channels_by_name(valid_channels, fixed_verified, None)
+    # 不设固定源：同名频道只在「本轮实测通过」的候选里按延迟挑最好的那个
+    merged = merge_channels_by_name(valid_channels, {}, None)
     logger.info(f"📊 合并: {len(merged)}")
 
     if config.enable_blacklist:
