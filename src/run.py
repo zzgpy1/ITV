@@ -17,7 +17,7 @@ from src.blacklist_filter import get_blacklist_filter
 from src.demo_filter import parse_demo_order_with_categories
 from src.database import get_db_cache
 from src.stable.manager import StableManager
-from src.generator import generate_outputs_from_demo, quick_generate_from_stable
+from src.generator import generate_outputs_from_demo, quick_generate_from_stable, should_skip_channel
 from src.orchestrator import run_autonomous_mode
 from src.fixed_sources import EXTRA_SOURCES
 from src.http_client import HttpClient
@@ -89,6 +89,12 @@ async def main():
             extra_added += 1
     if extra_added:
         logger.info(f"➕ 自带候选源 {extra_added} 个（与订阅源同规则，需过测速与闸门）")
+
+    # 采集前先切掉“非电视频道/境外内容/影视点播循环台”，省得拿死链去测、白占一轮配额
+    _before = len(channels_dict)
+    channels_dict = {k: v for k, v in channels_dict.items() if not should_skip_channel(v.get("name", ""))}
+    if _before != len(channels_dict):
+        logger.info(f"🧽 预过滤非电视/境外内容: {_before} → {len(channels_dict)}")
 
     valid_channels = await test_channels_concurrent(channels_dict)
     logger.info(f"📊 通过测速: {len(valid_channels)}")
