@@ -27,6 +27,7 @@ async def main():
 
     try:
         await db.cleanup_frozen()
+        await db.reset_toxic_frozen(int(config.get("frozen_reset_threshold", 5000)))
         n_frozen = await db.get_frozen_count()
         logger.info(f"❄️ 当前冻结源: {n_frozen}")
     except Exception as e:
