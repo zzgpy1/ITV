@@ -8,16 +8,18 @@ from src.logger import logger
 GITHUB_RAW_PROXIES = config.github_raw_proxies
 GITHUB_PROXY_TIMEOUT = config.github_proxy_timeout
 
+# 这两家要「前缀 + 路径」，其余 gh 加速站基本都吃「前缀 + 完整 URL」
+PATH_FORM_PROXIES = ("https://ghproxy.net/", "https://gh.api.99988866.xyz/")
+
 def should_proxy(url: str) -> bool:
     if not config.enable_github_proxy:
         return False
     return "raw.githubusercontent.com" in url
 
 def build_proxy_url(original_url: str, proxy_prefix: str) -> str:
-    if proxy_prefix.startswith(("https://ghproxy.net/", "https://gh.api.99988866.xyz/")):
-        return f"{proxy_prefix}{original_url}"
-    parsed = urlparse(original_url)
-    return f"{proxy_prefix}{parsed.path}"
+    if proxy_prefix.startswith(PATH_FORM_PROXIES):
+        return f"{proxy_prefix}{urlparse(original_url).path}"
+    return f"{proxy_prefix}{original_url}"
 
 async def fetch_with_proxy_fallback(session: aiohttp.ClientSession, url: str):
     if not should_proxy(url):
