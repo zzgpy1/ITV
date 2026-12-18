@@ -73,6 +73,7 @@ class Config:
             'gate_min_kbps': 200,
             'gate_max_ttfb_ms': 3000,
             'gate_top_per_channel': 2,
+        'gate_priority_extra': 6,
             'gate_read_bytes': 1572864,
             'download_chunk_size': 262144,
             'host_cache_ttl_seconds': 300,
