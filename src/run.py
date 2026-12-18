@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import asyncio
+import os
 import sys
 from pathlib import Path
 
@@ -8,7 +9,7 @@ from src.logger import logger
 from src.subscribe_manager import SubscribeManager
 from src.fetcher import fetch_all_sources_incremental
 from src.parser import parse_and_dedupe
-from src.speed_tester import test_channels_concurrent
+from src.speed_tester import test_channels_concurrent, apply_playback_gate
 from src.ffmpeg_validator import validate_batch
 from src.merger import merge_channels_by_name
 from src.blacklist_filter import get_blacklist_filter
@@ -81,9 +82,22 @@ async def main():
             fixed_urls.setdefault(name, set()).add(u)
     logger.info(f"📌 固定源备选地址已入队: {sum(len(v) for v in fixed_urls.values())} 个")
 
-    # 国内直连源：云端 runner 在海外测不到，直接锁定进输出，不参与本轮测速
+    # 国内直连源。分两种情况：
+    #   设了 IPTV_PROXY：整条链走代理，测速+流畅度闸门能真实反映国内网络，这批源也要过闸门；
+    #   没设代理：海外 runner 够不到它们，直接锁定注入（日志会标注「未验证」）。
+    using_proxy = bool(os.environ.get("IPTV_PROXY") or os.environ.get("HTTPS_PROXY")
+                       or os.environ.get("HTTP_PROXY"))
+    if using_proxy:
+        for _name, _urls in CCTV_TRUSTED_SOURCES.items():
+            for _i, _u in enumerate(_urls if isinstance(_urls, list) else [_urls]):
+                if not _u:
+                    continue
+                _key = f"__cn__{_name}__{_i}"
+                channels_dict[_key] = {"name": _name, "url": _u, "source_key": _key, "is_fixed": True}
+                fixed_urls.setdefault(_name, set()).add(_u)
+        logger.info(f"🧭 已启用代理，国内直连源 {sum(len(v) for v in fixed_urls.values())} 个地址一并进测速与闸门")
     trusted_map = {}
-    for _name, _urls in CCTV_TRUSTED_SOURCES.items():
+    for _name, _urls in ({} if using_proxy else CCTV_TRUSTED_SOURCES).items():
         _list = _urls if isinstance(_urls, list) else [_urls]
         _list = [u for u in _list if u]
         if not _name or not _list:
@@ -105,6 +119,10 @@ async def main():
     if config.ffmpeg_enable and valid_channels:
         valid_channels = await validate_batch(valid_channels)
         logger.info(f"📊 通过ffmpeg: {len(valid_channels)}")
+
+    # 流畅度闸门：真播几段，首字节慢 / 吞吐低的直接剔除，保证点开就能看
+    valid_channels = await apply_playback_gate(valid_channels)
+    logger.info(f"📊 通过流畅度: {len(valid_channels)}")
 
     # 把本轮结果（含编码信息）写回测速缓存，下一轮可直接复用
     if valid_channels:
