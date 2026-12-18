@@ -19,7 +19,7 @@ CACHE_SPEED_HOURS = config.cache_speed_hours
 HOST_CACHE_TTL = int(config.get("host_cache_ttl_seconds", 300))
 FINAL_VERIFY_ENABLE = bool(config.get("final_verify_enable", True))
 # 同一主机连续失败多少次就本轮直接放弃该主机的其余地址（省掉大量必然超时的探测）
-HOST_DEAD_THRESHOLD = int(config.get("host_dead_threshold", 2))
+HOST_DEAD_THRESHOLD = int(config.get("host_dead_threshold", 3))
 
 INVALID_CONTENT_PATTERNS = [r'<html', r'<!DOCTYPE', r'404 not found', r'access denied',
                             r'forbidden', r'请勿滥用', r'该资源暂不可用', r'live\.twitch\.tv/embed', r'youtube\.com']
@@ -200,13 +200,14 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
 
     except Exception as e:
         logger.debug(f"测速失败 {url}: {e}")
-        await _record_failure(db, url, key, host)
+        # 只有网络层失败（超时/连不上）才算这台主机真的挂了，HTTP 403 之类不算
+        await _record_failure(db, url, key, host, count_host=True)
         return channel, 0, False, 0, False
 
 
-async def _record_failure(db, url: str, key: str, host: str = ""):
-    """记录失败并按阈值触发冻结"""
-    if host:
+async def _record_failure(db, url: str, key: str, host: str = "", count_host: bool = False):
+    """记录失败并按阈值触发冻结；count_host=True 表示网络层失败，计入主机健康度"""
+    if host and count_host:
         _HOST_FAILS[host] = _HOST_FAILS.get(host, 0) + 1
     fail_streak = await db.increment_fail_count(url)
     if fail_streak >= MAX_RETRY_BEFORE_BLACKLIST:
