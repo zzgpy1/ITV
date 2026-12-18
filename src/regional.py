@@ -16,8 +16,16 @@ from src.config_loader import config
 from src.logger import logger
 from src.constants import PROVINCES
 
-ISP_WORDS = ("电信", "联通", "移动", "广电", "铁通")
-MARKER_RE = re.compile(r'^(?P<prov>.{2,6}?)(?P<isp>' + "|".join(ISP_WORDS) + r')(?P<net>\d*)$')
+ISP_WORDS = ("电信", "联通", "移动", "广电", "铁通", "歌华", "有线", "长城", "教育网", "华数", "天威")
+# 归一到四大运营商口径
+ISP_ALIAS = {
+    "歌华": "广电", "有线": "广电", "华数": "广电", "天威": "广电",
+    "铁通": "移动",          # 铁通已并入移动
+    "长城": "长城宽带",
+}
+MARKER_RE = re.compile(
+    r'^(?P<prov>.{2,6}?)(?P<isp>' + "|".join(ISP_WORDS) + r')(?P<net>.*)$'
+)
 CCTV_RE = re.compile(r'cctv[-\s]*(\d+)\s*(\+)?', re.IGNORECASE)
 
 PROVINCE_ALIASES = {
@@ -43,7 +51,8 @@ def _parse_marker(marker: str) -> Tuple[str, str]:
     prov = PROVINCE_ALIASES.get(m.group("prov"), m.group("prov"))
     if prov not in PROVINCES:
         return "", ""
-    return prov, m.group("isp")
+    isp = ISP_ALIAS.get(m.group("isp"), m.group("isp"))
+    return prov, isp
 
 
 def _iter_pairs(text: str) -> Iterator[Tuple[str, str]]:
