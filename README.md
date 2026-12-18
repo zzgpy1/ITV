@@ -101,9 +101,12 @@ python -m src.run
 |---|---|
 | `output/by-region/河南-联通.m3u` | 河南联通用户订这条 |
 | `output/by-region/四川-电信.m3u` | 四川电信用户订这条 |
-| `output/by-region/index.md` | 上面那张清单表，直接看哪个包适合自己 |
+| `output/by-region/index.html` | **选择页**：自动识别你的省份/宽带并高亮推荐的包 |
+| `output/by-region/index.md` | 纯文本清单表 |
 
 选包逻辑很简单：**你在哪个省、用哪家宽带，就订哪一条**。同一省不同地市、不同城域网也可能不通，所以每个台会保留 `regional_max_per_channel`（默认 3）条不同城域网的备选。
+
+识别规则：源里 `$标记` 的运营商会被归一成「电信 / 联通 / 移动 / 广电」四类——`歌华`、`有线`、`华数`、`天威` 归为广电，`铁通` 归为移动，`长城` 单列。
 
 ```yaml
 regional_enable: true       # 关掉就不生成 by-region
