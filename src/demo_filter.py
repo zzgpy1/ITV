@@ -41,7 +41,7 @@ TV_ABBR_PROVINCE: Dict[str, str] = {
     "sxtv": "山西", "sxstv": "陕西",
     "ahtv": "安徽", "jxtv": "江西", "gxtv": "广西",
     "hainantv": "海南", "nxtv": "宁夏", "xjtv": "新疆", "nmtv": "内蒙古",
-    "tjstv": "天津", "dali": "云南",
+    "tjstv": "天津", "dali": "云南", "ymg": "山东", "yantai": "山东",
 }
 
 
@@ -185,6 +185,11 @@ def detect_province(channel_name: str) -> str:
                 py = to_pinyin(prov)
                 if py and py in ascii_key:
                     return prov
+
+    # 2.6 中英混排台名开头的台标缩写：YMG未来、BRTV卡酷…
+    head = re.match(r'^([a-z]{2,8})', name.lower().strip())
+    if head and head.group(1) in TV_ABBR_PROVINCE:
+        return TV_ABBR_PROVINCE[head.group(1)]
 
     # 3. 县市/区映射（调用 city_province 模块）
     prov = get_province_by_area(name)
