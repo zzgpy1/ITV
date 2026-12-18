@@ -17,10 +17,6 @@ venv/
 output/*.log
 output/run.log*
 
-# 本地体检产物（因人而异，不入库）
-output/tv_local.*
-output/check_report.txt
-
 # 本地临时文件
 .DS_Store
 Thumbs.db
@@ -30,3 +26,7 @@ data/*.db
 data/*.db-journal
 data/*.db-wal
 data/*.db-shm
+
+# 站点日志要发布给用户看，别被 *.log 规则吃掉
+!output/result.log
+!output/unmatch.log
