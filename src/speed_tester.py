@@ -99,33 +99,32 @@ async def _head_verify(session: aiohttp.ClientSession, url: str, timeout: int = 
 
 async def _verify_hls_segment(session: aiohttp.ClientSession, url: str, playlist: bytes,
                               depth: int = 0) -> bool:
-    """真正拉一个分片：m3u8 壳子（分片 404 / 返回网页）不算能播"""
+    """真正拉一个分片：m3u8 壳子（分片 404 / 返回网页 / 又是 m3u8）不算能播"""
     try:
         text = playlist.decode('utf-8', 'replace')
-        if text.lstrip().startswith('<!DOCTYPE') or '<html' in text[:200].lower():
+        head_low = text.lstrip()[:200].lower()
+        if head_low.startswith('<!doctype') or '<html' in head_low:
             return False
         refs = [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.strip().startswith('#')]
         if not refs:
             return False
-        first = refs[0]
-        if not first.startswith('http'):
-            first = urljoin(url, first)
-        is_master = '#EXT-X-STREAM-INF' in text
-        if is_master and depth < 1:
-            async with session.get(first, timeout=HEAD_TIMEOUT, headers=HEADERS) as resp:
-                if resp.status != 200:
-                    return False
-                child = await resp.content.read(256 * 1024)
-            return await _verify_hls_segment(session, first, child, depth + 1)
-        async with session.get(first, timeout=HEAD_TIMEOUT,
-                               headers={**HEADERS, "Range": "bytes=0-2047"}) as resp:
+        first = refs[0] if refs[0].startswith('http') else urljoin(url, refs[0])
+        async with session.get(first, timeout=HEAD_TIMEOUT, headers=HEADERS) as resp:
             if resp.status not in (200, 206):
                 return False
-            chunk = await resp.content.read(2048)
-            if not chunk:
+            chunk = await resp.content.read(8192)
+        if not chunk:
+            return False
+        body = chunk.lstrip()
+        # 拉到的还是 m3u8（二级播放列表）→ 继续往下钻，最多 2 层
+        if body[:7] == b'#EXTM3U':
+            if depth >= 2:
                 return False
-            head = chunk.lstrip()[:32].lower()
-            return not (head.startswith(b'<') or b'<!doctype' in head or b'<html' in head)
+            return await _verify_hls_segment(session, first, chunk, depth + 1)
+        # 网页 / 错误页
+        if body[:1] == b'<' or b'<html' in body[:200].lower():
+            return False
+        return True
     except Exception:
         return False
 
