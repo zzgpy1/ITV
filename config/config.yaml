@@ -68,7 +68,7 @@ final_verify_enable: true            # 最终 HEAD 校验开关
 
 # ========== 自治模式 ==========
 autonomous_mode: true
-candidate_min_success: 3
+candidate_min_success: 2
 candidate_min_success_rate: 0.5
 candidate_max_latency: 3000
 
