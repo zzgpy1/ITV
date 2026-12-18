@@ -45,6 +45,7 @@ class Config:
             'max_workers': 40,
             'timeout': 6,
             'http_timeout': 8,
+            'host_dead_threshold': 2,
             'fetch_timeout': 20,
             'ffmpeg_enable': True,
             'ffmpeg_mode': 'deep',
