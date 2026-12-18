@@ -22,6 +22,10 @@ class DatabaseCache:
         try:
             config.data_dir.mkdir(parents=True, exist_ok=True)
             self._conn = await aiosqlite.connect(str(config.data_dir / "iptv_cache.db"))
+            # WAL + NORMAL：热路径上每次写都会 commit，不调优的话 1.7 万次落盘能拖掉好几分钟
+            await self._conn.execute("PRAGMA journal_mode=WAL")
+            await self._conn.execute("PRAGMA synchronous=NORMAL")
+            await self._conn.execute("PRAGMA temp_store=MEMORY")
             await self._create_tables()
             await self._migrate_from_blacklist()
             logger.info(f"✅ 数据库缓存已启用: {config.data_dir / 'iptv_cache.db'}")
