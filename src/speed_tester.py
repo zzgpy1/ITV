@@ -413,6 +413,9 @@ GATE_SEGMENTS = int(config.get("gate_segments", 3))
 GATE_MIN_KBPS = float(config.get("gate_min_kbps", 200))
 GATE_MAX_TTFB_MS = int(config.get("gate_max_ttfb_ms", 3000))
 GATE_TOP_PER_CHANNEL = int(config.get("gate_top_per_channel", 3))
+# 央视/卫视这类重点频道：前几个候选播不动时，继续往后试几个（只在前面全失败时才花钱）
+GATE_PRIORITY_EXTRA = int(config.get("gate_priority_extra", 6))
+PRIORITY_CHANNEL_RE = re.compile(r'cctv|央视|cgtn|cetv|卫视|电视', re.IGNORECASE)
 GATE_READ_LIMIT = int(config.get("gate_read_bytes", 1572864))   # 单段最多读多少，够量吞吐就停
 
 
@@ -508,7 +511,8 @@ async def _probe_playback(session: aiohttp.ClientSession, url: str) -> dict:
 
 
 async def apply_playback_gate(channels: list) -> list:
-    """每个频道只挑最靠前的几个候选真播一遍，播不动的直接不要"""
+    """每个频道先挑最靠前的几个候选真播一遍；央视/卫视播不动时继续往后试，
+    既保证画质门槛，又尽量不让重点频道因为“前两个候选恰好是坏的”而整台消失"""
     if not GATE_ENABLE or not channels:
         return channels
 
@@ -516,10 +520,17 @@ async def apply_playback_gate(channels: list) -> list:
     for ch in channels:
         groups.setdefault(ch.get("name", ""), []).append(ch)
 
+    def _rank(items):
+        return sorted(items, key=lambda c: (c.get("latency", 9999),
+                                            -float(c.get("segment_kbps") or 0)))
+
     picked = []
-    for items in groups.values():
-        items.sort(key=lambda c: (c.get("latency", 9999), -float(c.get("segment_kbps") or 0)))
-        picked.extend(items[:GATE_TOP_PER_CHANNEL])
+    remaining = {}
+    for name, items in groups.items():
+        ordered = _rank(items)
+        picked.extend(ordered[:GATE_TOP_PER_CHANNEL])
+        if PRIORITY_CHANNEL_RE.search(name or ""):
+            remaining[name] = ordered[GATE_TOP_PER_CHANNEL:]
 
     sem = asyncio.Semaphore(int(getattr(config, "max_workers", 20)))
 
@@ -536,9 +547,30 @@ async def apply_playback_gate(channels: list) -> list:
 
     async with HttpClient.session_context() as session:
         results = await asyncio.gather(*[run(ch) for ch in picked], return_exceptions=True)
+        passed = [r for r in results if isinstance(r, dict)]
 
-    passed = [r for r in results if isinstance(r, dict)]
-    logger.info(f"🎬 流畅度闸门: {len(passed)}/{len(picked)} 通过"
+        # 第二轮：重点频道前面全没过的，往后多试几个候选
+        winners = {c.get("name") for c in passed}
+        retry = []
+        for name, items in remaining.items():
+            if name in winners or not items:
+                continue
+            retry.extend(items[:GATE_PRIORITY_EXTRA])
+        if retry:
+            logger.info(f"🎬 重点频道补测: 央视/卫视前序候选全未通过，续测 {len(retry)} 个候选")
+            extra = await asyncio.gather(*[run(ch) for ch in retry], return_exceptions=True)
+            got = [r for r in extra if isinstance(r, dict)]
+            # 同一频道只留一个（顺序靠前的优先）
+            seen = set(winners)
+            for ch in got:
+                nm = ch.get("name")
+                if nm in seen:
+                    continue
+                seen.add(nm)
+                passed.append(ch)
+            logger.info(f"🎬 补测救回 {len(passed) - len(winners)} 个重点频道")
+
+    logger.info(f"🎬 流畅度闸门: {len(passed)}/{len(picked) + len(retry)} 通过"
                 f"（≥{GATE_MIN_KBPS:.0f}KB/s，首字节≤{GATE_MAX_TTFB_MS}ms，连拉{GATE_SEGMENTS}段）")
     if passed:
         kbps = sorted(c.get("kbps", 0) for c in passed)
