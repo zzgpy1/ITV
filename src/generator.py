@@ -200,6 +200,13 @@ class Generator:
                 pass
         logger.info("✅ 输出文件已生成（tv.m3u / tv.txt）")
 
+        # 4) 本省完整包：主列表 + 本省运营商专属频道（云端测不了的地址按省分发）
+        try:
+            from src.regional import build_full_regional_playlists
+            build_full_regional_playlists(categorized)
+        except Exception as e:
+            logger.warning(f"本省完整包生成失败: {e}")
+
     def _log_coverage(self, categorized) -> None:
         """打出央视/卫视覆盖缺口，方便一眼看出到底缺哪几个台"""
         names = [ch.get("name", "") for chs in categorized.values() for ch in chs]
