@@ -1,82 +1,157 @@
-# IPTV 智能整理平台
-全自动 IPTV 直播源采集、测速、验证、分类与自治管理平台。
-通过 GitHub Actions 定时运行，无需服务器，永久免费。
-# 
+# 📺 IPTV 智能整理平台
+
+> 全自动 IPTV 直播源采集 · 测速 · 验证 · 分类 · 自治管理
+> 跑在 GitHub Actions 上，不需要服务器，也不需要自己维护。
+
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
+![Actions](https://img.shields.io/badge/GitHub%20Actions-每%206%20小时-2088FF?logo=githubactions&logoColor=white)
+![Output](https://img.shields.io/badge/输出-tv.m3u%20%2F%20tv.txt-2ea44f)
+![License](https://img.shields.io/badge/License-MIT-yellow)
+
+---
+
+## 📌 这是什么
+
+一堆公开 IPTV 源，能播的没几个。这个项目干的事就一件：**把它们全试一遍，只留真正能播的，并按你的频道顺序排好**。
+
+每轮流程：
+
+```
+拉取订阅源  →  解析去重  →  HTTP 测速  →  ffmpeg 深检  →  合并固定源  →  分类排序  →  输出 tv.m3u / tv.txt
+```
+
+一轮实测：**17,000+ 个地址全量验证，约 3~4 分钟**（GitHub Actions 免费额度完全够用）。
+
+---
+
 ## ✨ 功能特点
-- 多源聚合 – 自动拉取 10+ 公开 IPTV 源，解析 M3U / TXT，智能去重。
-- 双重验证 – HTTP 快速探测 + ffmpeg 深度验证，过滤无效、广告、黑名单 URL。
-- 智能分类 – 按央视、卫视、地方（省份）、港澳台自动归类，支持 demo.txt 自定义顺序。
-- 固定源保护 – 预设优质源，系统支持自动优化（选择延迟最低的备源），也可锁定禁止替换。
-- 自治模式 – 新源先进入候选池，经过多次验证（成功率、延迟）达标后才提升为稳定源，实现“发现-验证-提升”闭环。
-- 输出 – 只生成 tv.m3u 与 tv.txt 两个文件。
-- 完全自动化 – 通过 GitHub Actions 每 6 小时自动运行，输出文件直接托管在仓库中。
 
+| 能力 | 说明 |
+|---|---|
+| 🧲 多源聚合 | 同时拉取 12 个公开订阅源，自动解析 M3U / TXT，按「台名 + 地址」去重 |
+| ⚡ 双层验证 | HEAD + Range 下载双重探测，再看文件头是不是真的流（`#EXTM3U` / `ftyp` / `ts` / `flv`）；再交给 ffmpeg 深检编码 |
+| 🧠 自治候选池 | 新源先进候选池，多次验证达标（成功率 ≥50%、平均延迟 ≤3000ms）才允许顶替现有源 |
+| 🔒 固定源保护 | 央视等优质源写死在 `src/fixed_sources.py`，可自动优化也可锁定禁止替换 |
+| 🗂 智能分类 | 央视 / 卫视 / 地方（省份）/ 港澳台自动归类，最终顺序由 `config/demo.txt` 决定 |
+| 🚫 黑名单与冻结 | 连续失败的地址进入冻结表按 2h→6h 退避，不再每轮反复拖慢任务 |
+| 📉 越跑越快 | 同址去重 + 死主机跳过 + 测速缓存 + SQLite WAL，比早期版本快约 8 倍 |
+| 🎯 输出极简 | 只生成 `tv.m3u` 与 `tv.txt` 两个文件 |
 
+---
 
-# 🚀 快速开始
-## 方式一：使用 GitHub Actions（推荐）
-1.Fork 本仓库到你的 GitHub 账号。
-2.启用 Actions：进入仓库 → Actions 标签 → 点击“I understand my workflows, go ahead and enable them”。
-3.手动触发首次运行（可选）：进入 Actions → IPTV 源智能更新与整理 → Run workflow。
-4.获取播放列表：
-   - 标准 M3U：https://你的用户名.github.io/ITV/output/tv.m3u
-   - 标准 TXT：https://你的用户名.github.io/ITV/output/tv.txt
-   
-  （替换 你的用户名 为你的 GitHub 账号名）
-## 方式二：本地运行（调试用）
-### Python 代码
-```python
-# git clone https://github.com/你的用户名/ITV.git
+## 🚀 快速开始
+
+### 方式一：GitHub Actions（推荐）
+
+1. **Fork** 本仓库到你的账号。
+2. 进入 **Actions** 标签，点击 `I understand my workflows, go ahead and enable them`。
+3. （可选）手动跑一次：**Actions → IPTV 源智能更新与整理 → Run workflow**。
+4. 拿到播放列表（把 `你的用户名` 换成自己的）：
+
+```text
+M3U  https://你的用户名.github.io/ITV/output/tv.m3u
+TXT  https://你的用户名.github.io/ITV/output/tv.txt
+```
+
+> 工作流每 **6 小时**（`0 */6 * * *`）自动跑一轮，结果直接 commit 回仓库；Pages 打开后即可用上面的地址订阅。
+
+### 方式二：本地 / Docker
+
+```bash
+git clone https://github.com/你的用户名/ITV.git
 cd ITV
-pip install -r requirements.txt          # 运行依赖（Docker / Actions 同样只用这一份）
-# 需要打包成 exe/GUI 时再加： pip install -r requirements-dev.txt
-# 安装 ffmpeg（可选，用于深度验证）
-sudo apt-get install ffmpeg   # Ubuntu/Debian
+pip install -r requirements.txt      # 运行依赖（Actions、Docker 也只用这一份）
+# 需要打包 exe / GUI 时再装：pip install -r requirements-dev.txt
+
+sudo apt-get install -y ffmpeg       # 可选，用于 ffmpeg 深度验证
 python -m src.run
 ```
 
+产物会写到 `output/`。
+
+---
+
+## 📂 输出说明
+
+| 文件 | 内容 |
+|---|---|
+| `output/tv.m3u` | 标准 M3U 播放列表，按 `demo.txt` 顺序分组 |
+| `output/tv.txt` | TXT 格式，每行 `频道名,URL` |
+| `data/iptv_cache.db` | 运行期状态库（测速缓存 / 候选池 / 稳定源 / 冻结表），**不入库** |
+
+> `data/*.db` 不提交进仓库，避免仓库膨胀；Actions 用 `actions/cache` 在每轮之间恢复它，学习状态不会丢。本地运行会自动重建。
+
+---
+
 ## ⚙️ 配置说明
 
-## 所有配置通过 config/config.yaml 管理，GitHub Actions 中可通过环境变量覆盖。
-### 核心配置项
-| 功能       | 描述                 | 状态      |
-|------------|----------------------|-----------|
-   变量               | 默认值              | 说明
- autonomous_mode | true | 是否启用自治模式
- max_workers | 20 | 并发测速线程数
- ffmpeg_enable	| true	| 是否启用 ffmpeg 深度验证
- ffmpeg_mode	deep	| deep |   / quick / off
- candidate_min_success	|  3	|  候选源最少成功次数
- candidate_min_success_rate	|  0.5	|  候选源最低成功率（50%）
- candidate_max_latency	|  3000	|  候选源最大平均延迟（毫秒）
- slow_speed_threshold	|  3000	|  慢速阈值（超过此值不进入稳定版）
- enable_demo_filter	|  true|  	是否按 demo.txt 筛选频道
- max_sources_per_channel	|  3	| 每个频道保留的最大源数量
- speed_history_days	|  7	| 测速历史保留天数（超期自动清理）
- candidate_stale_days	|  30	| 候选池中长期未提升的源回收天数
-  
-更多配置项请查看 config/config.yaml。
+全部配置在 `config/config.yaml`，Actions 里用环境变量覆盖。
 
-## 📂 输出文件说明
-| 文件     | 说明               | 
-|------------|----------------------|
-output/tv.m3u	  |  标准 M3U 播放列表（按 demo.txt 顺序）
-output/tv.txt	TXT 格式（频道名,URL）
-data/iptv_cache.db	 |   SQLite 数据库（缓存、候选池、稳定源，超出保留期自动清理）
+### 性能相关
 
-> `data/*.db` 属于运行期状态，不再提交进仓库（避免仓库膨胀）；GitHub Actions 通过 `actions/cache` 在每轮之间恢复它，学习状态不会丢。本地运行时会自动在 `data/` 下重建。
+| 配置项 | 默认值 | 说明 |
+|---|---|---|
+| `max_workers` | `40` | 并发探测数；10,000+ 地址时建议 ≥40 |
+| `timeout` | `6` | 单地址 HEAD 超时（秒） |
+| `http_timeout` | `6` | 下载测速超时（秒） |
+| `fetch_timeout` | `20` | 单个订阅源拉取超时（秒） |
+| `host_dead_threshold` | `3` | 同一主机连续几次「网络层」失败后，本轮跳过该主机其余地址 |
+| `candidate_test_limit` | `800` | 每轮最多测多少个候选源（按最久未检查轮转） |
 
+### 验证与冻结
 
-## 🧠 自治模式工作原理
-1.采集 → 拉取所有订阅源，解析并去重。
-2.测速验证 → HTTP 探测 + ffmpeg 深度验证，过滤无效源。
-3.候选池观察 → 新源进入候选池，经多次验证（次数≥3、成功率≥50%、延迟≤3000ms）后标记为稳定。
-4.提升 → 稳定候选源替换同名劣质源，记录到稳定池（只有比现有源快 10% 以上才会替换，避免来回抖动）。
+| 配置项 | 默认值 | 说明 |
+|---|---|---|
+| `ffmpeg_enable` | `true` | 是否启用 ffmpeg 深度验证 |
+| `ffmpeg_mode` | `deep` | `deep` / `quick` / `off` |
+| `ffprobe_cache_hours` | `168` | ffprobe 结果缓存时长 |
+| `slow_speed_threshold` | `3000` | 慢速阈值（毫秒），超过不算优质源 |
+| `max_retry_before_blacklist` | `3` | 连续失败几次进入冻结 |
+| `freeze_retest_hours` | `2` | 首次冻结后的重测间隔 |
+| `freeze_retest_max_hours` | `6` | 指数退避的重测上限 |
+| `fail_count_interval_minutes` | `30` | 同一地址 30 分钟内重复失败不叠加计数（防止连跑几轮误冻结） |
 
-## 🔒 固定源配置
-在 src/fixed_sources.py 中预设优质源，系统将优先使用这些源，并支持自动优化（选择延迟最低的备源）或锁定禁止替换。
+### 候选池与清理
 
-## 示例：
+| 配置项 | 默认值 | 说明 |
+|---|---|---|
+| `candidate_min_success` | `3` | 候选源最少成功次数 |
+| `candidate_min_success_rate` | `0.5` | 候选源最低成功率 |
+| `candidate_max_latency` | `3000` | 候选源最大平均延迟（毫秒） |
+| `speed_history_days` | `7` | 测速历史保留天数 |
+| `candidate_stale_days` | `30` | 长期未提升的候选源回收天数 |
+| `max_sources_per_channel` | `3` | 每个频道保留的最大备用源数 |
+
+完整项见 [`config/config.yaml`](config/config.yaml)。
+
+---
+
+## 🧠 它为什么能越跑越快
+
+早期版本一轮要 30 分钟，现在 3~4 分钟，靠的是这几件事：
+
+- **同址去重**：同一个 URL 常被不同台名重复收录，一个地址只探一次，结果分发给所有台名。
+- **死主机跳过**：某台主机连续 3 次连接超时/拒绝，本轮直接放弃它剩下的地址（HTTP 403 之类不算，避免误杀 CDN）。
+- **测速缓存**：24h 内已通过的频道直接复用结果；ffprobe 结果缓存 7 天。
+- **SQLite WAL**：原来每次写都 fsync，1.7 万频道就是几万次落盘；改成 `journal_mode=WAL` + `synchronous=NORMAL`。
+- **冻结表自愈**：冻结记录异常膨胀（>5000 条）时整表重置，避免历史误冻结把真实频道一起挡掉。
+- **单行进度条**：日志里每 20 秒一行进度，不再把 Actions 日志刷成几千行。
+
+---
+
+## 🧩 自治模式工作流程
+
+1. **采集** — 拉取全部订阅源，解析去重。
+2. **测速验证** — HTTP 探测 + ffmpeg 深检，剔掉无效、广告、黑名单地址。
+3. **候选池观察** — 新源进入候选池，满足「成功 ≥3 次、成功率 ≥50%、延迟 ≤3000ms」才标记为稳定。
+4. **提升** — 只有比现有源快 10% 以上才替换，避免同级源来回抖动。
+
+---
+
+## 🔒 固定源
+
+在 `src/fixed_sources.py` 里预设，默认优先使用：
+
 ```python
 CCTV_FIXED_SOURCES = {
     "CCTV-1": ["http://example.com/cctv1.m3u8"],
@@ -84,92 +159,62 @@ CCTV_FIXED_SOURCES = {
 }
 ```
 
-## Docker 部署指南
-🚀 快速部署
-1. 拉取镜像
-```python
-docker pull zzgpy/itv:latest
+- `set_fixed_source(name, url, auto_optimize=True)` — 允许系统挑更快的备源替换。
+- `auto_optimize=False` — 锁定该源，任何候选都不许顶替。
+
+---
+
+## 📋 自定义频道顺序
+
+编辑 `config/demo.txt`，格式与常见 IPTV 直播源一致：
+
+```text
+央视频道,#genre#
+CCTV-1 综合
+CCTV-2 财经
+
+卫视频道,#genre#
+湖南卫视
+浙江卫视
 ```
-2. 一次性运行（手动触发）
-```python
+
+支持精确匹配、包含匹配、拼音匹配与省份自动归类（`demo_match_mode` 控制匹配方式）。
+
+---
+
+## 🐳 Docker 部署
+
+```bash
+docker pull zzgpy/itv:latest
+
 docker run --rm \
   -v $(pwd)/data:/app/data \
   -v $(pwd)/output:/app/output \
   -e AUTONOMOUS_MODE=true \
   -e FFMPEG_ENABLE=true \
-  -e MAX_WORKERS=20 \
+  -e MAX_WORKERS=40 \
+  -e TIMEOUT=6 \
   zzgpy/itv:latest
 ```
-参数说明：
-- --rm：容器执行完成后自动删除。
-- -v $(pwd)/data:/app/data：挂载数据目录，保存缓存和候选池等状态。
-- -v $(pwd)/output:/app/output：挂载输出目录，获取生成的播放列表文件。
-- -e：覆盖环境变量，可调整运行行为。
-  执行完成后，./output 目录下会生成 tv.m3u、tv.txt 等文件。
 
- ## ⏰ 定时自动运行（推荐）
- 方式一：宿主机 crontab（Linux）
- 编辑 crontab：
- ```bash
-crontab -e
-```
-添加一行（每天凌晨 2 点执行）：
- ```text
+| 挂载 / 变量 | 作用 |
+|---|---|
+| `-v $(pwd)/data:/app/data` | 持久化数据库与候选池，避免每次重新学习 |
+| `-v $(pwd)/output:/app/output` | 取出生成的 `tv.m3u` / `tv.txt` |
+| `-v $(pwd)/config:/app/config` | （可选）挂自定义 `config.yaml`、`demo.txt`、`alias.txt`、`blacklist.txt`、`subscribe.txt` |
+| `-e` | 覆盖任意配置项 |
+
+### 定时运行
+
+宿主机 crontab：
+
+```text
 0 2 * * * docker run --rm -v /path/to/data:/app/data -v /path/to/output:/app/output zzgpy/itv:latest
 ```
-替换 /path/to/data 和 /path/to/output 为实际路径。
-方式二：Kubernetes CronJob（集群环境）
-创建 cronjob.yaml：
- ```yaml
-apiVersion: batch/v1
-kind: CronJob
-metadata:
-  name: iptv-collector
-spec:
-  schedule: "0 2 * * *"
-  jobTemplate:
-    spec:
-      template:
-        spec:
-          containers:
-          - name: iptv-collector
-            image: zzgpy/itv:latest
-            env:
-            - name: AUTONOMOUS_MODE
-              value: "true"
-            - name: FFMPEG_ENABLE
-              value: "true"
-            volumeMounts:
-            - name: data
-              mountPath: /app/data
-            - name: output
-              mountPath: /app/output
-          volumes:
-          - name: data
-            persistentVolumeClaim:
-              claimName: iptv-data
-          - name: output
-            persistentVolumeClaim:
-              claimName: iptv-output
-          restartPolicy: OnFailure
-```
-应用：
-```
-kubectl apply -f cronjob.yaml
-```
-## 🧩 自定义配置
-若需要覆盖默认 config/config.yaml，可挂载自定义配置目录：
-```
-docker run --rm \
-  -v $(pwd)/config:/app/config \
-  -v $(pwd)/data:/app/data \
-  -v $(pwd)/output:/app/output \
-  zzgpy/itv:latest
-```
-注意：config/ 目录下必须包含 config.yaml、alias.txt、blacklist.txt、demo.txt、subscribe.txt 等文件，否则程序将使用默认配置。
-## 🌐 使用 docker-compose（可选）
-创建 docker-compose.yml：
-```
+
+### docker-compose
+
+```yaml
 version: '3'
 services:
   iptv-collector:
@@ -183,38 +228,68 @@ services:
     environment:
       - AUTONOMOUS_MODE=true
       - FFMPEG_ENABLE=true
-      - MAX_WORKERS=20
+      - MAX_WORKERS=40
+      - TIMEOUT=6
 ```
-运行：
-```
-docker-compose up
-```
-由于容器执行完成后会退出，如需定时运行，建议用外部 cron 调度 docker-compose run --rm iptv-collector。
-## 📦 环境变量说明
-| 变量     | 默认值                | 描述    |
-|------------|----------------------|-----------|
-|AUTONOMOUS_MODE	|true	|启用自治模式（推荐）|
-|FFMPEG_ENABLE	|true	|启用 ffmpeg 深度验证|
-|FFMPEG_MODE	|deep	|deep / quick / off|
-|MAX_WORKERS	|20	|并发测速线程数|
-|TIMEOUT	|8	HTTP |请求超时（秒）|
-|ENABLE_DEMO_FILTER	|true|	按 demo.txt 筛选频道|
-|ENABLE_ALIAS	|true|	启用别名匹配|
-|ENABLE_BLACKLIST	|true|	启用黑名单过滤|
 
-完整配置可查看 config/config.yaml 或通过 -e 覆盖。
-## 📂 持久化数据说明
-- /app/data：数据库缓存、候选池、稳定源记录等状态数据，建议持久化，避免每次重新学习。
-- /app/output：生成的播放列表文件（tv.m3u、tv.txt 等），需持久化才能供外部服务访问。
+```bash
+docker compose up
+```
 
-## 📋 自定义频道顺序
-编辑 config/demo.txt 即可自定义频道分组和顺序，支持精确匹配、包含匹配、拼音匹配和省份自动归类。
+容器跑完即退出；要定时跑就用外部 cron 调 `docker compose run --rm iptv-collector`。
+
+---
+
+## 🌱 环境变量
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `AUTONOMOUS_MODE` | `true` | 启用自治模式（推荐） |
+| `FFMPEG_ENABLE` | `true` | 启用 ffmpeg 深度验证 |
+| `FFMPEG_MODE` | `deep` | `deep` / `quick` / `off` |
+| `MAX_WORKERS` | `40` | 并发探测数 |
+| `TIMEOUT` | `6` | HTTP 请求超时（秒） |
+| `ENABLE_DEMO_FILTER` | `true` | 按 `demo.txt` 筛选频道 |
+| `ENABLE_ALIAS` | `true` | 启用别名匹配 |
+| `ENABLE_BLACKLIST` | `true` | 启用黑名单过滤 |
+| `DATABASE_ENABLE` | `true` | 启用本地数据库缓存 |
+
+---
+
+## 🗂 项目结构
+
+```text
+ITV/
+├─ config/
+│  ├─ config.yaml          # 全部配置
+│  ├─ demo.txt             # 频道分组与顺序（33 个分类）
+│  ├─ alias.txt            # 频道别名
+│  ├─ blacklist.txt        # 黑名单关键词
+│  └─ subscribe.txt        # 订阅源列表
+├─ src/
+│  ├─ run.py               # 入口：采集 → 测速 → 验证 → 合并 → 生成
+│  ├─ orchestrator.py      # 自治模式编排（发现 / 候选测速 / 观察 / 提升）
+│  ├─ speed_tester.py      # 测速与过滤（同址去重、死主机跳过、进度条）
+│  ├─ ffmpeg_validator.py  # ffmpeg 深度验证
+│  ├─ generator.py         # 输出 tv.m3u / tv.txt
+│  ├─ merger.py            # 合并固定源与同名多源
+│  ├─ candidate/           # 候选池模型与观察器
+│  ├─ stable/              # 稳定源管理
+│  ├─ source_pool/         # 新源发现
+│  └─ database.py          # SQLite 状态库
+├─ output/                 # tv.m3u、tv.txt
+└─ data/                   # 运行期状态（不入库）
+```
+
+---
 
 ## ⚠️ 免责声明
-- 本项目仅用于个人学习和测试，不用于任何商业用途。
+
+- 本项目仅用于个人学习与测试，不得用于任何商业用途。
 - 所有节目源均来自互联网公开链接，项目本身不存储、不篡改任何媒体内容。
 - 严禁将本项目及生成的播放列表用于商业传播、二次分发。
 - 因违规使用产生的任何法律责任，均由使用者自行承担。
 
 ## 📄 许可证
-  MIT License
+
+[MIT License](LICENSE)
