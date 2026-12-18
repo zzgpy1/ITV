@@ -314,7 +314,8 @@ class DatabaseCache:
         logger.warning(f"🧨 冻结表 {total} 条（超过 {threshold}），判定为历史误冻结，已整表重置")
         return total
 
-    async def cleanup_frozen(self) -> int:        """清理长期未再失败的计数残留，保留仍在退避中的有效冻结"""
+    async def cleanup_frozen(self) -> int:
+        """清理长期未再失败的计数残留，保留仍在退避中的有效冻结"""
         if not self._conn: return 0
         # 仅清理 fail_streak 未达阈值、且最后失败时间已超过保留期的记录
         cutoff = (datetime.now() - timedelta(days=7)).isoformat()
