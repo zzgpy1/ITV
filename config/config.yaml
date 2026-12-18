@@ -7,6 +7,8 @@ output_dir: output
 max_workers: 40
 timeout: 8
 http_timeout: 10
+probe_timeout: 14            # ffprobe 探测超时（秒），慢源/低码率台多给点时间
+min_segment_kbps: 90         # 单分片吞吐初筛下限（KB/s，90 ≈ 0.7Mbps，720p 低码率也过）
 host_dead_threshold: 6       # 同一主机连续失败几次，本轮直接跳过该主机其余地址
 fail_count_interval_minutes: 30   # 同一地址 30 分钟内重复失败不叠加计数，避免连续几轮误冻结
 fetch_timeout: 20            # 单源拉取超时（秒），新增
@@ -22,7 +24,7 @@ cache_raw_hours: 48
 cache_speed_hours: 24
 speed_history_days: 7            # 测速历史保留天数，超期自动清理
 candidate_stale_days: 30         # 候选池长期未提升的回收天数
-candidate_test_limit: 1200       # 每轮最多测多少个候选源（按最久未检查轮转）
+candidate_test_limit: 1500       # 每轮最多测多少个候选源（按最久未检查轮转）
 
 # ========== 功能开关 ==========
 enable_demo_filter: true
@@ -43,12 +45,12 @@ slow_speed_threshold: 3000
 
 # ===== 流畅度闸门（真播几段再放行）=====
 gate_enable: true
-gate_segments: 3            # 连着拉几个分片
-gate_min_kbps: 150          # 吞吐下限（KB/s，150 ≈ 1.2Mbps）
-gate_max_ttfb_ms: 4000      # 首字节上限，超过就是点开转圈
-gate_top_per_channel: 2     # 每个台最多真播几个候选
-gate_priority_extra: 10     # 央视/卫视前两个候选全播不动时，再往后补测几个
-gate_read_bytes: 1572864    # 单段只读到 1.5MB 就够算吞吐了，省带宽
+gate_segments: 2            # 连着拉几个分片（2 段够判断，低码率台也能过）
+gate_min_kbps: 110          # 吞吐下限（KB/s，110 ≈ 0.9Mbps，够 720p 低码率）
+gate_max_ttfb_ms: 6000      # 首字节上限，超过就是点开转圈（放宽到 6s，慢源也给机会）
+gate_top_per_channel: 3     # 每个台最多真播几个候选
+gate_priority_extra: 12     # 央视/卫视前两个候选全播不动时，再往后补测几个
+gate_read_bytes: 1048576    # 单段只读到 1MB 就够算吞吐了，省带宽
 
 # ========== 分省订阅（方案 A） ==========
 # 源里形如 http://x.x.x.x:8899/rtp/...#$河南联通11 的运营商内网地址，
