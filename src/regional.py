@@ -99,6 +99,7 @@ def _group_title(name: str) -> str:
 def _write_index_md(out_dir: Path, index: dict) -> None:
     """生成一页可直接在网页上看的清单"""
     rows = sorted(index["regions"], key=lambda r: (r["province"], r["isp"]))
+    has_full = any(r.get("full_file") for r in rows)
     lines = [
         "# 分省订阅（运营商内网源）",
         "",
@@ -106,15 +107,29 @@ def _write_index_md(out_dir: Path, index: dict) -> None:
         "",
         "> 这些地址是各运营商的 HTTP→组播网关，**只有对应省份 + 对应宽带的网络能播**。",
         "> 选自己所在省和宽带运营商那一条；同一省不同地市、不同城域网也可能不通，列出了多条备选。",
+        "> 「完整包」= 主列表里云端实测过的全部频道 + 本省的运营商专属频道，日常用这一个就够了。",
         "",
-        "| 省份 | 运营商 | 频道数 | 央视 | 卫视 | 订阅 |",
-        "| --- | --- | ---: | ---: | ---: | --- |",
     ]
-    for r in rows:
-        lines.append(
-            f"| {r['province']} | {r['isp']} | {r['channels']} | {r['cctv']} | {r['satellite']} "
-            f"| [{r['file']}](./{r['file']}) |"
-        )
+    if has_full:
+        lines += [
+            "| 省份 | 运营商 | 完整包频道 | 本地专属频道 | 央视 | 卫视 | 完整包 | 纯本地包 |",
+            "| --- | --- | ---: | ---: | ---: | ---: | --- | --- |",
+        ]
+        for r in rows:
+            lines.append(
+                f"| {r['province']} | {r['isp']} | {r.get('full_channels', 0)} | {r['channels']} | {r['cctv']} "
+                f"| {r['satellite']} | [{r['full_file']}](./{r['full_file']}) | [{r['file']}](./{r['file']}) |"
+            )
+    else:
+        lines += [
+            "| 省份 | 运营商 | 频道数 | 央视 | 卫视 | 订阅 |",
+            "| --- | --- | ---: | ---: | ---: | --- |",
+        ]
+        for r in rows:
+            lines.append(
+                f"| {r['province']} | {r['isp']} | {r['channels']} | {r['cctv']} | {r['satellite']} "
+                f"| [{r['file']}](./{r['file']}) |"
+            )
     (out_dir / "index.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -211,3 +226,119 @@ def build_regional_playlists(raw_contents: Dict[str, str]) -> Dict[str, int]:
     else:
         logger.info("🗺️ 分省订阅: 本轮源里没有可识别的运营商专属地址")
     return {"regions": len(generated)}
+
+
+def _read_region_file(path: Path) -> Dict[str, Dict]:
+    """把已生成的 省-运营商.m3u 读回成 {台名: {group, urls}}"""
+    data: Dict[str, Dict] = {}
+    pending_name, pending_group = None, ""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return data
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("#EXTINF"):
+            m = re.search(r'group-title="([^"]*)"', line)
+            pending_group = m.group(1) if m else "地方频道"
+            m2 = re.search(r',([^,]*)$', line)
+            pending_name = m2.group(1).strip() if m2 else ""
+            continue
+        if line.startswith("#") or not pending_name:
+            continue
+        slot = data.setdefault(pending_name, {"group": pending_group, "urls": []})
+        if line not in slot["urls"]:
+            slot["urls"].append(line)
+        pending_name = None
+    return data
+
+
+def build_full_regional_playlists(categorized: Dict[str, List[Dict]]) -> Dict[str, int]:
+    """生成「本省完整包」：主列表（云端实测过、全网可播） + 本省运营商专属频道。
+
+    主列表解决“任何地方都能播”，本省包解决“只有我这个宽带能播的台”，
+    一个文件给到用户，别让人自己拼两份订阅。
+    """
+    out_dir = Path(config.output_dir) / "by-region"
+    if not out_dir.exists():
+        return {}
+
+    main_entries: List[Tuple[str, str, List[str]]] = []
+    for cat, chs in (categorized or {}).items():
+        for ch in chs:
+            name = ch.get("name", "")
+            urls = list(ch.get("urls") or [])
+            if not urls and ch.get("url"):
+                urls = [ch["url"]]
+            if not name or not urls:
+                continue
+            main_entries.append((cat, name, urls))
+
+    min_main = int(config.get("full_pack_min_main_channels", 100))
+    if len(main_entries) < min_main:
+        return {}
+
+    region_files = [f for f in sorted(out_dir.glob("*.m3u")) if not f.name.endswith("-full.m3u")]
+    if not region_files:
+        return {}
+
+    index_path = out_dir / "index.json"
+    index = {}
+    if index_path.exists():
+        try:
+            index = json.loads(index_path.read_text(encoding="utf-8"))
+        except Exception:
+            index = {}
+    by_file = {r["file"]: r for r in index.get("regions", [])}
+
+    main_max = int(config.get("max_sources_per_channel", 5))
+    local_max = int(config.get("regional_max_per_channel", 3))
+    built = 0
+    for f in region_files:
+        local = _read_region_file(f)
+        merged: Dict[str, Dict] = {}
+        order: List[str] = []
+        for cat, name, urls in main_entries:
+            if name not in merged:
+                merged[name] = {"group": cat, "urls": []}
+                order.append(name)
+            for u in urls[:main_max]:
+                if u not in merged[name]["urls"]:
+                    merged[name]["urls"].append(u)
+        # 本省专属：主列表没有的台补进来；已有的台追加本网地址
+        for name, slot in local.items():
+            if name not in merged:
+                merged[name] = {"group": slot["group"], "urls": list(slot["urls"][:local_max])}
+                order.append(name)
+            else:
+                for u in slot["urls"][:local_max]:
+                    if u not in merged[name]["urls"]:
+                        merged[name]["urls"].append(u)
+
+        full_name = f"{f.stem}-full.m3u"
+        lines = ["#EXTM3U", f"# {f.stem} 完整包：全网频道 + 本网专属频道"]
+        entries = 0
+        for name in order:
+            slot = merged[name]
+            for u in slot["urls"]:
+                lines.append(f'#EXTINF:-1 group-title="{slot["group"]}",{name}')
+                lines.append(u)
+                entries += 1
+        (out_dir / full_name).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        built += 1
+
+        rec = by_file.get(f.name)
+        if rec is not None:
+            rec["full_file"] = full_name
+            rec["full_channels"] = len(merged)
+            rec["full_entries"] = entries
+
+    if built:
+        index["regions"] = list(by_file.values()) or index.get("regions", [])
+        index["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        index_path.write_text(json.dumps(index, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        _write_index_md(out_dir, index)
+        logger.info(f"🗺️ 本省完整包: {built} 个（主列表 {len(main_entries)} 台 + 本网专属频道）")
+    return {"full_packs": built}
