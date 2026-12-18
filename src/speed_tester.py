@@ -3,7 +3,6 @@ import aiohttp
 import time
 import re
 from urllib.parse import urlparse
-from tqdm.asyncio import tqdm
 
 from src.config_loader import config
 from src.logger import logger
@@ -12,12 +11,15 @@ from src.http_client import HttpClient
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
 HTTP_TIMEOUT = config.http_timeout
+HEAD_TIMEOUT = int(config.get("timeout", 6))
 DOWNLOAD_CHUNK_SIZE = config.download_chunk_size
 MAX_RETRY_BEFORE_BLACKLIST = config.max_retry_before_blacklist
 SLOW_SPEED_THRESHOLD = config.slow_speed_threshold
 CACHE_SPEED_HOURS = config.cache_speed_hours
 HOST_CACHE_TTL = int(config.get("host_cache_ttl_seconds", 300))
 FINAL_VERIFY_ENABLE = bool(config.get("final_verify_enable", True))
+# 同一主机连续失败多少次就本轮直接放弃该主机的其余地址（省掉大量必然超时的探测）
+HOST_DEAD_THRESHOLD = int(config.get("host_dead_threshold", 2))
 
 INVALID_CONTENT_PATTERNS = [r'<html', r'<!DOCTYPE', r'404 not found', r'access denied',
                             r'forbidden', r'请勿滥用', r'该资源暂不可用', r'live\.twitch\.tv/embed', r'youtube\.com']
@@ -27,6 +29,8 @@ VALID_CONTENT_TYPES = ("video", "mpegurl", "x-mpegurl", "mp2t", "octet-stream", 
 
 # Host 级进程内缓存：host -> (latency_ms, success, timestamp)
 _HOST_CACHE: dict = {}
+# 本轮内 host 连续失败计数，用于快速跳过整台死主机
+_HOST_FAILS: dict = {}
 
 
 def _get_host(url: str) -> str:
@@ -34,6 +38,54 @@ def _get_host(url: str) -> str:
         return urlparse(url).netloc
     except Exception:
         return ""
+
+
+def _fmt_dur(sec: float) -> str:
+    sec = int(max(sec, 0))
+    if sec >= 3600:
+        return f"{sec // 3600}h{(sec % 3600) // 60:02d}m"
+    if sec >= 60:
+        return f"{sec // 60}m{sec % 60:02d}s"
+    return f"{sec}s"
+
+
+class _Progress:
+    """单行滚动进度：每 interval 秒才写一行日志，避免把 Actions 日志刷成上千行。"""
+
+    def __init__(self, total: int, label: str = "测速", interval: float = 20.0):
+        self.total = max(int(total), 1)
+        self.done = 0
+        self.label = label
+        self.interval = interval
+        self.start = time.time()
+        self._last = 0.0
+        self._finished = False
+
+    def update(self, n: int = 1):
+        self.done += n
+        now = time.time()
+        if now - self._last < self.interval and self.done < self.total:
+            return
+        self._last = now
+        final = self.done >= self.total
+        self._finished = final
+        self._emit(now, final=final)
+
+    def _emit(self, now: float, final: bool = False):
+        elapsed = now - self.start
+        pct = self.done * 100 // self.total
+        rate = self.done / elapsed if elapsed > 0 else 0
+        eta = (self.total - self.done) / rate if rate > 0 else 0
+        filled = int(20 * self.done / self.total)
+        bar = "█" * filled + "░" * (20 - filled)
+        tag = "✅" if final else "⏳"
+        tail = f"总耗时 {_fmt_dur(elapsed)}" if final else f"剩约 {_fmt_dur(eta)}"
+        logger.info(f"{tag} {self.label} {pct:3d}% |{bar}| {self.done}/{self.total} · "
+                    f"{rate:.1f}/s · 已用 {_fmt_dur(elapsed)} · {tail}")
+
+    def close(self):
+        if not self._finished:
+            self._emit(time.time(), final=True)
 
 
 async def _head_verify(session: aiohttp.ClientSession, url: str, timeout: int = 5) -> bool:
@@ -50,10 +102,17 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
     返回: (channel, latency, is_valid, speed, is_slow)
     """
     url = channel["url"]
+    host = _get_host(url)
+
+    # 本轮内该主机已连续失败多次：直接判死，不再浪费超时时间
+    if host and _HOST_FAILS.get(host, 0) >= HOST_DEAD_THRESHOLD:
+        channel["_dead_host"] = True
+        return channel, 0, False, 0, False
 
     # 冻结源：若已到期则解冻进入测速
     if await db.is_frozen(url):
         logger.debug(f"⛔ 冻结中跳过: {url[:80]}")
+        channel["_frozen_skip"] = True
         return channel, 0, False, 0, False
 
     # 速度缓存
@@ -65,7 +124,6 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
         return channel, cached["latency"], True, 0, False
 
     # Host 缓存
-    host = _get_host(url)
     if host:
         h = _HOST_CACHE.get(host)
         if h and (time.time() - h[2]) < HOST_CACHE_TTL and h[1] and h[0] < SLOW_SPEED_THRESHOLD:
@@ -75,14 +133,14 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
 
     try:
         start = time.time()
-        async with session.head(url, timeout=5, allow_redirects=True, headers=HEADERS) as resp:
+        async with session.head(url, timeout=HEAD_TIMEOUT, allow_redirects=True, headers=HEADERS) as resp:
             if resp.status != 200:
-                await _record_failure(db, url, key)
+                await _record_failure(db, url, key, host)
                 return channel, 0, False, 0, False
             content_type = resp.headers.get("content-type", "").lower()
             # 允许 HLS / TS / 通用二进制流，避免合法源因 content-type 被判死
             if not any(t in content_type for t in VALID_CONTENT_TYPES):
-                await _record_failure(db, url, key)
+                await _record_failure(db, url, key, host)
                 return channel, 0, False, 0, False
 
         head_latency = int((time.time() - start) * 1000)
@@ -90,18 +148,18 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
         range_header = {"Range": f"bytes=0-{DOWNLOAD_CHUNK_SIZE-1}"}
         async with session.get(url, timeout=HTTP_TIMEOUT, headers={**HEADERS, **range_header}) as resp:
             if resp.status not in [200, 206]:
-                await _record_failure(db, url, key)
+                await _record_failure(db, url, key, host)
                 return channel, head_latency, False, 0, False
 
             data = await resp.content.read(DOWNLOAD_CHUNK_SIZE)
             if not data:
-                await _record_failure(db, url, key)
+                await _record_failure(db, url, key, host)
                 return channel, head_latency, False, 0, False
 
             data_lower = data.lower()
             for pattern in INVALID_CONTENT_PATTERNS:
                 if re.search(pattern.encode(), data_lower):
-                    await _record_failure(db, url, key)
+                    await _record_failure(db, url, key, host)
                     return channel, head_latency, False, 0, False
 
             is_valid = False
@@ -114,7 +172,7 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
                         is_valid = True
                         break
             if not is_valid:
-                await _record_failure(db, url, key)
+                await _record_failure(db, url, key, host)
                 return channel, head_latency, False, 0, False
 
             download_time = time.time() - start_download
@@ -135,18 +193,21 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
                 await db.unfreeze_source(url)
             if host:
                 _HOST_CACHE[host] = (final_latency, True, time.time())
+                _HOST_FAILS.pop(host, None)
             channel["latency"] = final_latency
             channel["speed"] = speed
             return channel, final_latency, True, speed, is_slow
 
     except Exception as e:
         logger.debug(f"测速失败 {url}: {e}")
-        await _record_failure(db, url, key)
+        await _record_failure(db, url, key, host)
         return channel, 0, False, 0, False
 
 
-async def _record_failure(db, url: str, key: str):
+async def _record_failure(db, url: str, key: str, host: str = ""):
     """记录失败并按阈值触发冻结"""
+    if host:
+        _HOST_FAILS[host] = _HOST_FAILS.get(host, 0) + 1
     fail_streak = await db.increment_fail_count(url)
     if fail_streak >= MAX_RETRY_BEFORE_BLACKLIST:
         # increment_fail_count 内部已冻结，这里仅打日志
@@ -211,29 +272,47 @@ async def test_channels_concurrent(channels_dict: dict) -> list:
         logger.warning("⚠️ 无可用源测速")
         return []
 
+    # --- 同一 URL 只测一次：订阅源里同一地址常被不同台名重复收录 ---
+    by_url: dict = {}
+    for ch in normal_channels:
+        by_url.setdefault(ch["url"], []).append(ch)
+    dup_saved = len(normal_channels) - len(by_url)
+    _HOST_FAILS.clear()
+
     async with HttpClient.session_context() as session:
         async def probe_with_semaphore(ch):
             async with semaphore:
                 return await probe_channel_advanced(session, ch, db)
 
-        tasks = [probe_with_semaphore(ch) for ch in normal_channels]
-        pbar = tqdm(total=len(tasks), desc="🔍 测速+过滤", unit="频道")
+        async def run_group(url: str, group: list):
+            res = await probe_with_semaphore(group[0])
+            _, latency, ok, speed, is_slow = res
+            if ok:
+                for extra in group[1:]:
+                    extra["latency"] = latency
+                    extra["speed"] = speed
+            return group, latency, ok, speed, is_slow
+
+        logger.info(f"🔍 待测 {len(normal_channels)} 个频道 → 合并为 {len(by_url)} 个唯一地址"
+                    f"（同址去重省下 {dup_saved} 次探测）")
+        progress = _Progress(len(by_url), "测速")
+        tasks = [run_group(u, g) for u, g in by_url.items()]
         for coro in asyncio.as_completed(tasks):
-            ch, latency, ok, speed, is_slow = await coro
-            pbar.update(1)
+            group, latency, ok, speed, is_slow = await coro
+            progress.update(1)
             if ok:
                 if not is_slow:
-                    valid.append(ch)
+                    valid.extend(group)
                 else:
                     # 慢速入候选池
-                    k = channel_key(ch["name"], ch["url"])
-                    await db.add_to_candidate(k, ch["name"], ch["url"], latency)
-                    logger.debug(f"🐢 慢速源: {ch['name']} {latency}ms")
-        pbar.close()
+                    k = channel_key(group[0]["name"], group[0]["url"])
+                    await db.add_to_candidate(k, group[0]["name"], group[0]["url"], latency)
+                    logger.debug(f"🐢 慢速源: {group[0]['name']} {latency}ms")
+        progress.close()
 
         # --- 最终校验 ---
         verified = await _final_verify_batch(session, valid, semaphore)
 
     logger.info(f"📊 测速完成，有效频道: {len(verified)}/{len(normal_channels)}"
-                f"（冻结跳过 {frozen_in_batch}，解冻重测 {len(retest_urls)}）")
+                f"（唯一地址 {len(by_url)}，冻结跳过 {frozen_in_batch}，解冻重测 {len(retest_urls)}）")
     return verified
