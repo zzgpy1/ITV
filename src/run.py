@@ -17,7 +17,7 @@ from src.database import get_db_cache
 from src.stable.manager import StableManager
 from src.generator import generate_outputs_from_demo, quick_generate_from_stable
 from src.orchestrator import run_autonomous_mode
-from src.fixed_sources import CCTV_FIXED_SOURCES
+from src.fixed_sources import CCTV_FIXED_SOURCES, CCTV_TRUSTED_SOURCES
 from src.http_client import HttpClient
 
 
@@ -81,6 +81,24 @@ async def main():
             fixed_urls.setdefault(name, set()).add(u)
     logger.info(f"📌 固定源备选地址已入队: {sum(len(v) for v in fixed_urls.values())} 个")
 
+    # 国内直连源：云端 runner 在海外测不到，直接锁定进输出，不参与本轮测速
+    trusted_map = {}
+    for _name, _urls in CCTV_TRUSTED_SOURCES.items():
+        _list = _urls if isinstance(_urls, list) else [_urls]
+        _list = [u for u in _list if u]
+        if not _name or not _list:
+            continue
+        trusted_map[_name] = {
+            "url": _list[0],
+            "latency": 30,
+            "video_codec": "",
+            "is_fixed": True,
+            "auto_optimize": False,   # 锁死，不被候选源顶掉
+            "status": "active",
+            "urls": _list,
+        }
+    logger.info(f"📌 国内直连固定源: {len(trusted_map)} 个（不参与云端测速）")
+
     valid_channels = await test_channels_concurrent(channels_dict)
     logger.info(f"📊 通过测速: {len(valid_channels)}")
 
@@ -112,7 +130,8 @@ async def main():
                 "auto_optimize": True,
                 "status": "active",
             }
-    logger.info(f"📌 固定源可用: {len(fixed_verified)}")
+    fixed_verified.update(trusted_map)
+    logger.info(f"📌 固定源可用: {len(fixed_verified)}（含国内直连 {len(trusted_map)}）")
     await stable_mgr.sync_fixed_status(fixed_verified)
 
     merged = merge_channels_by_name(valid_channels, fixed_verified, None)
