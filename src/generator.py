@@ -158,18 +158,18 @@ class Generator:
         # 2) 分类
         categorized = self._categorize_by_demo(channels, demo_order)
 
-        # 3) 输出（JSON 与 m3u 使用同一份分类结果，避免数据不一致）
-        ordered = self._flatten(categorized)
+        # 3) 输出：只保留 tv.m3u 与 tv.txt
         self._generate_m3u(categorized, output_dir / "tv.m3u")
         self._generate_txt(categorized, output_dir / "tv.txt")
-        self._generate_multi_m3u(categorized, output_dir / "tv_multi.m3u")
-        if config.get("enable_json_output", True):
-            self._generate_json(ordered, output_dir / "channels.json")
-        if config.get("enable_lite_version", True):
-            self._generate_lite(categorized, output_dir / "tv_lite.m3u")
-        if config.get("enable_epg_output", True):
-            self._generate_epg(categorized, output_dir / "tv_epg.m3u")
-        logger.info("✅ 所有输出文件已生成")
+        # 清理历史遗留的多余产物，避免旧文件一直被提交
+        for legacy in ("tv_multi.m3u", "channels.json", "tv_lite.m3u", "tv_epg.m3u"):
+            p = output_dir / legacy
+            try:
+                if p.exists():
+                    p.unlink()
+            except Exception:
+                pass
+        logger.info("✅ 输出文件已生成（tv.m3u / tv.txt）")
 
     def _flatten(self, categorized) -> List[Dict]:
         """把分类结果摊平为频道列表，并补上 group_title"""
@@ -386,74 +386,6 @@ class Generator:
                     if url:
                         f.write(f"{ch.get('name', '未知频道')},{url}\n")
         logger.info(f"✅ TXT 已生成: {path}")
-
-    def _generate_multi_m3u(self, categorized, path):
-        with open(path, 'w', encoding='utf-8') as f:
-            f.write("#EXTM3U\n")
-            f.write(f"# Generated: {datetime.now().isoformat()}\n")
-            for cat, chs in categorized.items():
-                if not chs:
-                    continue
-                f.write(f"\n# ----- {cat} ({len(chs)}个频道) -----\n")
-                for ch in chs:
-                    urls = ch.get("urls", [ch.get("url", "")])
-                    valid = [u for u in urls if u and u.startswith(('http://', 'https://'))]
-                    if valid:
-                        f.write(f'#EXTINF:-1 group-title="{cat}",{ch.get("name", "未知频道")}\n{" # ".join(valid)}\n')
-        logger.info(f"✅ 多源 M3U 已生成: {path}")
-
-    def _generate_lite(self, categorized, path, per_category: int = 50):
-        """精简版：每个分类只保留前 N 个频道"""
-        total = 0
-        with open(path, 'w', encoding='utf-8') as f:
-            f.write("#EXTM3U\n")
-            f.write(f"# Generated: {datetime.now().isoformat()}\n")
-            f.write(f"# 精简版：每分类前 {per_category} 个频道\n")
-            for cat, chs in categorized.items():
-                picked = [ch for ch in chs if ch.get("url")][:per_category]
-                if not picked:
-                    continue
-                total += len(picked)
-                f.write(f"\n# ----- {cat} ({len(picked)}个频道) -----\n")
-                for ch in picked:
-                    f.write(f'#EXTINF:-1 group-title="{cat}",{ch.get("name", "未知频道")}\n{ch["url"]}\n')
-        logger.info(f"✅ 精简版已生成: {path} ({total})")
-
-    def _generate_epg(self, categorized, path):
-        """带 EPG 标识的 M3U：补 tvg-id / tvg-name / tvg-logo"""
-        total = 0
-        with open(path, 'w', encoding='utf-8') as f:
-            f.write("#EXTM3U\n")
-            f.write(f"# Generated: {datetime.now().isoformat()}\n")
-            for cat, chs in categorized.items():
-                if not chs:
-                    continue
-                f.write(f"\n# ----- {cat} ({len(chs)}个频道) -----\n")
-                for ch in chs:
-                    url = ch.get("url", "")
-                    if not url:
-                        continue
-                    name = ch.get("name", "未知频道")
-                    tvg_id = ch.get("id") or name
-                    logo = ch.get("logo", "")
-                    total += 1
-                    f.write(
-                        f'#EXTINF:-1 tvg-id="{tvg_id}" tvg-name="{name}" tvg-logo="{logo}" '
-                        f'group-title="{cat}",{name}\n{url}\n'
-                    )
-        logger.info(f"✅ EPG 版 M3U 已生成: {path} ({total})")
-
-    def _generate_json(self, channels, path):
-        data = {"version": "2.0", "total": len(channels),
-                "generated": datetime.now().isoformat(), "channels": []}
-        for ch in channels:
-            info = {k: ch.get(k) for k in
-                    ("name", "url", "urls", "latency", "video_codec", "group_title", "is_fixed", "source_state")}
-            info = {k: v for k, v in info.items() if v not in (None, "", [])}
-            data["channels"].append(info)
-        with open(path, 'w', encoding='utf-8') as f:
-            json.dump(data, f, indent=2, ensure_ascii=False)
-        logger.info(f"✅ JSON 已生成: {path}")
 
 
 def generate_outputs_from_demo(ordered_channels, demo_order):
