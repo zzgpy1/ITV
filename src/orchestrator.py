@@ -60,16 +60,21 @@ class IPTVOrchestrator:
     async def _speed_test_phase(self):
         await self._ensure_db()
         # 只测「还没被证实是死链」的候选，且按最久未检查轮转，避免每轮把上千个坏源重跑一遍
-        limit = min(int(config.get("candidate_test_limit", 800)), MAX_OBSERVE_PER_RUN)
-        cursor = await self.db._conn.execute(
-            """SELECT channel_key, name, url FROM candidate_pool
-               WHERE status = 'observing' AND COALESCE(fail_count, 0) < 2
-               ORDER BY COALESCE(last_check, discovered_at) ASC
-               LIMIT ?""",
-            (limit,)
-        )
-        rows = await cursor.fetchall()
-        await cursor.close()
+        # 单独兜异常：这一阶段失败不能把整条流水线（采集/生成）带崩
+        try:
+            limit = min(int(config.get("candidate_test_limit", 800)), self.MAX_OBSERVE_PER_RUN)
+            cursor = await self.db._conn.execute(
+                """SELECT channel_key, name, url FROM candidate_pool
+                   WHERE status = 'observing' AND COALESCE(fail_count, 0) < 2
+                   ORDER BY COALESCE(last_check, discovered_at) ASC
+                   LIMIT ?""",
+                (limit,)
+            )
+            rows = await cursor.fetchall()
+            await cursor.close()
+        except Exception as e:
+            logger.warning(f"⚠️ 候选源查询失败，跳过本阶段: {e}")
+            return
 
         if not rows:
             logger.info("📭 没有候选源需要测速")
@@ -88,7 +93,11 @@ class IPTVOrchestrator:
             }
 
         logger.info(f"🔍 开始测速 {len(channels_dict)} 个候选源...")
-        valid_channels = await test_channels_concurrent(channels_dict)
+        try:
+            valid_channels = await test_channels_concurrent(channels_dict)
+        except Exception as e:
+            logger.warning(f"⚠️ 候选源测速失败，跳过本阶段: {e}")
+            return
         logger.info(f"✅ 测速完成: {len(valid_channels)}/{len(channels_dict)} 个有效")
         # 注意：这里只负责测速与计数（update_candidate_latency 会按阈值标记 stable），
         # 真正的提升统一交给 promote_phase，避免「测一次就上线」绕过成功率门槛。
