@@ -2,7 +2,7 @@ import asyncio
 import aiohttp
 import time
 import re
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urljoin
 
 from src.config_loader import config
 from src.logger import logger
@@ -97,6 +97,39 @@ async def _head_verify(session: aiohttp.ClientSession, url: str, timeout: int = 
         return False
 
 
+async def _verify_hls_segment(session: aiohttp.ClientSession, url: str, playlist: bytes,
+                              depth: int = 0) -> bool:
+    """真正拉一个分片：m3u8 壳子（分片 404 / 返回网页）不算能播"""
+    try:
+        text = playlist.decode('utf-8', 'replace')
+        if text.lstrip().startswith('<!DOCTYPE') or '<html' in text[:200].lower():
+            return False
+        refs = [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.strip().startswith('#')]
+        if not refs:
+            return False
+        first = refs[0]
+        if not first.startswith('http'):
+            first = urljoin(url, first)
+        is_master = '#EXT-X-STREAM-INF' in text
+        if is_master and depth < 1:
+            async with session.get(first, timeout=HEAD_TIMEOUT, headers=HEADERS) as resp:
+                if resp.status != 200:
+                    return False
+                child = await resp.content.read(256 * 1024)
+            return await _verify_hls_segment(session, first, child, depth + 1)
+        async with session.get(first, timeout=HEAD_TIMEOUT,
+                               headers={**HEADERS, "Range": "bytes=0-2047"}) as resp:
+            if resp.status not in (200, 206):
+                return False
+            chunk = await resp.content.read(2048)
+            if not chunk:
+                return False
+            head = chunk.lstrip()[:32].lower()
+            return not (head.startswith(b'<') or b'<!doctype' in head or b'<html' in head)
+    except Exception:
+        return False
+
+
 async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, db):
     """
     返回: (channel, latency, is_valid, speed, is_slow)
@@ -163,8 +196,10 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
                     return channel, head_latency, False, 0, False
 
             is_valid = False
+            is_playlist = False
             if data.startswith(b'#EXTM3U') or b'#EXTINF' in data:
                 is_valid = True
+                is_playlist = True
             else:
                 for sig in [b'\x00\x00\x00\x18ftyp', b'\x00\x00\x00\x1cftyp',
                             b'\x1a\x45\xdf\xa3', b'\x47\x40\x00', b'FLV']:
@@ -172,6 +207,11 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
                         is_valid = True
                         break
             if not is_valid:
+                await _record_failure(db, url, key, host)
+                return channel, head_latency, False, 0, False
+            # m3u8 壳子还要验证分片真的能拉，否则「能播」是假的
+            if is_playlist and not await _verify_hls_segment(session, url, data):
+                logger.debug(f"🕳️ 分片不可用: {url[:80]}")
                 await _record_failure(db, url, key, host)
                 return channel, head_latency, False, 0, False
 
