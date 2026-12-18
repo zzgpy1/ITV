@@ -502,8 +502,13 @@ class DatabaseCache:
         try:
             cursor = await self._conn.execute('SELECT valid, video_codec, has_video, updated_at FROM ffprobe_cache WHERE url = ?', (url,))
             row = await cursor.fetchone()
-            if row and datetime.now() - datetime.fromisoformat(row[3]) < timedelta(hours=config.ffprobe_cache_hours):
-                return {"valid": bool(row[0]), "video_codec": row[1], "has_video": bool(row[2])}
+            if row:
+                # 通过的结果按 ffprobe_cache_hours 复用；失败的结果只缓存很短时间（默认 60 分钟），
+                # 否则一次网络抖动就会让这个源 7 天内不再被验证，永久从输出里消失。
+                hours = (config.ffprobe_cache_hours if row[0]
+                         else int(config.get("ffprobe_negative_cache_minutes", 60)) / 60.0)
+                if datetime.now() - datetime.fromisoformat(row[3]) < timedelta(hours=hours):
+                    return {"valid": bool(row[0]), "video_codec": row[1], "has_video": bool(row[2])}
         except: pass
         return None
 
