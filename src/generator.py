@@ -399,6 +399,8 @@ def quick_generate_from_stable(stable_sources: Dict[str, Dict], demo_order=None)
     for name, src in stable_sources.items():
         if not src.get("url"):
             continue
+        if src.get("status") not in (None, "active"):
+            continue
         channels.append({
             "name": name,
             "url": src["url"],
