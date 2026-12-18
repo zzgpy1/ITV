@@ -77,8 +77,8 @@ jobs:
           DATABASE_ENABLE: true
           FFMPEG_ENABLE: true
           FFMPEG_MODE: deep
-          MAX_WORKERS: 20
-          TIMEOUT: 8
+          MAX_WORKERS: 40
+          TIMEOUT: 6
 
       - name: 提交并推送更新
         run: |
