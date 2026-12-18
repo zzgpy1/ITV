@@ -1,0 +1,21 @@
+name: probe-cn
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: probe
+        run: |
+          for u in "http://124.165.251.82:85/tsfile/live/0001_1.m3u8?key=txiptv&playlive=1&authid=0" "http://222.169.85.8:9901/tsfile/live/0001_1.m3u8?key=txiptv&playlive=1&authid=0" "http://183.11.239.36:808/hls/169/index.m3u8"; do
+            echo "== $u"
+            curl -s -m 10 -o /tmp/p.txt -w "http=%{http_code} ttfb=%{time_starttransfer} bytes=%{size_download}\n" "$u"
+            head -c 120 /tmp/p.txt; echo
+            ref=$(grep -v '^#' /tmp/p.txt | head -1)
+            echo "ref=$ref"
+            if [ -n "$ref" ]; then
+              case "$ref" in http*) s="$ref";; *) s="$(dirname "$u")/$ref";; esac
+              curl -s -m 15 -o /tmp/s.ts -w "seg_http=%{http_code} ttfb=%{time_starttransfer} speed=%{speed_download}B/s bytes=%{size_download}\n" "$s"
+              head -c 4 /tmp/s.ts | xxd | head -1
+            fi
+          done
