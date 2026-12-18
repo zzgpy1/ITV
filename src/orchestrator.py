@@ -59,8 +59,14 @@ class IPTVOrchestrator:
 
     async def _speed_test_phase(self):
         await self._ensure_db()
+        # 只测「还没被证实是死链」的候选，且按最久未检查轮转，避免每轮把上千个坏源重跑一遍
+        limit = min(int(config.get("candidate_test_limit", 800)), MAX_OBSERVE_PER_RUN)
         cursor = await self.db._conn.execute(
-            "SELECT channel_key, name, url FROM candidate_pool WHERE status = 'observing'"
+            """SELECT channel_key, name, url FROM candidate_pool
+               WHERE status = 'observing' AND COALESCE(fail_count, 0) < 2
+               ORDER BY COALESCE(last_check, discovered_at) ASC
+               LIMIT ?""",
+            (limit,)
         )
         rows = await cursor.fetchall()
         await cursor.close()
@@ -70,7 +76,7 @@ class IPTVOrchestrator:
             return
 
         logger.info("="*50 + "\n阶段1.5: 测速候选源\n" + "="*50)
-        logger.info(f"📊 候选池中有 {len(rows)} 个源需要测速")
+        logger.info(f"📊 候选源测速: {len(rows)} 个（上限 {limit}，已跳过失败≥2次的死链）")
 
         channels_dict = {}
         for row in rows:
