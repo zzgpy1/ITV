@@ -6,6 +6,38 @@ from src.logger import logger
 from src.constants import CCTV_ORDER
 
 
+# 同一台的不同写法 -> 统一名（避免同一台在列表里冒出两三条）
+CANONICAL_ALIASES = {
+    "CETV-1 教育综合": "CETV-1", "CETV-2 教育教学": "CETV-2", "CETV-4 职业教育": "CETV-4",
+    "CETV1": "CETV-1", "CETV2": "CETV-2", "CETV4": "CETV-4",
+    "CGTN-Documentary": "CGTN纪录", "CGTN Documentary": "CGTN纪录",
+    "CGTN纪录": "CGTN纪录", "CGTN记录": "CGTN纪录", "CGTN纪录频道": "CGTN纪录",
+    "CGTN Spanish": "CGTN西语", "CGTN Español": "CGTN西语",
+    "Kangba TV": "康巴卫视", "四川康巴卫视": "康巴卫视",
+    "Nei Monggol TV": "内蒙古卫视", "Nei Monggol TV [Not 24/7]": "内蒙古卫视",
+    "Hunan TV": "湖南卫视", "Hunan TV [Not 24/7]": "湖南卫视",
+    "福建东南卫视": "东南卫视",
+    "天津": "天津卫视", "河北": "河北卫视", "北京": "北京卫视",
+    "东方卫视4K": "东方卫视", "北京卫视4K": "北京卫视", "广东卫视4K": "广东卫视",
+    "江苏卫视4K": "江苏卫视", "山东卫视4K": "山东卫视", "四川卫视4K": "四川卫视",
+    "东方卫视（4K）": "东方卫视", "北京卫视（4K）": "北京卫视",
+    "广东卫视（4K）": "广东卫视", "江苏卫视（4K）": "江苏卫视",
+    "江苏卫视(4K)": "江苏卫视", "山东卫视（4K）": "山东卫视",
+    "四川卫视（4K）": "四川卫视", "北京卫视4K-满血": "北京卫视",
+}
+
+
+def canonical_name(name: str) -> str:
+    """把常见变体收敛成统一台名；认不出来的原样返回"""
+    key = name.strip()
+    if key in CANONICAL_ALIASES:
+        return CANONICAL_ALIASES[key]
+    squashed = re.sub(r'\s+', ' ', key)
+    if squashed in CANONICAL_ALIASES:
+        return CANONICAL_ALIASES[squashed]
+    return name
+
+
 def normalize_channel_name(name: str) -> str:
     name = re.sub(r'\s*(?:1080[pi]|720[pi]|4K|8K|HD|高清|超清|标清|流畅|付费|备\d*|备用\d*|备播|备源)\s*',
                   '', name, flags=re.IGNORECASE)
@@ -85,6 +117,7 @@ def merge_channels_by_name(valid_channels: list, fixed_sources: dict = None,
             norm = std if std else normalize_channel_name(raw_name)
             if not norm or len(norm) < 2:
                 norm = raw_name
+            norm = canonical_name(norm)
         groups[norm].append(ch)
 
     logo = get_logo_matcher()
