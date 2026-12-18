@@ -19,9 +19,6 @@ SATELLITE_CATEGORY = "📡卫视频道"
 HKMT_CATEGORY = "🌊港·澳·台"
 OTHER_CATEGORY = "🧩其他频道"
 CATEGORY_PREFIXES = ("☘️", "📺", "📡", "🌊")
-# 输出时给这些台额外写一条备选地址（主地址挂了还能切）
-PRIORITY_OUTPUT_RE = re.compile(r'cctv|央视|cgtn|cetv|卫视', re.IGNORECASE)
-M3U_ALT_MAX = 2
 
 
 # ========== 频道名（英文/别名）→ 可识别中文名（仅用于分类判断，不改变输出名） ==========
@@ -123,6 +120,13 @@ SKIP_PATTERNS = [
     # 其他明显非电视内容
     re.compile(r'^China Travel$|^Discovering China$'),
 ]
+
+
+def should_skip_channel(name: str) -> bool:
+    """频道名是否属于“非电视频道/境外内容”，采集前一刀切掉，省得把死链当频道测"""
+    if not name:
+        return True
+    return any(p.search(name) for p in SKIP_PATTERNS)
 
 
 # ========== 繁体字 → 简体字（用于地名识别） ==========
@@ -440,7 +444,7 @@ class Generator:
 
     def _generate_m3u(self, categorized, path):
         total = sum(len(v) for v in categorized.values())
-        alt_count = 0
+        entries = 0
         with open(path, 'w', encoding='utf-8') as f:
             f.write("#EXTM3U\n")
             f.write(f"# Generated: {datetime.now().isoformat()}\n")
@@ -451,19 +455,16 @@ class Generator:
                 f.write(f"\n# ----- {cat} ({len(chs)}个频道) -----\n")
                 for ch in chs:
                     name = ch.get("name", "未知频道")
-                    urls = self._url_list(ch)
-                    if not urls:
-                        continue
-                    f.write(f'#EXTINF:-1 group-title="{cat}",{name}\n{urls[0]}\n')
-                    # 央视/卫视额外写出备选地址：主地址卡住时客户端可以直接切到下一条，
-                    # 而不是整台“点了播不了”。普通台保持一条，避免列表翻倍。
-                    if PRIORITY_OUTPUT_RE.search(name or ""):
-                        for alt in urls[1:1 + M3U_ALT_MAX]:
-                            f.write(f'#EXTINF:-1 group-title="{cat}",{name}·备\n{alt}\n')
-                            alt_count += 1
-        logger.info(f"✅ M3U 已生成: {path} ({total} 个频道，附加备选 {alt_count} 条)")
+                    # 同一个台名把每条可用地址都写一遍（iptv-api 的做法）：
+                    # 播放器会把它们当成同一频道的多个源，主源卡了自动切下一条，而不是换台
+                    for u in self._url_list(ch):
+                        f.write(f'#EXTINF:-1 group-title="{cat}",{name}\n{u}\n')
+                        entries += 1
+        logger.info(f"✅ M3U 已生成: {path}（{total} 个频道 / {entries} 条可用源）")
 
     def _generate_txt(self, categorized, path):
+        total = sum(len(v) for v in categorized.values())
+        entries = 0
         with open(path, 'w', encoding='utf-8') as f:
             f.write(f"# Generated: {datetime.now().isoformat()}\n")
             for cat, chs in categorized.items():
@@ -471,12 +472,11 @@ class Generator:
                     continue
                 f.write(f"\n{cat},#genre#\n")
                 for ch in chs:
-                    urls = self._url_list(ch)
-                    if not urls:
-                        continue
-                    # 多地址用 # 连接：影视仓/DIYP 这类客户端会自动在主地址失败时切备选
-                    f.write(f"{ch.get('name', '未知频道')},{'#'.join(urls)}\n")
-        logger.info(f"✅ TXT 已生成: {path}")
+                    name = ch.get("name", "未知频道")
+                    for u in self._url_list(ch):
+                        f.write(f"{name},{u}\n")
+                        entries += 1
+        logger.info(f"✅ TXT 已生成: {path}（{total} 个频道 / {entries} 条可用源）")
 
 
 def generate_outputs_from_demo(ordered_channels, demo_order):
