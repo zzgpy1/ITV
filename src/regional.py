@@ -269,6 +269,17 @@ def _norm_key(name: str) -> str:
     return k
 
 
+def _display_name(name: str) -> str:
+    """统一央视台名写法：CCTV10 / 央视十套 → CCTV-10，避免同一台两种名字。"""
+    m = re.match(r'^\s*(?:CCTV|央视|中央电视台)\s*[-－]?\s*(\d{1,2})\s*(\+)?\s*$', name, re.I)
+    if m:
+        return f"CCTV-{int(m.group(1))}" + ("+" if m.group(2) else "")
+    m = re.match(r'^\s*CCTV\s*[-－]?\s*(\d{1,2})\s*(\+)?\s*(?:综合|财经|综艺|中文国际|体育|电影|军事|农业农村|纪录|科教|戏曲|社会与法|新闻|少儿|电视剧)\s*$', name, re.I)
+    if m:
+        return f"CCTV-{int(m.group(1))}" + ("+" if m.group(2) else "")
+    return name.strip()
+
+
 def build_full_regional_playlists(categorized: Dict[str, List[Dict]]) -> Dict[str, int]:
     """生成「本省完整包」：主列表（云端实测过、全网可播） + 本省运营商专属频道。
 
@@ -317,7 +328,7 @@ def build_full_regional_playlists(categorized: Dict[str, List[Dict]]) -> Dict[st
         order: List[str] = []
         for cat, name, urls in main_entries:
             key = _norm_key(name)
-            canon = key_map.setdefault(key, name)
+            canon = key_map.setdefault(key, _display_name(name))
             if canon not in merged:
                 merged[canon] = {"group": cat, "urls": []}
                 order.append(canon)
@@ -328,7 +339,7 @@ def build_full_regional_playlists(categorized: Dict[str, List[Dict]]) -> Dict[st
         for name, slot in local.items():
             key = _norm_key(name)
             if key not in key_map:
-                canon = name
+                canon = _display_name(name)
                 key_map[key] = canon
                 merged[canon] = {"group": slot["group"], "urls": list(slot["urls"][:local_max])}
                 order.append(canon)
