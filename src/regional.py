@@ -255,6 +255,20 @@ def _read_region_file(path: Path) -> Dict[str, Dict]:
     return data
 
 
+def _norm_key(name: str) -> str:
+    """频道名归一化：CCTV-1 / CCTV1 / CCTV 1 / 央视一套 视为同一台，避免完整包里同一台出现两遍。"""
+    k = re.sub(r"[^0-9A-Za-z\u4e00-\u9fff]", "", name).upper()
+    k = k.replace("中央广播电视总台", "CCTV")
+    k = k.replace("中央电视台", "CCTV").replace("央视", "CCTV")
+    _CN_NUM = {"一": "1", "二": "2", "三": "3", "四": "4", "五": "5", "六": "6",
+               "七": "7", "八": "8", "九": "9", "十": "10", "十一": "11", "十二": "12",
+               "十三": "13", "十四": "14", "十五": "15", "十六": "16", "十七": "17"}
+    m = re.match(r"^CCTV(综合|财经|综艺|中文国际|体育|电影|国防军事|纪录|科教|戏曲|社会与法|新闻|少儿)$", k)
+    if m:
+        k = "CCTV" + _CN_NUM.get(m.group(1), m.group(1))
+    return k
+
+
 def build_full_regional_playlists(categorized: Dict[str, List[Dict]]) -> Dict[str, int]:
     """生成「本省完整包」：主列表（云端实测过、全网可播） + 本省运营商专属频道。
 
@@ -299,23 +313,30 @@ def build_full_regional_playlists(categorized: Dict[str, List[Dict]]) -> Dict[st
     for f in region_files:
         local = _read_region_file(f)
         merged: Dict[str, Dict] = {}
+        key_map: Dict[str, str] = {}
         order: List[str] = []
         for cat, name, urls in main_entries:
-            if name not in merged:
-                merged[name] = {"group": cat, "urls": []}
-                order.append(name)
+            key = _norm_key(name)
+            canon = key_map.setdefault(key, name)
+            if canon not in merged:
+                merged[canon] = {"group": cat, "urls": []}
+                order.append(canon)
             for u in urls[:main_max]:
-                if u not in merged[name]["urls"]:
-                    merged[name]["urls"].append(u)
+                if u not in merged[canon]["urls"]:
+                    merged[canon]["urls"].append(u)
         # 本省专属：主列表没有的台补进来；已有的台追加本网地址
         for name, slot in local.items():
-            if name not in merged:
-                merged[name] = {"group": slot["group"], "urls": list(slot["urls"][:local_max])}
-                order.append(name)
+            key = _norm_key(name)
+            if key not in key_map:
+                canon = name
+                key_map[key] = canon
+                merged[canon] = {"group": slot["group"], "urls": list(slot["urls"][:local_max])}
+                order.append(canon)
             else:
+                canon = key_map[key]
                 for u in slot["urls"][:local_max]:
-                    if u not in merged[name]["urls"]:
-                        merged[name]["urls"].append(u)
+                    if u not in merged[canon]["urls"]:
+                        merged[canon]["urls"].append(u)
 
         full_name = f"{f.stem}-full.m3u"
         lines = ["#EXTM3U", f"# {f.stem} 完整包：全网频道 + 本网专属频道"]
