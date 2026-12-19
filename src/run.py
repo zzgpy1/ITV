@@ -140,6 +140,25 @@ async def main():
     except Exception as e:
         logger.warning(f"重点台兜底失败: {e}")
 
+    # 最后一道兜底：自带候选里还有、但本轮完全没测到的央视台（如 CCTV-2），
+    # 直接放进列表（标注未实测），客户端自己有 wifi/宽带差异，能播就用
+    try:
+        have = {ch.get("name", "") for ch in merged}
+        extra_added2 = 0
+        for _name, _urls in EXTRA_SOURCES.items():
+            if _name in have or should_skip_channel(_name):
+                continue
+            _use = [u for u in _urls if u][:2]
+            if not _use:
+                continue
+            merged.append({"name": _name, "url": _use[0], "urls": _use,
+                           "latency": 9999, "source_state": "extra_fallback"})
+            extra_added2 += 1
+        if extra_added2:
+            logger.info(f"🩹 缺口台补入自带候选: {extra_added2} 个（未实测，客户端可试播）")
+    except Exception as e:
+        logger.warning(f"缺口台补入失败: {e}")
+
     # ===== 关键：直接让 Generator 做分类，不再预先调用 filter_and_order_by_demo =====
     # 原始候选一并传进去：云端没有 IPv6 出路，IPv6 列表要用候选地址兜底生成
     generate_outputs_from_demo(merged, demo_order, raw_channels=list(channels_dict.values()))
