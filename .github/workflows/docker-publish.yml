@@ -13,8 +13,7 @@ on:
         type: string
 
 permissions:
-  contents: read
-  packages: write
+  contents: read            # 推 Docker Hub 不需要 packages:write（那是 GHCR 的权限）
 
 jobs:
   build-and-push:
@@ -39,8 +38,6 @@ jobs:
       - name: Set up Docker Buildx
         if: steps.check.outputs.available == 'true'
         uses: docker/setup-buildx-action@v3
-        with:
-          platforms: linux/amd64,linux/arm64
 
       - name: Login to Docker Hub
         if: steps.check.outputs.available == 'true'
@@ -54,7 +51,8 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ secrets.DOCKER_USERNAME }}/ITV
+          # 必须全小写：Docker Hub 不接受大写仓库名，写成大写会直接 push 失败
+          images: ${{ secrets.DOCKER_USERNAME }}/itv
           tags: |
             type=raw,value=${{ github.event_name == 'push' && github.ref_name || github.event.inputs.tag }}
             type=raw,value=latest,enable=true
