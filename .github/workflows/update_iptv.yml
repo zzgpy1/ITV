@@ -19,6 +19,11 @@ on:
 permissions:
   contents: write
 
+# 同一时间只跑一个：两个 run 同时 push 会互相打断，提交上出现红叉
+concurrency:
+  group: iptv-update
+  cancel-in-progress: false
+
 jobs:
   update-iptv:
     runs-on: ubuntu-latest
