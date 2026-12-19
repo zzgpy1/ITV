@@ -221,16 +221,16 @@ async function fetchPreview(url, ms) {{
 
 async function loadPreview(primary, alt) {{
   if (cache.has(primary)) return cache.get(primary);
-  const urls = [alt, primary].filter(Boolean);
-  let lastErr = null;
-  for (const u of urls) {{
-    try {{
-      const t = await fetchPreview(u, 7000);
-      cache.set(primary, t);
-      return t;
-    }} catch (err) {{ lastErr = err; }}
+  // 两个地址并发抢，谁先回来用谁：Pages 慢也不必等它超时再切 jsDelivr
+  const urls = [primary, alt].filter(Boolean);
+  const tasks = urls.map((u) => fetchPreview(u, 8000));
+  try {{
+    const t = await Promise.any(tasks);
+    cache.set(primary, t);
+    return t;
+  }} catch (e) {{
+    throw new Error('加载失败');
   }}
-  throw lastErr || new Error('加载失败');
 }}
 
 function showText(text) {{
