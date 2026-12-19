@@ -52,8 +52,13 @@ def _parse_m3u(path: Path) -> Dict[str, List[str]]:
     return out
 
 
-def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int = 2) -> int:
-    """给缺失的重点台补上上一轮地址，返回补了几个台"""
+def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int = 2,
+                       focus_only: bool = True) -> int:
+    """给缺失的频道补上上一轮地址，返回补了几个台
+
+    focus_only=False 时对所有频道生效：这是「结果不衰减」的关键——
+    iptv-api 每轮都拿上一轮的有效结果打底，本轮测不到不等于这台就没了。
+    """
     if not channels and not prev_path:
         return 0
     prev_path = prev_path or (Path(config.output_dir) / "tv.m3u")
@@ -66,7 +71,7 @@ def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int 
     for name, urls in prev.items():
         if name in have or not urls:
             continue
-        if not _is_focus(name):
+        if focus_only and not _is_focus(name):
             continue
         use = urls[:limit]
         channels.append({
@@ -80,5 +85,5 @@ def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int 
         added += 1
 
     if added:
-        logger.info(f"♻️ 重点台沿用上一轮地址: {added} 个（本轮未测到，仅作兜底，下轮继续实测）")
+        logger.info(f"♻️ 沿用上一轮地址: {added} 个台（本轮未测到，先保台不消失，下轮继续实测）")
     return added
