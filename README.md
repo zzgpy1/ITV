@@ -20,7 +20,7 @@
 拉取订阅源  →  解析去重  →  HTTP 测速  →  ffmpeg 深检  →  流畅度闸门  →  同名频道取最优  →  分类排序  →  输出 tv.m3u / tv.txt
 ```
 
-一轮实测：**17,000+ 个地址全量验证，约 3~4 分钟**（GitHub Actions 免费额度完全够用）。
+一轮实测：**1.7 万多个地址全量验证**。GitHub Actions（x86，24 并发）约 3~4 分钟；家用 NAS（4 核 ARM，12 并发）约 1.5~2 小时。
 
 ---
 
@@ -28,7 +28,7 @@
 
 | 能力 | 说明 |
 |---|---|
-| 🧲 多源聚合 | 同时拉取 12 个公开订阅源，自动解析 M3U / TXT，按「台名 + 地址」去重 |
+| 🧲 多源聚合 | 同时拉取 16~17 个公开订阅源，自动解析 M3U / TXT，按「台名 + 地址」去重；拉源失败会自动换另一条出口重试，不整源丢弃 |
 | ⚡ 双层验证 | HEAD + Range 下载双重探测，再看文件头是不是真的流（`#EXTM3U` / `ftyp` / `ts` / `flv`）；再交给 ffmpeg 深检编码 |
 | 🧠 自治候选池 | 新源先进候选池，多次验证达标（成功率 ≥50%、平均延迟 ≤3000ms）才允许顶替现有源 |
 | 🎬 流畅度闸门 | 真拉连续分片，量首字节与吞吐，转圈或卡的源直接不给进 |
@@ -54,6 +54,8 @@ TXT  https://你的用户名.github.io/ITV/output/tv.txt
 ```
 
 > 工作流每 **6 小时**（`0 */6 * * *`）自动跑一轮，结果直接 commit 回仓库；Pages 打开后即可用上面的地址订阅。
+>
+> 工作流带 `concurrency: iptv-update`，同一时间只允许一个 run，避免两次采集同时 `git push` 互相打断（会看到推送步骤红叉）。
 
 ### 方式二：本地 / Docker
 
@@ -79,9 +81,17 @@ python -m src.run
 | `output/tv.txt` | TXT 格式，每行 `频道名,URL` |
 | `output/by-region/*.m3u` | **分省订阅**：按「省份-运营商」拆开的运营商内网源，见下节 |
 | `output/by-region/index.md` | 分省订阅清单（频道数、央视/卫视条数、下载链接） |
+| `output/by-region/index.html` | **分省选择页**：自动识别所在省份并高亮推荐包 |
+| `output/index.html` | **站点首页**：本轮统计、各文件复制/预览/下载入口（模板见 `src/site.py`） |
 | `data/iptv_cache.db` | 运行期状态库（测速缓存 / 候选池 / 稳定源 / 冻结表），**不入库** |
 
 > `data/*.db` 不提交进仓库，避免仓库膨胀；Actions 用 `actions/cache` 在每轮之间恢复它，学习状态不会丢。本地运行会自动重建。
+
+首页只改了样式、想立刻刷新（不重跑采集）：
+
+```bash
+python -m src.site        # 读 output 里现有成品，重算统计并重画首页
+```
 
 ---
 
@@ -126,10 +136,10 @@ regional_max_per_channel: 3 # 同一个台保留几条备选网关
 
 | 配置项 | 默认值 | 说明 |
 |---|---|---|
-| `max_workers` | `40` | 并发探测数；10,000+ 地址时建议 ≥40 |
-| `timeout` | `6` | 单地址 HEAD 超时（秒） |
+| `max_workers` | `40` | 并发探测数；x86 CI 建议 24，4 核 ARM 建议 12（纯网络 IO，别再往上堆） |
+| `timeout` | `6` | 单地址探活超时（秒）；只影响探活，不影响拉源 |
 | `http_timeout` | `6` | 下载测速超时（秒） |
-| `fetch_timeout` | `20` | 单个订阅源拉取超时（秒） |
+| `fetch_timeout` | `20` | 单个订阅源拉取超时（秒）；拉整份 txt/m3u 专用，与探活超时分开 |
 | `host_dead_threshold` | `3` | 同一主机连续几次「网络层」失败后，本轮跳过该主机其余地址 |
 | `candidate_test_limit` | `800` | 每轮最多测多少个候选源（按最久未检查轮转） |
 
@@ -145,6 +155,15 @@ regional_max_per_channel: 3 # 同一个台保留几条备选网关
 | `freeze_retest_hours` | `2` | 首次冻结后的重测间隔 |
 | `freeze_retest_max_hours` | `6` | 指数退避的重测上限 |
 | `fail_count_interval_minutes` | `30` | 同一地址 30 分钟内重复失败不叠加计数（防止连跑几轮误冻结） |
+
+> **冻结表被误伤了怎么救**：把探活超时压太短、或者所有请求都绕到代理出去，会让大批本来能播的源被判死、写进 `frozen_sources`，越跑越少。查数量和清空：
+>
+> ```bash
+> sqlite3 data/iptv_cache.db "select count(*) from frozen_sources;"
+> sqlite3 data/iptv_cache.db "delete from frozen_sources;"
+> ```
+>
+> 清完下一轮全量重测，能播的会自己回来。
 
 ### 候选池与清理
 
@@ -237,13 +256,24 @@ GitHub 的 runner 在海外机房，它测通 ≠ 你家能播，它测死 ≠ �
 http://用户名:密码@国内代理地址:端口
 ```
 
-设置后，采集、测速、流畅度闸门全部走这个出口，测出来的首字节与吞吐就接近你家的真实观感，输出可以直接信。本地 Docker 部署同理：
-
-```bash
-docker run --rm -e IPTV_PROXY=http://user:pass@host:port ...
-```
+设置后，采集、测速、流畅度闸门全部走这个出口，测出来的首字节与吞吐就接近你家的真实观感，输出可以直接信。
 
 没设代理时，国内直连那批地址大概率过不了闸门（海外机房够不到或吞吐不够），央视条数会明显变少——这是诚实的结果，不是 bug。
+
+### 反过来：在你家 NAS 上跑，别让探活走代理
+
+家里本来就在国内，探活再绕一层代理只会把“能播”测成“卡”。这时用 `PROBE_DIRECT=true`：
+
+- **探活 / 测速 / 流畅度闸门走本机直连**（测出来的就是你电视上真实的观感）
+- **代理只用于拉 GitHub 源**（`raw.githubusercontent.com` 在你家可能被墙或只有 IPv6，必须借道）
+
+```yaml
+environment:
+  - IPTV_PROXY=http://192.168.1.1:7890   # 只用来拉源
+  - PROBE_DIRECT=true                    # 探活别走它
+```
+
+> 不开这个开关时，`IPTV_PROXY` 是会话级的，一万多个国内地址的探活会全部从 Clash 出去，大批被误判成卡顿/失败并写进冻结表——这是踩过的坑。
 
 ---
 
@@ -269,15 +299,18 @@ CCTV-2 财经
 
 ## 🐳 Docker 部署
 
+镜像同时构建 **amd64 / arm64** 两个架构，x86 主机和 ARM NAS 都能直接 `pull`（推 Docker Hub：`zzgpy/itv`）。
+
 ```bash
 docker pull zzgpy/itv:latest
 
-docker run --rm \
+docker run --rm --init \
   -v $(pwd)/data:/app/data \
   -v $(pwd)/output:/app/output \
+  -e TZ=Asia/Shanghai \
   -e AUTONOMOUS_MODE=true \
   -e FFMPEG_ENABLE=true \
-  -e MAX_WORKERS=40 \
+  -e MAX_WORKERS=12 \
   -e TIMEOUT=6 \
   zzgpy/itv:latest
 ```
@@ -285,43 +318,61 @@ docker run --rm \
 | 挂载 / 变量 | 作用 |
 |---|---|
 | `-v $(pwd)/data:/app/data` | 持久化数据库与候选池，避免每次重新学习 |
-| `-v $(pwd)/output:/app/output` | 取出生成的 `tv.m3u` / `tv.txt` |
-| `-v $(pwd)/config:/app/config` | （可选）挂自定义 `config.yaml`、`demo.txt`、`alias.txt`、`blacklist.txt`、`subscribe.txt` |
+| `-v $(pwd)/output:/app/output` | 取出生成的 `tv.m3u` / `tv.txt` / `index.html` |
+| `-v $(pwd)/config:/app/config` | 挂自定义 `config.yaml`、`demo.txt`、`alias.txt`、`blacklist.txt`、`subscribe.txt` |
+| `--init` | 回收 ffmpeg 等子进程，避免容器停了留下孤儿进程吃 CPU |
 | `-e` | 覆盖任意配置项 |
 
-### 定时运行
-
-宿主机 crontab：
-
-```text
-0 2 * * * docker run --rm -v /path/to/data:/app/data -v /path/to/output:/app/output zzgpy/itv:latest
-```
+> ⚠️ **不要把空目录挂到 `config/`**。镜像里自带一份完整默认配置，挂一个空目录会把它们盖掉，结果是频道顺序、别名、黑名单**全部静默失效**（程序只打一行警告就继续跑）。要么不挂，要么先把镜像里的配置拷出来再挂：
+>
+> ```bash
+> docker cp iptv-collector:/app/config ./config
+> ```
 
 ### docker-compose
 
 ```yaml
-version: '3'
 services:
   iptv-collector:
     image: zzgpy/itv:latest
     container_name: iptv-collector
-    restart: "no"
+    restart: "no"          # 一次性跑批：跑完自己退出，靠计划任务再拉起
+    init: true
+    cpus: "3.0"            # 4 核机器留 1 核给别的容器
+    mem_limit: 1600m
+    environment:
+      - TZ=Asia/Shanghai
+      - AUTONOMOUS_MODE=true
+      - FFMPEG_ENABLE=true
+      - MAX_WORKERS=12     # 纯网络 IO，12 并发够用；别直接抄 config 里的 40
+      - TIMEOUT=6
+      - ENABLE_GITHUB_PROXY=false   # 内置 ghproxy 镜像已大面积失效，别让它白等 15s
+      - GITHUB_PROXY_TIMEOUT=4
+      - IPTV_PROXY=${IPTV_PROXY:-}  # 只用于拉源，值写在同目录 .env
+      - PROBE_DIRECT=true           # 探活走本机直连，不绕代理
     volumes:
       - ./data:/app/data
       - ./output:/app/output
-      - ./config:/app/config   # 可选
-    environment:
-      - AUTONOMOUS_MODE=true
-      - FFMPEG_ENABLE=true
-      - MAX_WORKERS=40
-      - TIMEOUT=6
+      - ./config:/app/config
+```
+
+### 定时运行
+
+容器是**一次性跑批**：跑完自动退出（`restart: "no"`），用系统 cron 定时 `docker start` 再触发。比每轮 `docker run` 省事，数据库和挂载都不用重复配。
+
+```text
+# /etc/cron.d/iptv-collector
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+0 3,15 * * * root /usr/bin/docker start iptv-collector >/dev/null 2>&1
 ```
 
 ```bash
-docker compose up
+sudo systemctl reload cron
+docker logs --tail 50 iptv-collector     # 看这一轮跑到哪
 ```
 
-容器跑完即退出；要定时跑就用外部 cron 调 `docker compose run --rm iptv-collector`。
+跑的时候容器状态是 `Up`，跑完变 `Exited (0)`——**退出是正常的**，不是崩了。想核对退出码：`docker inspect iptv-collector --format '{{.State.ExitCode}}'`。
 
 ---
 
@@ -332,8 +383,12 @@ docker compose up
 | `AUTONOMOUS_MODE` | `true` | 启用自治模式（推荐） |
 | `FFMPEG_ENABLE` | `true` | 启用 ffmpeg 深度验证 |
 | `FFMPEG_MODE` | `deep` | `deep` / `quick` / `off` |
-| `MAX_WORKERS` | `40` | 并发探测数 |
-| `TIMEOUT` | `6` | HTTP 请求超时（秒） |
+| `MAX_WORKERS` | `40` | 并发探测数（x86 CI 24、4 核 ARM 12） |
+| `TIMEOUT` | `6` | 单地址探活超时（秒），不影响拉源 |
+| `IPTV_PROXY` | 空 | 出口代理；云端 runner 用它贴近家庭网络 |
+| `PROBE_DIRECT` | `false` | `true` = 探活/闸门走本机直连，代理只用于拉源（家里部署开这个） |
+| `ENABLE_GITHUB_PROXY` | `true` | 是否用 GitHub 加速镜像拉 `raw.githubusercontent.com`；镜像多已失效，建议 `false` |
+| `GITHUB_PROXY_TIMEOUT` | `15` | 单个加速镜像尝试超时（秒） |
 | `ENABLE_DEMO_FILTER` | `true` | 按 `demo.txt` 筛选频道 |
 | `ENABLE_ALIAS` | `true` | 启用别名匹配 |
 | `ENABLE_BLACKLIST` | `true` | 启用黑名单过滤 |
@@ -354,17 +409,35 @@ ITV/
 ├─ src/
 │  ├─ run.py               # 入口：采集 → 测速 → 验证 → 合并 → 生成
 │  ├─ orchestrator.py      # 自治模式编排（发现 / 候选测速 / 观察 / 提升）
+│  ├─ fetcher.py           # 订阅源拉取（单源独立超时、失败回退缓存）
+│  ├─ proxy_utils.py       # 拉源代理与双跳回退（代理 ⇄ 直连）
+│  ├─ http_client.py       # 全局 aiohttp 会话（PROBE_DIRECT 在这里生效）
 │  ├─ speed_tester.py      # 测速与过滤（同址去重、死主机跳过、进度条）
 │  ├─ ffmpeg_validator.py  # ffmpeg 深度验证
 │  ├─ generator.py         # 输出 tv.m3u / tv.txt
+│  ├─ site.py              # 生成站点首页（也可单独跑：python -m src.site）
 │  ├─ merger.py            # 同名多源合并，按吞吐/延迟取最优
 │  ├─ candidate/           # 候选池模型与观察器
 │  ├─ stable/              # 稳定源管理
 │  ├─ source_pool/         # 新源发现
 │  └─ database.py          # SQLite 状态库
-├─ output/                 # tv.m3u、tv.txt
+├─ output/                 # tv.m3u、tv.txt、index.html、by-region/
+├─ index.html              # Pages 首页（由 src/site.py 生成）
 └─ data/                   # 运行期状态（不入库）
 ```
+
+---
+
+## 🧾 近期改动
+
+| 日期 | 改动 |
+|---|---|
+| 2026-12-20 | 首页改版：固定两列栅格、卡片等高、按钮等宽贴底、顶部数字四等分；新增 `python -m src.site` 可单独重画页面 |
+| 2026-12-20 | 拉源超时与探活超时解耦：整份 txt/m3u 用 `fetch_timeout`（20s），单次尝试 8s，失败自动换另一条出口（代理 ⇄ 直连）重试，不再整源判死 |
+| 2026-12-20 | 新增 `PROBE_DIRECT`：家里部署时探活走本机直连，代理只用于拉 GitHub 源 |
+| 2026-12-20 | `update_iptv` 工作流加并发组，避免两个 run 同时 push `main` |
+| 2026-12-19 | Docker 修复：镜像名小写（Docker Hub 拒绝大写）、`init` 回收子进程、`TZ`、入口脚本正确捕获退出码、不再挂空 `config` |
+| 2026-12-19 | 新增多架构构建（amd64 / arm64）与 `docker/README.md`、`docker/.env.example` |
 
 ---
 
