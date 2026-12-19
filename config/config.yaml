@@ -40,7 +40,8 @@ max_sources_per_channel: 5
 
 # ========== 测速与黑名单（冻结机制） ==========
 max_retry_before_blacklist: 3        # 连续失败 N 次触发冻结
-dead_source_threshold: 8             # 连续失败 N 次判定为永久失效：拉黑后不再参与测速（死的地址不该每轮都重跑）
+dead_source_threshold: 8             # 连续失败 N 次转为「长期失效」，冷却后仍会复测（不再永久拉黑）
+dead_source_retest_days: 7           # 长期失效地址多少天后重新排队复测，避免结果一轮比一轮少
 freeze_retest_hours: 1                # 冻结后首次重测间隔（小时）
 freeze_retest_max_hours: 6           # 冻结重测最大间隔（小时）
 slow_speed_threshold: 3000
