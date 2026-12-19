@@ -334,6 +334,8 @@ def build_full_regional_playlists(categorized: Dict[str, List[Dict]]) -> Dict[st
             rec["full_file"] = full_name
             rec["full_channels"] = len(merged)
             rec["full_entries"] = entries
+            rec["full_cctv"] = sum(1 for n in merged if CCTV_RE.search(n))
+            rec["full_satellite"] = sum(1 for n in merged if "卫视" in n and not CCTV_RE.search(n))
 
     if built:
         index["regions"] = list(by_file.values()) or index.get("regions", [])
