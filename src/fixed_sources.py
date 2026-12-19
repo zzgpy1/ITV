@@ -16,3 +16,35 @@ EXTRA_SOURCES = {
     f"CCTV-{i}": [_TSFILE.format(host=h, idx=i) for h in _TSFILE_HOSTS]
     for i in range(1, 16)
 }
+
+
+def _merge(name: str, urls) -> None:
+    EXTRA_SOURCES.setdefault(name, [])
+    for u in urls:
+        if u not in EXTRA_SOURCES[name]:
+            EXTRA_SOURCES[name].append(u)
+
+
+# 2026-12-19 补：CCTV-1/2/11 等长期缺口台的海外可达源（与 173.208.212.130:8181 的
+# /720p/cctv10.m3u8 同一套 CDN，实测 302 到可用边缘节点）。仍按普通候选源走
+# 测速 + 流畅度闸门，过不了就丢弃。
+for _i in (1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17):
+    _merge(f"CCTV-{_i}", [
+        f"http://173.208.212.130:8181/720p/cctv{_i}.m3u8",
+        f"http://173.208.234.146/live/cctv{_i}.m3u8",
+        f"http://cdn5.163189.xyz/163189/cctv{_i}",
+    ])
+
+# CCTV-5+ / 4K / 8K：同一 CDN 上另有清晰度档位
+_merge("CCTV-5+", [
+    "http://173.208.212.130:8181/720p/cctv5p.m3u8",
+    "http://cdn5.163189.xyz/163189/cctv5p",
+])
+_merge("CCTV-4K", [
+    "http://173.208.212.130:8181/1080p/cctv4k.m3u8",
+    "http://cdn5.163189.xyz/163189/cctv4k",
+])
+_merge("CCTV-8K", [
+    "http://173.208.212.130:8181/1080p/cctv8k.m3u8",
+    "http://cdn5.163189.xyz/163189/cctv8k",
+])
