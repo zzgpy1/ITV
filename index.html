@@ -72,17 +72,17 @@ footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
     <h1>更新结果</h1>
     <p>复制在线订阅地址，或预览并下载本次生成的文件。</p>
     <div class="stats">
-      <div class="stat"><b>528</b><span>频道</span></div>
-      <div class="stat"><b>883</b><span>可用源</span></div>
+      <div class="stat"><b>520</b><span>频道</span></div>
+      <div class="stat"><b>828</b><span>可用源</span></div>
       <div class="stat"><b>28</b><span>分省包</span></div>
-      <div class="stat"><b>2026-12-19 01:19:37</b><span>生成时间</span></div>
+      <div class="stat"><b>2026-12-19 01:47:22</b><span>生成时间</span></div>
     </div>
   </section>
 
   <section class="sec">
     <p class="eyebrow">结果</p>
     <h2>完整结果</h2>
-    <p class="lead">只包含云端实测通过的频道，每台可带多条备用源；央视 16/18、卫视 27/34。</p>
+    <p class="lead">只包含云端实测通过的频道，每台可带多条备用源；央视 15/18、卫视 28/34。</p>
     <div class="grid">
       
       <article class="card">
@@ -170,7 +170,7 @@ footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
     </section>
 
   <footer>
-    <span>由 IPTV 智能整理 自动生成，北京时间 2026-12-19 01:19:37。</span>
+    <span>由 IPTV 智能整理 自动生成，北京时间 2026-12-19 01:47:22。</span>
     <span>频道与源每轮全量复测，连续 8 次失败的地址永久拉黑。</span>
   </footer>
 </div>
@@ -205,16 +205,16 @@ async function fetchPreview(url, ms) {
 
 async function loadPreview(primary, alt) {
   if (cache.has(primary)) return cache.get(primary);
-  const urls = [alt, primary].filter(Boolean);
-  let lastErr = null;
-  for (const u of urls) {
-    try {
-      const t = await fetchPreview(u, 7000);
-      cache.set(primary, t);
-      return t;
-    } catch (err) { lastErr = err; }
+  // 两个地址并发抢，谁先回来用谁：Pages 慢也不必等它超时再切 jsDelivr
+  const urls = [primary, alt].filter(Boolean);
+  const tasks = urls.map((u) => fetchPreview(u, 8000));
+  try {
+    const t = await Promise.any(tasks);
+    cache.set(primary, t);
+    return t;
+  } catch (e) {
+    throw new Error('加载失败');
   }
-  throw lastErr || new Error('加载失败');
 }
 
 function showText(text) {
