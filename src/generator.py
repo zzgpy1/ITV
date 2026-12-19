@@ -190,6 +190,11 @@ class Generator:
         self._log_coverage(categorized)
         self._generate_m3u(categorized, output_dir / "tv.m3u")
         self._generate_txt(categorized, output_dir / "tv.txt")
+        # 3b) 按地址协议再拆两份：IPv4 / IPv6，给只有一类网络的客户端用
+        try:
+            self._generate_ip_split(categorized, output_dir)
+        except Exception as e:
+            logger.warning(f"IPv4/IPv6 拆分失败: {e}")
         # 清理历史遗留的多余产物，避免旧文件一直被提交
         for legacy in ("tv_multi.m3u", "channels.json", "tv_lite.m3u", "tv_epg.m3u"):
             p = output_dir / legacy
@@ -444,6 +449,48 @@ class Generator:
         return result
 
     # ---------- 输出 ----------
+    @staticmethod
+    def _is_ipv6(url: str) -> bool:
+        m = re.match(r'^[a-zA-Z][a-zA-Z0-9+.\-]*://([^/]+)', url or '')
+        if not m:
+            return False
+        host = m.group(1).split('@')[-1]
+        if host.startswith('['):
+            return True
+        return host.count(':') > 1
+
+    def _generate_ip_split(self, categorized, output_dir):
+        """按地址协议拆成 IPv4 / IPv6 两套列表：一台只要有一条该协议的可用地址就保留"""
+        v4: Dict[str, List[Dict]] = {}
+        v6: Dict[str, List[Dict]] = {}
+        for cat, chs in categorized.items():
+            for ch in chs:
+                urls = self._url_list(ch)
+                a = [u for u in urls if not self._is_ipv6(u)]
+                b = [u for u in urls if self._is_ipv6(u)]
+                if a:
+                    item = dict(ch); item["url"] = a[0]; item["urls"] = a
+                    v4.setdefault(cat, []).append(item)
+                if b:
+                    item = dict(ch); item["url"] = b[0]; item["urls"] = b
+                    v6.setdefault(cat, []).append(item)
+
+        stats = {}
+        for tag, group in (("ipv4", v4), ("ipv6", v6)):
+            if not group:
+                continue
+            self._generate_m3u(group, output_dir / f"tv_{tag}.m3u")
+            self._generate_txt(group, output_dir / f"tv_{tag}.txt")
+            stats[f"{tag}_channels"] = sum(len(v) for v in group.values())
+            stats[f"{tag}_entries"] = sum(len(self._url_list(ch)) for v in group.values() for ch in v)
+        try:
+            (output_dir / "ip_stats.json").write_text(
+                json.dumps(stats, ensure_ascii=False), encoding="utf-8")
+        except Exception:
+            pass
+        logger.info(f"🧮 IPv4/IPv6 拆分完成: IPv4 {stats.get('ipv4_channels', 0)} 台 / "
+                    f"IPv6 {stats.get('ipv6_channels', 0)} 台")
+
     @staticmethod
     def _url_list(ch: Dict) -> List[str]:
         """一个频道收集到的全部地址（主地址在前，备选去重后跟上）"""
