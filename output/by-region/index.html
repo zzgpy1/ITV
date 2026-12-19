@@ -133,17 +133,19 @@ function render(){
   }
   for(const r of list){
     const hit = r.province === p && r.isp === i;
+    const cctv = r.full_cctv != null ? r.full_cctv : r.cctv;
+    const sat = r.full_satellite != null ? r.full_satellite : r.satellite;
     const el = document.createElement('div');
     el.className = 'card' + (hit ? ' hit' : '');
     el.innerHTML = `
       <h3>${r.province} · ${r.isp}
         ${hit ? '<span class="badge">推荐</span>' : ''}
-        ${(r.cctv >= 10 && r.satellite >= 20) ? '' : '<span class="badge plain">频道偏少</span>'}
+        ${(cctv >= 10 && sat >= 20) ? '' : '<span class="badge plain">频道偏少</span>'}
       </h3>
       <div class="nums">
         <span>频道 <b>${r.full_channels || r.channels}</b></span>
-        <span>央视 <b>${r.cctv}</b></span>
-        <span>卫视 <b>${r.satellite}</b></span>
+        <span>央视 <b>${cctv}</b></span>
+        <span>卫视 <b>${sat}</b></span>
       </div>
       ${r.full_file ? `
         <a href="./${encodeURIComponent(r.full_file)}">完整包 ${r.full_file}</a>
@@ -161,7 +163,11 @@ async function detect(){
 
   if(!prov){
     try{
-      const r = await fetch('https://ipapi.co/json/', {cache:'no-store'});
+      // ipapi.co 在国外，国内网络经常超时；限时 2.5 秒，超时就让用户手选，不能卡住整页
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 2500);
+      const r = await fetch('https://ipapi.co/json/', {cache:'no-store', signal: ctl.signal});
+      clearTimeout(timer);
       const j = await r.json();
       prov = normalizeRegion(j.region || j.city);
       isp = ispFromOrg(j.org);
@@ -211,7 +217,13 @@ async function boot(){
     localStorage.setItem('itv_isp', ispSel.value);
     render();
   });
-  await detect();
+
+  // 先把已记住的省份渲染出来，IP 识别放到后台跑，不能让网络卡住首屏
+  const savedProv = localStorage.getItem('itv_prov') || '';
+  const savedIsp = localStorage.getItem('itv_isp') || '';
+  if(savedProv){ provSel.value = savedProv; ispSel.value = savedIsp; }
+  render();
+  detect();
 }
 
 boot();
