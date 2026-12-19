@@ -30,3 +30,6 @@ data/*.db-shm
 # 站点日志要发布给用户看，别被 *.log 规则吃掉
 !output/result.log
 !output/unmatch.log
+!output/result.txt
+!output/unmatch.txt
+!output/ip_stats.json
