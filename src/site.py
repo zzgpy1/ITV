@@ -52,8 +52,8 @@ def _card(label: str, title: str, tag: str, href: str, kind: str = "text", extra
         </header>
         <p class="hint">{label}</p>
         <div class="addr"><code>{href}</code></div>
-        <div class="acts">{acts}</div>
         {extra}
+        <div class="acts">{acts}</div>
       </article>"""
 
 
@@ -76,7 +76,7 @@ def _render(base: str, s: dict, has_logs: bool) -> str:
       <p class="eyebrow">日志</p>
       <h2>结果记录</h2>
       <p class="lead">本轮摘要与未归类频道清单。</p>
-      <div class="grid">
+      <div class="grid c2">
         {_card("本轮生成的频道数、覆盖缺口、源统计", "结果日志", "LOG", result_log)}
         {_card("未被 demo 收录 / 无法归类的频道名", "未匹配频道", "LOG", unmatch_log)}
       </div>
@@ -90,7 +90,7 @@ def _render(base: str, s: dict, has_logs: bool) -> str:
     <p class="eyebrow">分流</p>
     <h2>IPv4 / IPv6 分开订阅</h2>
     <p class="lead">按地址协议拆成两份，只有 v4 网络的设备用 IPv4 表，纯 IPv6 环境用 IPv6 表，少走一层转换、命中率更高。</p>
-    <div class="grid">
+    <div class="grid c2">
       {_card("IPv4 地址专用，家用宽带 / 4G 通用", "IPv4 播放列表", "IPv4 M3U", f"{base}output/tv_ipv4.m3u",
              extra=f'<p class="detail">{s.get("ipv4_channels", 0)} 台 / {s.get("ipv4_entries", 0)} 条源，均已云端实测</p>')}
       {_card("IPv4 地址文本列表，影视仓 / DIYP 用", "IPv4 文本列表", "IPv4 TXT", f"{base}output/tv_ipv4.txt",
@@ -109,7 +109,7 @@ def _render(base: str, s: dict, has_logs: bool) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{PAGE_TITLE} · 更新结果</title>
 <style>
-:root{{--ink:#0f172a;--sub:#64748b;--line:#e5e9f2;--blue:#1f45d4;--blue2:#2f6bf0;--bg:#f2f6fc;}}
+:root{{--ink:#0f172a;--sub:#64748b;--line:#e6ebf4;--blue:#1f45d4;--blue2:#2f6bf0;--card:#fff;}}
 *{{box-sizing:border-box}}
 body{{margin:0;background:
  radial-gradient(900px 480px at 8% -10%,#dfe9ff 0,rgba(223,233,255,0) 70%),
@@ -119,7 +119,7 @@ body{{margin:0;background:
  color:var(--ink);
  font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
  -webkit-font-smoothing:antialiased;}}
-.wrap{{max-width:1120px;margin:0 auto;padding:28px 20px 64px}}
+.wrap{{max-width:1080px;margin:0 auto;padding:32px 24px 72px}}
 .hero{{position:relative;overflow:hidden;border-radius:26px;padding:36px 38px 32px;
  background:
   radial-gradient(620px 300px at 88% 8%,rgba(45,212,191,.30),rgba(45,212,191,0) 62%),
@@ -142,36 +142,47 @@ body{{margin:0;background:
  display:grid;place-items:center;font-size:16px;box-shadow:0 6px 16px rgba(56,189,248,.35)}}
 .hero h1{{margin:18px 0 8px;font-size:44px;line-height:1.12;letter-spacing:-.5px}}
 .hero p{{margin:0;opacity:.85;font-size:15px}}
-.stats{{display:flex;flex-wrap:wrap;gap:38px;margin-top:26px;position:relative;z-index:1}}
-.stat b{{display:block;font-size:26px;line-height:1.2}}
-.stat span{{font-size:13px;opacity:.78}}
-.sec{{margin-top:44px}}
-.eyebrow{{margin:0;color:var(--blue2);font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase}}
-.sec h2{{margin:6px 0 6px;font-size:30px;letter-spacing:-.4px}}
-.lead{{margin:0 0 18px;color:var(--sub)}}
-.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px}}
-.card{{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 20px 18px;
- box-shadow:0 6px 18px rgba(15,23,42,.05);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}}
-.card:hover{{transform:translateY(-3px);border-color:#d6e0f5;box-shadow:0 16px 34px rgba(20,26,70,.11)}}
-.card-hd{{display:flex;align-items:center;justify-content:space-between;gap:12px}}
-.card-hd h3{{margin:0;font-size:18px}}
-.badge{{background:#eef2ff;color:#3b4fd8;font-size:12px;font-weight:700;
- padding:4px 10px;border-radius:999px;letter-spacing:.5px}}
-.hint{{margin:8px 0 12px;color:var(--sub);font-size:13px}}
+/* 四个数字改成等宽栅格，中间用细线分隔，不再靠左挤成一串 */
+.stats{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:30px;
+ background:rgba(255,255,255,.16);border-radius:16px;overflow:hidden}}
+.stat{{padding:14px 18px;background:rgba(10,16,40,.42)}}
+.stat b{{display:block;font-size:22px;line-height:1.25;letter-spacing:-.4px;
+ font-variant-numeric:tabular-nums;white-space:nowrap}}
+.stat span{{font-size:12.5px;letter-spacing:.6px;opacity:.72}}
+.sec{{margin-top:58px}}
+.sec-hd{{display:flex;align-items:baseline;justify-content:space-between;gap:18px;flex-wrap:wrap}}
+.eyebrow{{margin:0;color:var(--blue2);font-size:12.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase}}
+.sec h2{{margin:8px 0 0;font-size:30px;letter-spacing:-.6px}}
+.lead{{margin:10px 0 22px;color:var(--sub);max-width:64ch}}
+/* 列数写死，避免 auto-fit 在 2 张卡时只占左边两格、右边空一大片 */
+.grid{{display:grid;gap:20px;align-items:stretch}}
+.grid.c2{{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);
+ border-radius:18px;padding:22px 22px 20px;box-shadow:0 8px 22px rgba(15,23,42,.05);
+ transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}}
+.card:hover{{transform:translateY(-3px);border-color:#d6e0f5;box-shadow:0 18px 36px rgba(20,26,70,.12)}}
+.card-hd{{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:30px}}
+.card-hd h3{{margin:0;font-size:18px;letter-spacing:-.2px}}
+.badge{{flex:none;background:#eef2ff;color:#3b4fd8;font-size:12px;font-weight:700;
+ padding:4px 10px;border-radius:999px;letter-spacing:.5px;white-space:nowrap}}
+.hint{{margin:8px 0 14px;color:var(--sub);font-size:13px;line-height:1.6}}
 .addr{{background:#f6f8fd;border:1px solid var(--line);border-radius:12px;padding:10px 12px;
  overflow:auto;white-space:nowrap}}
 .addr code{{font-size:13px;color:#334155}}
-.acts{{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}}
+.detail{{margin:12px 0 0;color:var(--sub);font-size:13px;line-height:1.55}}
+.detail a{{color:var(--blue);text-decoration:none}}
+/* 按钮等宽铺满整行，且永远贴卡片底部：同一行卡片高度不同也对得齐 */
+.acts{{display:flex;gap:10px;margin-top:auto;padding-top:18px}}
+.acts .btn{{flex:1 1 0;justify-content:center;min-width:0}}
 .btn{{appearance:none;border:1px solid var(--line);background:#fff;color:var(--ink);
- border-radius:11px;padding:9px 14px;font-size:13.5px;cursor:pointer;text-decoration:none;
- display:inline-flex;align-items:center;gap:6px}}
+ border-radius:11px;padding:9px 12px;font-size:13.5px;cursor:pointer;text-decoration:none;
+ display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+ transition:background .16s ease,border-color .16s ease,color .16s ease}}
 .btn:hover{{border-color:#c7d3ee}}
 .btn.ghost{{background:#f6f8fd}}
 .btn.primary{{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}}
 .btn.primary:hover{{background:#1a3cbb}}
-.detail{{margin:14px 0 0;color:var(--sub);font-size:13px}}
-.detail a{{color:var(--blue);text-decoration:none}}
-footer{{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
+footer{{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
  color:var(--sub);font-size:13px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}}
 .modal{{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;
  justify-content:center;padding:24px;z-index:9}}
@@ -185,7 +196,20 @@ footer{{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
 .toast{{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#0f172a;color:#fff;
  padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}}
 .toast.on{{opacity:1;transform:translate(-50%,0)}}
-@media (max-width:640px){{.hero h1{{font-size:32px}}.stats{{gap:24px}}.wrap{{padding:16px 14px 48px}}}}
+@media (max-width:900px){{
+ .grid.c2{{grid-template-columns:minmax(0,1fr)}}
+ .stats{{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ .stat b{{font-size:21px}}
+}}
+@media (max-width:640px){{
+ .hero h1{{font-size:32px}}
+ .wrap{{padding:18px 16px 56px}}
+ .hero{{padding:26px 22px 24px;border-radius:20px}}
+ .act, .acts{{flex-wrap:wrap}}
+ .acts .btn{{flex:1 1 46%}}
+ .sec{{margin-top:42px}}
+ .sec h2{{font-size:24px}}
+}}
 </style>
 </head>
 <body>
@@ -198,7 +222,7 @@ footer{{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
       {_stat(s.get("channels", 0), "频道")}
       {_stat(s.get("entries", 0), "可用源")}
       {_stat(s.get("regions", 0), "分省包")}
-      {_stat(updated, "生成时间")}
+      {_stat(updated[:16], "生成时间")}
     </div>
   </section>
 
@@ -206,7 +230,7 @@ footer{{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
     <p class="eyebrow">结果</p>
     <h2>完整结果</h2>
     <p class="lead">只包含云端实测通过的频道，每台可带多条备用源；央视 {s.get("cctv", 0)}/18、卫视 {s.get("satellite", 0)}/34。</p>
-    <div class="grid">
+    <div class="grid c2">
       {_card("通用订阅格式，VLC / 电视端播放器通用", "完整播放列表", "M3U", m3u)}
       {_card("一行一台，兼容影视仓 / DIYP 等客户端", "完整文本列表", "TXT", txt)}
     </div>
@@ -217,7 +241,7 @@ footer{{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
     <p class="eyebrow">分省</p>
     <h2>分省订阅</h2>
     <p class="lead">运营商内网地址按「省份 + 宽带」分发：完整包 = 全部全网频道 + 本省专属频道，选自己那一省即可。</p>
-    <div class="grid">
+    <div class="grid c2">
       {_card("自动识别所在省份并高亮推荐", "分省选择页", "HTML", region_page, kind="page",
              extra=f'<p class="detail">共 {s.get("regions", 0)} 个省-运营商包，本地专属频道 {s.get("region_channels", 0)} 台。</p>')}
       {_card("机器可读的包清单（省 / 运营商 / 台数）", "分省索引", "JSON", f"{base}output/by-region/index.json")}
@@ -355,6 +379,82 @@ def _write_logs(categorized: Dict[str, List[Dict]], s: dict) -> None:
     body2 = "\n".join(um) + "\n"
     for suffix in (".log", ".txt"):
         (out / f"unmatch{suffix}").write_text(body2, encoding="utf-8")
+
+
+def rebuild_from_outputs() -> None:
+    """只重画首页，不重跑采集：拿 output 里已有的成品文件重算统计。
+
+    用途：改了模板样式后，不必再等一整轮采集就能把页面刷新成新版。
+        docker run --rm -v .../output:/app/output ... python -m src.site
+    """
+    import re as _re
+    from src.constants import PROVINCES
+
+    out = Path(config.output_dir)
+    tv = out / "tv.txt"
+    if not tv.exists():
+        logger.warning("没有 tv.txt，跳过首页重建")
+        return
+
+    names, entries = [], 0
+    for line in tv.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "#genre#" in line:
+            continue
+        parts = line.rsplit(",", 1)
+        if len(parts) != 2:
+            continue
+        names.append(parts[0])
+        entries += 1
+
+    blob = " | ".join(names)
+    cctv_have = sum(1 for i in list(range(1, 18)) + ["5+"]
+                    if _re.search(r'cctv[-\s]*5\s*\+' if i == "5+" else rf'cctv[-\s]*{i}(?!\d|\+|欧洲|美洲|欧|美)',
+                                  blob, _re.IGNORECASE))
+    sat_have = sum(1 for p in PROVINCES if _re.search(rf'{p}\s*卫视|{p}\s*TV', blob, _re.IGNORECASE))
+
+    regions, region_channels = 0, 0
+    idx = out / "by-region" / "index.json"
+    if idx.exists():
+        try:
+            data = json.loads(idx.read_text(encoding="utf-8"))
+            regions = len(data.get("regions", []))
+            region_channels = sum(r.get("channels", 0) for r in data.get("regions", []))
+        except Exception:
+            pass
+
+    try:
+        updated = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(tv.stat().st_mtime))
+    except OSError:
+        updated = time.strftime("%Y-%m-%d %H:%M:%S")
+
+    s = {
+        "updated": updated,
+        "channels": len(names),
+        "entries": entries,
+        "cctv": cctv_have,
+        "satellite": sat_have,
+        "regions": regions,
+        "region_channels": region_channels,
+    }
+    ip_stats = out / "ip_stats.json"
+    if ip_stats.exists():
+        try:
+            s.update(json.loads(ip_stats.read_text(encoding="utf-8")))
+        except Exception:
+            pass
+
+    (out / "index.html").write_text(_render("../", s, has_logs=True), encoding="utf-8")
+    try:
+        (Path(__file__).resolve().parent.parent / "index.html").write_text(
+            _render("", s, has_logs=True), encoding="utf-8")
+    except Exception as e:
+        logger.warning(f"根目录首页写入失败: {e}")
+    logger.info(f"🖥️ 首页已重建：{s['channels']} 台 / {s['entries']} 源 / {regions} 个分省包")
+
+
+if __name__ == "__main__":
+    rebuild_from_outputs()
 
 
 def build_site(categorized: Dict[str, List[Dict]]) -> None:
