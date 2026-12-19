@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IPTV 智能整理 · 更新结果</title>
+<style>
+:root{--ink:#0f172a;--sub:#64748b;--line:#e5e9f2;--blue:#1f45d4;--blue2:#2f6bf0;--bg:#f2f6fc;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+ font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 64px}
+.hero{position:relative;overflow:hidden;border-radius:24px;padding:34px 36px 30px;
+ background:linear-gradient(120deg,#132fb0 0%,#1f45d4 45%,#2f6bf0 100%);color:#fff;
+ box-shadow:0 18px 44px rgba(31,69,212,.28)}
+.hero:after{content:"";position:absolute;right:-120px;top:-140px;width:460px;height:460px;border-radius:50%;
+ background:radial-gradient(circle,rgba(255,255,255,.16),rgba(255,255,255,0) 68%)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.4px;opacity:.95}
+.logo{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.16);
+ display:grid;place-items:center;font-size:16px}
+.hero h1{margin:18px 0 8px;font-size:44px;line-height:1.12;letter-spacing:-.5px}
+.hero p{margin:0;opacity:.85;font-size:15px}
+.stats{display:flex;flex-wrap:wrap;gap:38px;margin-top:26px;position:relative;z-index:1}
+.stat b{display:block;font-size:26px;line-height:1.2}
+.stat span{font-size:13px;opacity:.78}
+.sec{margin-top:44px}
+.eyebrow{margin:0;color:var(--blue2);font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase}
+.sec h2{margin:6px 0 6px;font-size:30px;letter-spacing:-.4px}
+.lead{margin:0 0 18px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 20px 18px;
+ box-shadow:0 6px 18px rgba(15,23,42,.05)}
+.card-hd{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.card-hd h3{margin:0;font-size:18px}
+.badge{background:#eef2ff;color:#3b4fd8;font-size:12px;font-weight:700;
+ padding:4px 10px;border-radius:999px;letter-spacing:.5px}
+.hint{margin:8px 0 12px;color:var(--sub);font-size:13px}
+.addr{background:#f6f8fd;border:1px solid var(--line);border-radius:12px;padding:10px 12px;
+ overflow:auto;white-space:nowrap}
+.addr code{font-size:13px;color:#334155}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.btn{appearance:none;border:1px solid var(--line);background:#fff;color:var(--ink);
+ border-radius:11px;padding:9px 14px;font-size:13.5px;cursor:pointer;text-decoration:none;
+ display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:#c7d3ee}
+.btn.ghost{background:#f6f8fd}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.btn.primary:hover{background:#1a3cbb}
+.detail{margin:14px 0 0;color:var(--sub);font-size:13px}
+.detail a{color:var(--blue);text-decoration:none}
+footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
+ color:var(--sub);font-size:13px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;
+ justify-content:center;padding:24px;z-index:9}
+.modal.on{display:flex}
+.modal-box{background:#fff;border-radius:16px;width:min(920px,100%);max-height:82vh;
+ display:flex;flex-direction:column;overflow:hidden}
+.modal-hd{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;
+ justify-content:space-between;align-items:center;font-weight:600}
+.modal-body{margin:0;padding:16px 18px;overflow:auto;font:12.5px/1.7 ui-monospace,Menlo,Consolas,monospace;
+ white-space:pre-wrap;word-break:break-all;color:#334155;background:#fbfcfe}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#0f172a;color:#fff;
+ padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:640px){.hero h1{font-size:32px}.stats{gap:24px}.wrap{padding:16px 14px 48px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="hero">
+    <div class="brand"><span class="logo">⚡</span>IPTV 智能整理</div>
+    <h1>更新结果</h1>
+    <p>复制在线订阅地址，或预览并下载本次生成的文件。</p>
+    <div class="stats">
+      <div class="stat"><b>510</b><span>频道</span></div>
+      <div class="stat"><b>831</b><span>可用源</span></div>
+      <div class="stat"><b>28</b><span>分省包</span></div>
+      <div class="stat"><b>2026-12-19 00:10:18</b><span>生成时间</span></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <p class="eyebrow">结果</p>
+    <h2>完整结果</h2>
+    <p class="lead">只包含云端实测通过的频道，每台可带多条备用源；央视 15/18、卫视 26/34。</p>
+    <div class="grid">
+      
+      <article class="card">
+        <header class="card-hd">
+          <h3>完整播放列表</h3>
+          <span class="badge">M3U</span>
+        </header>
+        <p class="hint">通用订阅格式，VLC / 电视端播放器通用</p>
+        <div class="addr"><code>output/tv.m3u</code></div>
+        <div class="acts">
+          <button class="btn ghost" data-copy="output/tv.m3u">复制链接</button>
+          <button class="btn" data-preview="output/tv.m3u" data-title="完整播放列表">预览内容</button>
+          <a class="btn primary" href="output/tv.m3u" download>下载文件</a>
+        </div>
+        
+      </article>
+      
+      <article class="card">
+        <header class="card-hd">
+          <h3>完整文本列表</h3>
+          <span class="badge">TXT</span>
+        </header>
+        <p class="hint">一行一台，兼容影视仓 / DIYP 等客户端</p>
+        <div class="addr"><code>output/tv.txt</code></div>
+        <div class="acts">
+          <button class="btn ghost" data-copy="output/tv.txt">复制链接</button>
+          <button class="btn" data-preview="output/tv.txt" data-title="完整文本列表">预览内容</button>
+          <a class="btn primary" href="output/tv.txt" download>下载文件</a>
+        </div>
+        
+      </article>
+    </div>
+  </section>
+
+  <section class="sec">
+    <p class="eyebrow">分省</p>
+    <h2>分省订阅</h2>
+    <p class="lead">运营商内网地址按「省份 + 宽带」分发：完整包 = 全部全网频道 + 本省专属频道，选自己那一省即可。</p>
+    <div class="grid">
+      
+      <article class="card">
+        <header class="card-hd">
+          <h3>分省选择页</h3>
+          <span class="badge">HTML</span>
+        </header>
+        <p class="hint">自动识别所在省份并高亮推荐</p>
+        <div class="addr"><code>output/by-region/index.html</code></div>
+        <div class="acts">
+          <button class="btn ghost" data-copy="output/by-region/index.html">复制链接</button>
+          <button class="btn" data-preview="output/by-region/index.html" data-title="分省选择页">预览内容</button>
+          <a class="btn primary" href="output/by-region/index.html" download>下载文件</a>
+        </div>
+        <p class="detail">共 28 个省-运营商包，本地专属频道 1988 台。</p>
+      </article>
+      
+      <article class="card">
+        <header class="card-hd">
+          <h3>分省索引</h3>
+          <span class="badge">JSON</span>
+        </header>
+        <p class="hint">机器可读的包清单（省 / 运营商 / 台数）</p>
+        <div class="addr"><code>output/by-region/index.json</code></div>
+        <div class="acts">
+          <button class="btn ghost" data-copy="output/by-region/index.json">复制链接</button>
+          <button class="btn" data-preview="output/by-region/index.json" data-title="分省索引">预览内容</button>
+          <a class="btn primary" href="output/by-region/index.json" download>下载文件</a>
+        </div>
+        
+      </article>
+    </div>
+  </section>
+
+    <section class="sec">
+      <p class="eyebrow">日志</p>
+      <h2>结果记录</h2>
+      <p class="lead">本轮摘要与未归类频道清单。</p>
+      <div class="grid">
+        
+      <article class="card">
+        <header class="card-hd">
+          <h3>结果日志</h3>
+          <span class="badge">LOG</span>
+        </header>
+        <p class="hint">本轮生成的频道数、覆盖缺口、源统计</p>
+        <div class="addr"><code>output/result.log</code></div>
+        <div class="acts">
+          <button class="btn ghost" data-copy="output/result.log">复制链接</button>
+          <button class="btn" data-preview="output/result.log" data-title="结果日志">预览内容</button>
+          <a class="btn primary" href="output/result.log" download>下载文件</a>
+        </div>
+        
+      </article>
+        
+      <article class="card">
+        <header class="card-hd">
+          <h3>未匹配频道</h3>
+          <span class="badge">LOG</span>
+        </header>
+        <p class="hint">未被 demo 收录 / 无法归类的频道名</p>
+        <div class="addr"><code>output/unmatch.log</code></div>
+        <div class="acts">
+          <button class="btn ghost" data-copy="output/unmatch.log">复制链接</button>
+          <button class="btn" data-preview="output/unmatch.log" data-title="未匹配频道">预览内容</button>
+          <a class="btn primary" href="output/unmatch.log" download>下载文件</a>
+        </div>
+        
+      </article>
+      </div>
+    </section>
+
+  <footer>
+    <span>由 IPTV 智能整理 自动生成，北京时间 2026-12-19 00:10:18。</span>
+    <span>频道与源每轮全量复测，连续 8 次失败的地址永久拉黑。</span>
+  </footer>
+</div>
+
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <div class="modal-hd"><span id="modalTitle">预览</span>
+      <button class="btn ghost" id="modalClose">关闭</button></div>
+    <pre class="modal-body" id="modalBody">加载中…</pre>
+  </div>
+</div>
+<div class="toast" id="toast">已复制</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('on');
+  setTimeout(() => t.classList.remove('on'), 1600); };
+
+document.addEventListener('click', async (e) => {
+  const c = e.target.closest('[data-copy]');
+  if (c) {
+    const url = new URL(c.dataset.copy, location.href).href;
+    try { await navigator.clipboard.writeText(url); toast('已复制链接'); }
+    catch { prompt('复制这个地址：', url); }
+    return;
+  }
+  const p = e.target.closest('[data-preview]');
+  if (p) {
+    $('#modalTitle').textContent = p.dataset.title || '预览';
+    $('#modalBody').textContent = '加载中…';
+    $('#modal').classList.add('on');
+    try {
+      const r = await fetch(p.dataset.preview, {cache: 'no-store'});
+      const text = await r.text();
+      const lines = text.split('\n');
+      $('#modalBody').textContent = lines.slice(0, 400).join('\n')
+        + (lines.length > 400 ? '\n\n…… 共 ' + lines.length + ' 行，仅预览前 400 行' : '');
+    } catch (err) { $('#modalBody').textContent = '读取失败：' + err; }
+  }
+});
+$('#modalClose').onclick = () => $('#modal').classList.remove('on');
+$('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') $('#modal').classList.remove('on'); });
+</script>
+</body>
+</html>
