@@ -66,8 +66,8 @@ def _render(base: str, s: dict, has_logs: bool) -> str:
     m3u = f"{base}output/tv.m3u"
     txt = f"{base}output/tv.txt"
     region_page = f"{base}output/by-region/index.html"
-    result_log = f"{base}output/result.log"
-    unmatch_log = f"{base}output/unmatch.log"
+    result_log = f"{base}output/result.txt"
+    unmatch_log = f"{base}output/unmatch.txt"
     updated = s.get("updated", "")
     log_cards = ""
     if has_logs:
@@ -81,6 +81,25 @@ def _render(base: str, s: dict, has_logs: bool) -> str:
         {_card("未被 demo 收录 / 无法归类的频道名", "未匹配频道", "LOG", unmatch_log)}
       </div>
     </section>"""
+
+    ip_sec = ""
+    if s.get("ipv4_channels") or s.get("ipv6_channels"):
+        ip_sec = f"""
+  <section class="sec">
+    <p class="eyebrow">分流</p>
+    <h2>IPv4 / IPv6 分开订阅</h2>
+    <p class="lead">按地址协议拆成两份，只有 v4 网络的设备用 IPv4 表，纯 IPv6 环境用 IPv6 表，少走一层转换、命中率更高。</p>
+    <div class="grid">
+      {_card("IPv4 地址专用，家用宽带 / 4G 通用", "IPv4 播放列表", "IPv4 M3U", f"{base}output/tv_ipv4.m3u",
+             extra=f'<p class="detail">{s.get("ipv4_channels", 0)} 台 / {s.get("ipv4_entries", 0)} 条源</p>')}
+      {_card("IPv4 地址文本列表，影视仓 / DIYP 用", "IPv4 文本列表", "IPv4 TXT", f"{base}output/tv_ipv4.txt",
+             extra=f'<p class="detail">{s.get("ipv4_channels", 0)} 台 / {s.get("ipv4_entries", 0)} 条源</p>')}
+      {_card("IPv6 地址专用，教育网 / 家宽 IPv6 更省带宽", "IPv6 播放列表", "IPv6 M3U", f"{base}output/tv_ipv6.m3u",
+             extra=f'<p class="detail">{s.get("ipv6_channels", 0)} 台 / {s.get("ipv6_entries", 0)} 条源</p>')}
+      {_card("IPv6 地址文本列表，影视仓 / DIYP 用", "IPv6 文本列表", "IPv6 TXT", f"{base}output/tv_ipv6.txt",
+             extra=f'<p class="detail">{s.get("ipv6_channels", 0)} 台 / {s.get("ipv6_entries", 0)} 条源</p>')}
+    </div>
+  </section>"""
 
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -172,6 +191,7 @@ footer{{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
       {_card("一行一台，兼容影视仓 / DIYP 等客户端", "完整文本列表", "TXT", txt)}
     </div>
   </section>
+{ip_sec}
 
   <section class="sec">
     <p class="eyebrow">分省</p>
@@ -304,12 +324,17 @@ def _write_logs(categorized: Dict[str, List[Dict]], s: dict) -> None:
     lines += [f"- {cat}: {n}" for cat, n in per_cat]
     lines += ["", "## 说明", "- 主列表只放云端实测通过的地址；运营商内网地址见 output/by-region/。",
               "- 连续 8 次失败的地址判定永久失效，不再参与测速。"]
-    (out / "result.log").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    body = "\n".join(lines) + "\n"
+    # 同时写 .log 和 .txt：Pages 对 .log 会 404，.txt 才能直接被预览/下载
+    for suffix in (".log", ".txt"):
+        (out / f"result{suffix}").write_text(body, encoding="utf-8")
 
     um = [f"# 未匹配 / 未归类频道 · {s.get('updated')}", ""]
     um.append(f"共 {len(other)} 个频道落在「其他频道」：")
     um += [f"- {n}" for n in sorted(other)]
-    (out / "unmatch.log").write_text("\n".join(um) + "\n", encoding="utf-8")
+    body2 = "\n".join(um) + "\n"
+    for suffix in (".log", ".txt"):
+        (out / f"unmatch{suffix}").write_text(body2, encoding="utf-8")
 
 
 def build_site(categorized: Dict[str, List[Dict]]) -> None:
@@ -351,6 +376,13 @@ def build_site(categorized: Dict[str, List[Dict]]) -> None:
         "regions": regions,
         "region_channels": region_channels,
     }
+
+    ip_stats = out / "ip_stats.json"
+    if ip_stats.exists():
+        try:
+            s.update(json.loads(ip_stats.read_text(encoding="utf-8")))
+        except Exception:
+            pass
 
     _write_logs(categorized, s)
 
