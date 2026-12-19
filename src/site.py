@@ -28,8 +28,22 @@ def _fmt_size(p: Path) -> str:
     return f"{max(1, n // 1024)} KB"
 
 
-def _card(label: str, title: str, tag: str, href: str, preview_name: str = "", extra: str = "") -> str:
-    """一张文件卡片：地址框 + 复制 / 预览 / 下载"""
+def _card(label: str, title: str, tag: str, href: str, kind: str = "text", extra: str = "") -> str:
+    """一张文件卡片：地址框 + 复制 / 预览(或打开) / 下载
+
+    kind="text" → 弹窗预览文本内容（带 CDN 加速回退、字节截断）
+    kind="page" → HTML 页面，直接新窗口打开，不做文本预览
+    """
+    if kind == "page":
+        acts = (f'<button class="btn ghost" data-copy="{href}">复制链接</button>'
+                f'<a class="btn" href="{href}" target="_blank" rel="noopener">打开页面</a>'
+                f'<a class="btn primary" href="{href}" download>下载文件</a>')
+    else:
+        tail = href.split("output/", 1)[-1] if "output/" in href else ""
+        alt = f"https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/{tail}" if tail else ""
+        acts = (f'<button class="btn ghost" data-copy="{href}">复制链接</button>'
+                f'<button class="btn" data-preview="{href}" data-alt="{alt}" data-title="{title}">预览内容</button>'
+                f'<a class="btn primary" href="{href}" download>下载文件</a>')
     return f"""
       <article class="card">
         <header class="card-hd">
@@ -38,11 +52,7 @@ def _card(label: str, title: str, tag: str, href: str, preview_name: str = "", e
         </header>
         <p class="hint">{label}</p>
         <div class="addr"><code>{href}</code></div>
-        <div class="acts">
-          <button class="btn ghost" data-copy="{href}">复制链接</button>
-          <button class="btn" data-preview="{href}" data-title="{title}">预览内容</button>
-          <a class="btn primary" href="{href}" download>下载文件</a>
-        </div>
+        <div class="acts">{acts}</div>
         {extra}
       </article>"""
 
@@ -168,7 +178,7 @@ footer{{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
     <h2>分省订阅</h2>
     <p class="lead">运营商内网地址按「省份 + 宽带」分发：完整包 = 全部全网频道 + 本省专属频道，选自己那一省即可。</p>
     <div class="grid">
-      {_card("自动识别所在省份并高亮推荐", "分省选择页", "HTML", region_page,
+      {_card("自动识别所在省份并高亮推荐", "分省选择页", "HTML", region_page, kind="page",
              extra=f'<p class="detail">共 {s.get("regions", 0)} 个省-运营商包，本地专属频道 {s.get("region_channels", 0)} 台。</p>')}
       {_card("机器可读的包清单（省 / 运营商 / 台数）", "分省索引", "JSON", f"{base}output/by-region/index.json")}
     </div>
@@ -195,6 +205,40 @@ const $ = (s) => document.querySelector(s);
 const toast = (m) => {{ const t = $('#toast'); t.textContent = m; t.classList.add('on');
   setTimeout(() => t.classList.remove('on'), 1600); }};
 
+const cache = new Map();
+
+async function fetchPreview(url, ms) {{
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {{
+    // 只取前 128KB：预览够用，慢网也不至于卡住
+    const r = await fetch(url, {{cache: 'no-store', signal: ctl.signal,
+      headers: {{'Range': 'bytes=0-131071'}}}});
+    if (!r.ok && r.status !== 206) throw new Error('HTTP ' + r.status);
+    return await r.text();
+  }} finally {{ clearTimeout(timer); }}
+}}
+
+async function loadPreview(primary, alt) {{
+  if (cache.has(primary)) return cache.get(primary);
+  const urls = [alt, primary].filter(Boolean);
+  let lastErr = null;
+  for (const u of urls) {{
+    try {{
+      const t = await fetchPreview(u, 7000);
+      cache.set(primary, t);
+      return t;
+    }} catch (err) {{ lastErr = err; }}
+  }}
+  throw lastErr || new Error('加载失败');
+}}
+
+function showText(text) {{
+  const lines = text.split('\\n');
+  $('#modalBody').textContent = lines.slice(0, 300).join('\\n')
+    + (lines.length > 300 ? '\\n\\n…… 共 ' + lines.length + ' 行，仅预览前 300 行' : '');
+}}
+
 document.addEventListener('click', async (e) => {{
   const c = e.target.closest('[data-copy]');
   if (c) {{
@@ -205,18 +249,31 @@ document.addEventListener('click', async (e) => {{
   }}
   const p = e.target.closest('[data-preview]');
   if (p) {{
+    const t0 = Date.now();
     $('#modalTitle').textContent = p.dataset.title || '预览';
-    $('#modalBody').textContent = '加载中…';
     $('#modal').classList.add('on');
+    const tick = setInterval(() => {{
+      $('#modalBody').textContent = '加载中… ' + ((Date.now() - t0) / 1000).toFixed(1) + 's';
+    }}, 100);
+    $('#modalBody').textContent = '加载中…';
     try {{
-      const r = await fetch(p.dataset.preview, {{cache: 'no-store'}});
-      const text = await r.text();
-      const lines = text.split('\\n');
-      $('#modalBody').textContent = lines.slice(0, 400).join('\\n')
-        + (lines.length > 400 ? '\\n\\n…… 共 ' + lines.length + ' 行，仅预览前 400 行' : '');
-    }} catch (err) {{ $('#modalBody').textContent = '读取失败：' + err; }}
+      showText(await loadPreview(p.dataset.preview, p.dataset.alt));
+    }} catch (err) {{
+      $('#modalBody').textContent = '加载失败（' + err.message + '）\\n可以点「复制链接」后用浏览器直接打开。';
+    }} finally {{ clearInterval(tick); }}
   }}
 }});
+
+// 空闲时先把几份小文件拽到内存里，点预览就基本是秒开
+setTimeout(() => {{
+  document.querySelectorAll('[data-preview]').forEach((el) => {{
+    const u = el.dataset.alt || el.dataset.preview;
+    if (!cache.has(el.dataset.preview)) {{
+      fetchPreview(u, 8000).then((t) => cache.set(el.dataset.preview, t)).catch(() => {{}});
+    }}
+  }});
+}}, 1200);
+
 $('#modalClose').onclick = () => $('#modal').classList.remove('on');
 $('#modal').addEventListener('click', (e) => {{ if (e.target.id === 'modal') $('#modal').classList.remove('on'); }});
 </script>
