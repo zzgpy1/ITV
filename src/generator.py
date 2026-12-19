@@ -173,7 +173,8 @@ class Generator:
         return False
 
     # ---------- 对外入口 ----------
-    def generate_all(self, channels: List[Dict], demo_order: List[Tuple[str, str]] = None) -> None:
+    def generate_all(self, channels: List[Dict], demo_order: List[Tuple[str, str]] = None,
+                     raw_channels: List[Dict] = None) -> None:
         output_dir = config.output_dir
         output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -192,7 +193,7 @@ class Generator:
         self._generate_txt(categorized, output_dir / "tv.txt")
         # 3b) 按地址协议再拆两份：IPv4 / IPv6，给只有一类网络的客户端用
         try:
-            self._generate_ip_split(categorized, output_dir)
+            self._generate_ip_split(categorized, output_dir, raw_channels)
         except Exception as e:
             logger.warning(f"IPv4/IPv6 拆分失败: {e}")
         # 清理历史遗留的多余产物，避免旧文件一直被提交
@@ -459,7 +460,7 @@ class Generator:
             return True
         return host.count(':') > 1
 
-    def _generate_ip_split(self, categorized, output_dir):
+    def _generate_ip_split(self, categorized, output_dir, raw_channels=None):
         """按地址协议拆成 IPv4 / IPv6 两套列表：一台只要有一条该协议的可用地址就保留"""
         v4: Dict[str, List[Dict]] = {}
         v6: Dict[str, List[Dict]] = {}
@@ -476,6 +477,14 @@ class Generator:
                     v6.setdefault(cat, []).append(item)
 
         stats = {}
+        verified = True
+        # Azure runner 没有 IPv6 出路，纯 IPv6 地址在云端必然测不通，
+        # 于是当实测结果里一条 v6 都没有时，改从本轮采集到的原始候选里挑 v6 地址兜底，
+        # 明确标注「未云端实测」，客户端自己试播（央视/卫视优先，其他台限 400 个）
+        if not v6 and raw_channels:
+            verified = False
+            v6 = self._ipv6_from_raw(raw_channels)
+
         for tag, group in (("ipv4", v4), ("ipv6", v6)):
             if not group:
                 continue
@@ -483,13 +492,37 @@ class Generator:
             self._generate_txt(group, output_dir / f"tv_{tag}.txt")
             stats[f"{tag}_channels"] = sum(len(v) for v in group.values())
             stats[f"{tag}_entries"] = sum(len(self._url_list(ch)) for v in group.values() for ch in v)
+        stats["ipv6_verified"] = verified
         try:
             (output_dir / "ip_stats.json").write_text(
                 json.dumps(stats, ensure_ascii=False), encoding="utf-8")
         except Exception:
             pass
         logger.info(f"🧮 IPv4/IPv6 拆分完成: IPv4 {stats.get('ipv4_channels', 0)} 台 / "
-                    f"IPv6 {stats.get('ipv6_channels', 0)} 台")
+                    f"IPv6 {stats.get('ipv6_channels', 0)} 台"
+                    f"{'' if verified else '（v6 为未实测候选）'}")
+
+    def _ipv6_from_raw(self, raw_channels) -> Dict[str, List[Dict]]:
+        """从原始候选里抽 IPv6 地址，按央视/卫视/其他归类，去重限量"""
+        buckets: Dict[str, List[Dict]] = {"📺央视频道": [], "📡卫视频道": [], "🧩其他频道": []}
+        seen = set()
+        for ch in raw_channels:
+            name = (ch.get("name") or "").strip()
+            if not name or name in seen or should_skip_channel(name):
+                continue
+            urls = [u for u in self._url_list(ch) if self._is_ipv6(u)]
+            if not urls:
+                continue
+            seen.add(name)
+            if re.match(r'^(CCTV|CGTN|央视)', name, re.IGNORECASE):
+                cat = "📺央视频道"
+            elif "卫视" in name:
+                cat = "📡卫视频道"
+            else:
+                cat = "🧩其他频道"
+            buckets[cat].append({"name": name, "url": urls[0], "urls": urls[:3]})
+        buckets["🧩其他频道"] = buckets["🧩其他频道"][:400]
+        return {k: v for k, v in buckets.items() if v}
 
     @staticmethod
     def _url_list(ch: Dict) -> List[str]:
@@ -540,8 +573,8 @@ class Generator:
         logger.info(f"✅ TXT 已生成: {path}（{total} 个频道 / {entries} 条可用源）")
 
 
-def generate_outputs_from_demo(ordered_channels, demo_order):
-    Generator().generate_all(ordered_channels, demo_order)
+def generate_outputs_from_demo(ordered_channels, demo_order, raw_channels=None):
+    Generator().generate_all(ordered_channels, demo_order, raw_channels)
 
 
 def quick_generate_from_stable(stable_sources: Dict[str, Dict], demo_order=None) -> int:
