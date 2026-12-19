@@ -134,11 +134,12 @@ async def main():
         merged = get_blacklist_filter().filter_channels(merged)
         logger.info(f"📊 黑名单过滤后: {len(merged)}")
 
-    # 重点台兜底：本轮没测到的央视/卫视，沿用上一轮上线的地址，下轮继续实测
+    # 兜底：本轮没测到的台，沿用上一轮已上线的地址（所有频道，不只央视/卫视）。
+    # 不这么做的话，榜单会一轮比一轮短——测速抖动一次，台就永久消失。
     try:
-        carry_over_missing(merged, prev_path=prev_tv)
+        carry_over_missing(merged, prev_path=prev_tv, limit=3, focus_only=False)
     except Exception as e:
-        logger.warning(f"重点台兜底失败: {e}")
+        logger.warning(f"沿用上一轮地址失败: {e}")
 
     # 最后一道兜底：自带候选里还有、但本轮完全没测到的央视台（如 CCTV-2），
     # 直接放进列表（标注未实测），客户端自己有 wifi/宽带差异，能播就用
