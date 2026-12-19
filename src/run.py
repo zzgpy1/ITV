@@ -141,7 +141,8 @@ async def main():
         logger.warning(f"重点台兜底失败: {e}")
 
     # ===== 关键：直接让 Generator 做分类，不再预先调用 filter_and_order_by_demo =====
-    generate_outputs_from_demo(merged, demo_order)
+    # 原始候选一并传进去：云端没有 IPv6 出路，IPv6 列表要用候选地址兜底生成
+    generate_outputs_from_demo(merged, demo_order, raw_channels=list(channels_dict.values()))
     logger.info(f"✅ 最终输出已生成")
 
     if config.autonomous_mode:
