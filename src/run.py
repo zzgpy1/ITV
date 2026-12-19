@@ -18,6 +18,7 @@ from src.demo_filter import parse_demo_order_with_categories
 from src.database import get_db_cache
 from src.stable.manager import StableManager
 from src.generator import generate_outputs_from_demo, quick_generate_from_stable, should_skip_channel
+from src.carryover import carry_over_missing
 from src.orchestrator import run_autonomous_mode
 from src.fixed_sources import EXTRA_SOURCES
 from src.http_client import HttpClient
@@ -26,6 +27,17 @@ from src.http_client import HttpClient
 async def main():
     logger.info("🚀 IPTV 智能整理平台启动")
     db = await get_db_cache()
+
+    # 先留一份上一轮上线的 tv.m3u：缓存初版和本轮输出都会覆盖它，
+    # 重点台（央视/卫视）本轮没测到时用它兜底，避免一次抖动就掉台
+    prev_tv = None
+    try:
+        src_tv = Path(config.output_dir) / "tv.m3u"
+        if src_tv.exists() and src_tv.stat().st_size > 1024:
+            prev_tv = Path(os.environ.get("TEMP", "/tmp")) / "iptv_prev_tv.m3u"
+            prev_tv.write_bytes(src_tv.read_bytes())
+    except Exception as e:
+        logger.warning(f"快照上一轮 tv.m3u 失败: {e}")
 
     try:
         await db.cleanup_frozen()
@@ -121,6 +133,12 @@ async def main():
     if config.enable_blacklist:
         merged = get_blacklist_filter().filter_channels(merged)
         logger.info(f"📊 黑名单过滤后: {len(merged)}")
+
+    # 重点台兜底：本轮没测到的央视/卫视，沿用上一轮上线的地址，下轮继续实测
+    try:
+        carry_over_missing(merged, prev_path=prev_tv)
+    except Exception as e:
+        logger.warning(f"重点台兜底失败: {e}")
 
     # ===== 关键：直接让 Generator 做分类，不再预先调用 filter_and_order_by_demo =====
     generate_outputs_from_demo(merged, demo_order)
