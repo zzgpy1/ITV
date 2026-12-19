@@ -111,17 +111,35 @@ def _render(base: str, s: dict, has_logs: bool) -> str:
 <style>
 :root{{--ink:#0f172a;--sub:#64748b;--line:#e5e9f2;--blue:#1f45d4;--blue2:#2f6bf0;--bg:#f2f6fc;}}
 *{{box-sizing:border-box}}
-body{{margin:0;background:var(--bg);color:var(--ink);
- font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}}
+body{{margin:0;background:
+ radial-gradient(900px 480px at 8% -10%,#dfe9ff 0,rgba(223,233,255,0) 70%),
+ radial-gradient(760px 420px at 96% 4%,#e7e0ff 0,rgba(231,224,255,0) 70%),
+ radial-gradient(700px 520px at 50% 108%,#dff5f1 0,rgba(223,245,241,0) 70%),
+ #f6f8fd;
+ color:var(--ink);
+ font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+ -webkit-font-smoothing:antialiased;}}
 .wrap{{max-width:1120px;margin:0 auto;padding:28px 20px 64px}}
-.hero{{position:relative;overflow:hidden;border-radius:24px;padding:34px 36px 30px;
- background:linear-gradient(120deg,#132fb0 0%,#1f45d4 45%,#2f6bf0 100%);color:#fff;
- box-shadow:0 18px 44px rgba(31,69,212,.28)}}
-.hero:after{{content:"";position:absolute;right:-120px;top:-140px;width:460px;height:460px;border-radius:50%;
- background:radial-gradient(circle,rgba(255,255,255,.16),rgba(255,255,255,0) 68%)}}
+.hero{{position:relative;overflow:hidden;border-radius:26px;padding:36px 38px 32px;
+ background:
+  radial-gradient(620px 300px at 88% 8%,rgba(45,212,191,.30),rgba(45,212,191,0) 62%),
+  radial-gradient(520px 300px at 74% 96%,rgba(168,85,247,.28),rgba(168,85,247,0) 64%),
+  radial-gradient(420px 260px at 4% 88%,rgba(56,189,248,.24),rgba(56,189,248,0) 66%),
+  linear-gradient(135deg,#0a1024 0%,#141a46 34%,#241a56 62%,#0e2a4a 100%);color:#fff;
+ box-shadow:0 24px 60px rgba(20,26,70,.32),inset 0 1px 0 rgba(255,255,255,.09)}}
+.hero:before{{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+ background-image:linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),
+   linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);
+ background-size:44px 44px;
+ -webkit-mask-image:radial-gradient(circle at 30% 20%,#000 0,rgba(0,0,0,.15) 62%,transparent 82%);
+ mask-image:radial-gradient(circle at 30% 20%,#000 0,rgba(0,0,0,.15) 62%,transparent 82%)}}
+.hero:after{{content:"";position:absolute;right:-140px;top:-160px;width:520px;height:520px;border-radius:50%;
+ background:radial-gradient(circle,rgba(255,255,255,.18),rgba(255,255,255,0) 66%);filter:blur(6px)}}
+.hero>*{{position:relative;z-index:1}}
 .brand{{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.4px;opacity:.95}}
-.logo{{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.16);
- display:grid;place-items:center;font-size:16px}}
+.logo{{width:32px;height:32px;border-radius:10px;
+ background:linear-gradient(135deg,rgba(56,189,248,.9),rgba(168,85,247,.85));
+ display:grid;place-items:center;font-size:16px;box-shadow:0 6px 16px rgba(56,189,248,.35)}}
 .hero h1{{margin:18px 0 8px;font-size:44px;line-height:1.12;letter-spacing:-.5px}}
 .hero p{{margin:0;opacity:.85;font-size:15px}}
 .stats{{display:flex;flex-wrap:wrap;gap:38px;margin-top:26px;position:relative;z-index:1}}
@@ -133,7 +151,8 @@ body{{margin:0;background:var(--bg);color:var(--ink);
 .lead{{margin:0 0 18px;color:var(--sub)}}
 .grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px}}
 .card{{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 20px 18px;
- box-shadow:0 6px 18px rgba(15,23,42,.05)}}
+ box-shadow:0 6px 18px rgba(15,23,42,.05);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}}
+.card:hover{{transform:translateY(-3px);border-color:#d6e0f5;box-shadow:0 16px 34px rgba(20,26,70,.11)}}
 .card-hd{{display:flex;align-items:center;justify-content:space-between;gap:12px}}
 .card-hd h3{{margin:0;font-size:18px}}
 .badge{{background:#eef2ff;color:#3b4fd8;font-size:12px;font-weight:700;
