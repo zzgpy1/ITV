@@ -84,6 +84,7 @@ def _render(base: str, s: dict, has_logs: bool) -> str:
 
     ip_sec = ""
     if s.get("ipv4_channels") or s.get("ipv6_channels"):
+        v6note = "" if s.get("ipv6_verified", True) else " · 云端无 IPv6 网络，此表为未实测候选，客户端自行试播"
         ip_sec = f"""
   <section class="sec">
     <p class="eyebrow">分流</p>
@@ -91,11 +92,11 @@ def _render(base: str, s: dict, has_logs: bool) -> str:
     <p class="lead">按地址协议拆成两份，只有 v4 网络的设备用 IPv4 表，纯 IPv6 环境用 IPv6 表，少走一层转换、命中率更高。</p>
     <div class="grid">
       {_card("IPv4 地址专用，家用宽带 / 4G 通用", "IPv4 播放列表", "IPv4 M3U", f"{base}output/tv_ipv4.m3u",
-             extra=f'<p class="detail">{s.get("ipv4_channels", 0)} 台 / {s.get("ipv4_entries", 0)} 条源</p>')}
+             extra=f'<p class="detail">{s.get("ipv4_channels", 0)} 台 / {s.get("ipv4_entries", 0)} 条源，均已云端实测</p>')}
       {_card("IPv4 地址文本列表，影视仓 / DIYP 用", "IPv4 文本列表", "IPv4 TXT", f"{base}output/tv_ipv4.txt",
              extra=f'<p class="detail">{s.get("ipv4_channels", 0)} 台 / {s.get("ipv4_entries", 0)} 条源</p>')}
       {_card("IPv6 地址专用，教育网 / 家宽 IPv6 更省带宽", "IPv6 播放列表", "IPv6 M3U", f"{base}output/tv_ipv6.m3u",
-             extra=f'<p class="detail">{s.get("ipv6_channels", 0)} 台 / {s.get("ipv6_entries", 0)} 条源</p>')}
+             extra=f'<p class="detail">{s.get("ipv6_channels", 0)} 台 / {s.get("ipv6_entries", 0)} 条源{v6note}</p>')}
       {_card("IPv6 地址文本列表，影视仓 / DIYP 用", "IPv6 文本列表", "IPv6 TXT", f"{base}output/tv_ipv6.txt",
              extra=f'<p class="detail">{s.get("ipv6_channels", 0)} 台 / {s.get("ipv6_entries", 0)} 条源</p>')}
     </div>
