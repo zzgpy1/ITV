@@ -53,7 +53,7 @@ def _parse_m3u(path: Path) -> Dict[str, List[str]]:
 
 
 def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int = 2,
-                       focus_only: bool = True) -> int:
+                       focus_only: bool = True, append_backup: bool = True) -> int:
     """给缺失的频道补上上一轮地址，返回补了几个台
 
     focus_only=False 时对所有频道生效：这是「结果不衰减」的关键——
@@ -68,8 +68,25 @@ def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int 
 
     have = {ch.get("name", "") for ch in channels}
     added = 0
+    backed = 0
+    by_name = {ch.get("name", ""): ch for ch in channels}
     for name, urls in prev.items():
-        if name in have or not urls:
+        if not urls:
+            continue
+        if name in have:
+            # 已有本轮实测结果：把上一轮的可用地址补作备用源（多源平滑切台）
+            if not append_backup:
+                continue
+            ch = by_name.get(name) or {}
+            cur = ch.get("urls") or ([ch["url"]] if ch.get("url") else [])
+            cur = list(cur)
+            for u in urls[:limit]:
+                if u not in cur and len(cur) < 4:
+                    cur.append(u)
+                    backed += 1
+            if cur:
+                ch["urls"] = cur
+                ch.setdefault("url", cur[0])
             continue
         if focus_only and not _is_focus(name):
             continue
@@ -84,6 +101,7 @@ def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int 
         })
         added += 1
 
-    if added:
-        logger.info(f"♻️ 沿用上一轮地址: {added} 个台（本轮未测到，先保台不消失，下轮继续实测）")
+    if added or backed:
+        logger.info(f"♻️ 沿用上一轮结果: 补台 {added} 个 / 补备用源 {backed} 条"
+                    f"（本轮未测到，先保台不消失，下轮继续实测）")
     return added
