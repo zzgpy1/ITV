@@ -123,6 +123,17 @@ async def _head_verify(session: aiohttp.ClientSession, url: str, timeout: int = 
         return False
 
 
+async def _head_verify_maybe(session: aiohttp.ClientSession, url: str, timeout: int = 5) -> bool:
+    """HEAD 判存活；服务器不支持 HEAD（403/405/501）时视为"无法判断"，放行"""
+    try:
+        async with session.head(url, timeout=timeout, allow_redirects=True, headers=HEADERS) as resp:
+            if resp.status in (403, 405, 501):
+                return True
+            return resp.status in (200, 206)
+    except Exception:
+        return False
+
+
 async def _verify_hls_segment(session: aiohttp.ClientSession, url: str, playlist: bytes,
                               depth: int = 0):
     """
@@ -205,31 +216,47 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
     key = channel_key(channel["name"], url)
     cached = await db.get_speed_result(key, max_age_hours=CACHE_SPEED_HOURS)
     if cached and cached.get("latency", 9999) < SLOW_SPEED_THRESHOLD:
-        channel["latency"] = cached["latency"]
-        channel["video_codec"] = cached.get("video_codec", "")
-        return channel, cached["latency"], True, 0, False
+        # 缓存命中也要摸一下：几小时前通过不代表现在还在，直接放行就是"点开黑屏"
+        if await _head_verify_maybe(session, url, timeout=4):
+            channel["latency"] = cached["latency"]
+            channel["video_codec"] = cached.get("video_codec", "")
+            channel["_speed_cache_hit"] = True
+            return channel, cached["latency"], True, 0, False
+        logger.debug(f"🧟 速度缓存已失效，改为实测: {url[:80]}")
 
-    # Host 缓存
+    # Host 缓存：只用来省掉这一次 HEAD，数据/分片照样要测。
+    # 以前这里直接整条放行——同一 CDN 上一个地址通了，该主机下所有死台都会变"有效"。
+    host_cached_latency = None
     if host:
         h = _HOST_CACHE.get(host)
         if h and (time.time() - h[2]) < HOST_CACHE_TTL and h[1] and h[0] < SLOW_SPEED_THRESHOLD:
-            channel["latency"] = h[0]
+            host_cached_latency = h[0]
             channel["_host_cache_hit"] = True
-            return channel, h[0], True, 0, False
 
     try:
-        start = time.time()
-        async with session.head(url, timeout=HEAD_TIMEOUT, allow_redirects=True, headers=HEADERS) as resp:
-            if resp.status != 200:
+        if host_cached_latency is not None:
+            head_latency = host_cached_latency
+        else:
+            start = time.time()
+            async with session.head(url, timeout=HEAD_TIMEOUT, allow_redirects=True, headers=HEADERS) as resp:
+                head_status = resp.status
+                content_type = resp.headers.get("content-type", "").lower()
+            # 不少直播服务器禁止 HEAD（403/405/501）但 GET 正常：回退一次 Range GET 再判，
+            # 否则好源会被当死源，一轮就掉一批台
+            if head_status in (403, 405, 501):
+                async with session.get(url, timeout=HEAD_TIMEOUT,
+                                       headers={**HEADERS, "Range": "bytes=0-0"}) as resp:
+                    if resp.status in (200, 206):
+                        head_status = resp.status
+                        content_type = (resp.headers.get("content-type", "") or content_type).lower()
+            if head_status not in (200, 206):
                 await _record_failure(db, url, key, host)
                 return channel, 0, False, 0, False
-            content_type = resp.headers.get("content-type", "").lower()
             # 允许 HLS / TS / 通用二进制流，避免合法源因 content-type 被判死
-            if not any(t in content_type for t in VALID_CONTENT_TYPES):
+            if content_type and not any(t in content_type for t in VALID_CONTENT_TYPES):
                 await _record_failure(db, url, key, host)
                 return channel, 0, False, 0, False
-
-        head_latency = int((time.time() - start) * 1000)
+            head_latency = int((time.time() - start) * 1000)
         start_download = time.time()
         range_header = {"Range": f"bytes=0-{DOWNLOAD_CHUNK_SIZE-1}"}
         async with session.get(url, timeout=HTTP_TIMEOUT, headers={**HEADERS, **range_header}) as resp:
@@ -244,7 +271,8 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
 
             data_lower = data.lower()
             for pattern in INVALID_CONTENT_PATTERNS:
-                if re.search(pattern.encode(), data_lower):
+                # 模式里 "<!DOCTYPE" 是大写，而 data 已小写化：必须统一小写再匹配
+                if re.search(pattern.lower().encode(), data_lower):
                     await _record_failure(db, url, key, host)
                     return channel, head_latency, False, 0, False
 
@@ -322,12 +350,11 @@ async def _final_verify_batch(session: aiohttp.ClientSession, channels: list, se
 
     async def check(ch):
         async with sem:
-            if ch.get("_host_cache_hit") and await _head_verify(session, ch["url"], timeout=5):
+            # 只有"没真下载过"的（速度缓存 / 主机缓存）才补一次轻量校验；
+            # 已经拉过分片的源不再 HEAD——很多服务器对 HEAD 返 405，会把好源误删
+            if not (ch.get("_host_cache_hit") or ch.get("_speed_cache_hit")):
                 return ch
-            # 未走缓存或校验通过
-            if not ch.get("_host_cache_hit"):
-                return ch  # 已经实际下载测速，无需再校验
-            return None
+            return ch if await _head_verify_maybe(session, ch["url"], timeout=5) else None
 
     results = await asyncio.gather(*[check(ch) for ch in channels])
     kept = [r for r in results if r is not None]
@@ -343,14 +370,15 @@ async def test_channels_concurrent(channels_dict: dict) -> list:
     valid = []
     semaphore = asyncio.Semaphore(config.max_workers)
 
-    # --- 冻结源统计 ---
+    # --- 冻结源统计：一次查集合，避免 1.7 万次串行 is_frozen 查询 ---
     frozen_in_batch = 0
     normal_channels = []
+    frozen_urls = await db.get_frozen_set()
     for ch in channels:
         url = ch.get("url")
         if not url or not isinstance(url, str):
             continue
-        if await db.is_frozen(url):
+        if url in frozen_urls:
             frozen_in_batch += 1
         else:
             normal_channels.append(ch)
@@ -378,7 +406,7 @@ async def test_channels_concurrent(channels_dict: dict) -> list:
     dup_saved = len(normal_channels) - len(by_url)
     _HOST_FAILS.clear()
 
-    async with HttpClient.session_context() as session:
+    async with HttpClient.probe_session() as session:
         async def probe_with_semaphore(ch):
             async with semaphore:
                 return await probe_channel_advanced(session, ch, db)
@@ -430,7 +458,8 @@ GATE_PRIORITY_TOP = int(config.get("gate_priority_top", 8))
 GATE_PRIORITY_EXTRA = int(config.get("gate_priority_extra", 6))
 # 重点台全部候选都没过闸门时，保留排名最靠前的一条（标"备用"），保证台名不消失
 GATE_PRIORITY_FALLBACK = bool(config.get("gate_priority_fallback", True))
-PRIORITY_CHANNEL_RE = re.compile(r'cctv|央视|cgtn|cetv|卫视|电视', re.IGNORECASE)
+# 只认真正的重点台：以前带「电视」会把大量地方台算进来，闸门补测与兜底都多花钱
+PRIORITY_CHANNEL_RE = re.compile(r'cctv|央视|cgtn|cetv|卫视', re.IGNORECASE)
 GATE_READ_LIMIT = int(config.get("gate_read_bytes", 1572864))   # 单段最多读多少，够量吞吐就停
 
 
@@ -461,7 +490,7 @@ async def _probe_playback(session: aiohttp.ClientSession, url: str) -> dict:
             if resp.status not in (200, 206):
                 return None
             raw = await resp.content.read(200 * 1024)
-        first_ttfb = time.time() - t0
+        _playlist_ttfb = time.time() - t0   # 仅诊断用：闸门要看的是「分片首字节」
         if not raw:
             return None
         text = raw.decode('utf-8', 'replace')
@@ -489,7 +518,7 @@ async def _probe_playback(session: aiohttp.ClientSession, url: str) -> dict:
         else:
             segs = [url]
 
-        total, elapsed = 0, 0.0
+        total, elapsed, first_ttfb = 0, 0.0, None
         for seg in segs:
             ts = time.time()
             got = 0
@@ -555,9 +584,9 @@ async def apply_playback_gate(channels: list) -> list:
 
     sem = asyncio.Semaphore(int(getattr(config, "max_workers", 20)))
 
-    async def run(ch):
+    async def run(ch, sess):
         async with sem:
-            r = await _probe_playback(session, ch["url"])
+            r = await _probe_playback(sess, ch["url"])
         if r and r["ok"]:
             ch["kbps"] = r["kbps"]
             ch["ttfb_ms"] = r["ttfb_ms"]
@@ -566,8 +595,8 @@ async def apply_playback_gate(channels: list) -> list:
         logger.debug(f"🎬 流畅度不过: {ch.get('name')} {ch['url'][:70]} {r}")
         return None
 
-    async with HttpClient.session_context() as session:
-        results = await asyncio.gather(*[run(ch) for ch in picked], return_exceptions=True)
+    async with HttpClient.probe_session() as session:
+        results = await asyncio.gather(*[run(ch, session) for ch in picked], return_exceptions=True)
         passed = [r for r in results if isinstance(r, dict)]
 
         # 第二轮：重点频道前面全没过的，往后多试几个候选
@@ -579,7 +608,7 @@ async def apply_playback_gate(channels: list) -> list:
             retry.extend(items[:GATE_PRIORITY_EXTRA])
         if retry:
             logger.info(f"🎬 重点频道补测: 央视/卫视前序候选全未通过，续测 {len(retry)} 个候选")
-            extra = await asyncio.gather(*[run(ch) for ch in retry], return_exceptions=True)
+            extra = await asyncio.gather(*[run(ch, session) for ch in retry], return_exceptions=True)
             got = [r for r in extra if isinstance(r, dict)]
             # 同一频道只留一个（顺序靠前的优先）
             seen = set(winners)
