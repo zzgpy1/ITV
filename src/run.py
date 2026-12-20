@@ -138,12 +138,26 @@ async def main():
         logger.info(f"📊 黑名单过滤后: {len(merged)}")
 
     # 兜底：本轮没测到的台，沿用上一轮已上线的地址（所有频道，不只央视/卫视）。
-    # 不这么做的话，榜单会一轮比一轮短——测速抖动一次，台就永久消失。
+    # 不这么做的话，榜单会一轮比一轮短——云端 runner 在境外，省级源抖一下就掉，
+    # 一轮掉一批、几轮下来地方台就没了。补入前会先探活，连不上的不补。
     try:
-        carry_over_missing(merged, prev_path=prev_tv, limit=1,
-                           focus_only=True, append_backup=False)
+        carry_over_missing(merged, prev_path=prev_tv, limit=2,
+                           focus_only=False, append_backup=True, probe=False)
     except Exception as e:
         logger.warning(f"沿用上一轮地址失败: {e}")
+
+    # 历史种子：仓库里带一份「早前实测通过」的完整列表（config/seed.m3u）。
+    # 境外 runner 探不到的省级源，在境内往往是能播的，探活会把它们全筛掉，
+    # 所以种子补入不做探活——只去重，保证榜单不会因为 runner 出海而越跑越短。
+    seed_path = Path(__file__).resolve().parent.parent / "config" / "seed.m3u"
+    if seed_path.exists():
+        try:
+            seeded = carry_over_missing(merged, prev_path=seed_path, limit=1,
+                                        focus_only=False, append_backup=True, probe=False)
+            if seeded:
+                logger.info(f"🌱 历史种子补台: {seeded} 个")
+        except Exception as e:
+            logger.warning(f"历史种子补台失败: {e}")
 
     # 注意：这里曾有「缺口台从 EXTRA_SOURCES 直接补入」的兜底，已移除。
     # 那些地址（运营商 tsfile，如 124.165.251.82:85）云端实测几乎全是 502，
