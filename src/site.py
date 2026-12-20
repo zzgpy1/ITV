@@ -62,12 +62,17 @@ def _stat(num, label: str) -> str:
 
 
 def _render(base: str, s: dict, has_logs: bool) -> str:
-    """base 为空表示页面在仓库根，'../' 等由调用方决定"""
-    m3u = f"{base}output/tv.m3u"
-    txt = f"{base}output/tv.txt"
-    region_page = f"{base}output/by-region/index.html"
-    result_log = f"{base}output/result.txt"
-    unmatch_log = f"{base}output/unmatch.txt"
+    """base 为空表示页面在仓库根，'../' 等由调用方决定
+
+    site_path_prefix 默认 "output/"（GitHub Pages 的目录结构）；
+    自建静态服务把 output 挂在站点根时设为 ""，否则卡片里的地址会 404。
+    """
+    P = str(config.get("site_path_prefix", "output/") or "")
+    m3u = f"{base}{P}tv.m3u"
+    txt = f"{base}{P}tv.txt"
+    region_page = f"{base}{P}by-region/index.html"
+    result_log = f"{base}{P}result.txt"
+    unmatch_log = f"{base}{P}unmatch.txt"
     updated = s.get("updated", "")
     log_cards = ""
     if has_logs:
@@ -91,13 +96,13 @@ def _render(base: str, s: dict, has_logs: bool) -> str:
     <h2>IPv4 / IPv6 分开订阅</h2>
     <p class="lead">按地址协议拆成两份，只有 v4 网络的设备用 IPv4 表，纯 IPv6 环境用 IPv6 表，少走一层转换、命中率更高。</p>
     <div class="grid c2">
-      {_card("IPv4 地址专用，家用宽带 / 4G 通用", "IPv4 播放列表", "IPv4 M3U", f"{base}output/tv_ipv4.m3u",
-             extra=f'<p class="detail">{s.get("ipv4_channels", 0)} 台 / {s.get("ipv4_entries", 0)} 条源，均已云端实测</p>')}
-      {_card("IPv4 地址文本列表，影视仓 / DIYP 用", "IPv4 文本列表", "IPv4 TXT", f"{base}output/tv_ipv4.txt",
+      {_card("IPv4 地址专用，家用宽带 / 4G 通用", "IPv4 播放列表", "IPv4 M3U", f"{base}{P}tv_ipv4.m3u",
+             extra=f'<p class="detail">{s.get("ipv4_channels", 0)} 台 / {s.get("ipv4_entries", 0)} 条源（本地 + 云端整合）</p>')}
+      {_card("IPv4 地址文本列表，影视仓 / DIYP 用", "IPv4 文本列表", "IPv4 TXT", f"{base}{P}tv_ipv4.txt",
              extra=f'<p class="detail">{s.get("ipv4_channels", 0)} 台 / {s.get("ipv4_entries", 0)} 条源</p>')}
-      {_card("IPv6 地址专用，教育网 / 家宽 IPv6 更省带宽", "IPv6 播放列表", "IPv6 M3U", f"{base}output/tv_ipv6.m3u",
+      {_card("IPv6 地址专用，教育网 / 家宽 IPv6 更省带宽", "IPv6 播放列表", "IPv6 M3U", f"{base}{P}tv_ipv6.m3u",
              extra=f'<p class="detail">{s.get("ipv6_channels", 0)} 台 / {s.get("ipv6_entries", 0)} 条源{v6note}</p>')}
-      {_card("IPv6 地址文本列表，影视仓 / DIYP 用", "IPv6 文本列表", "IPv6 TXT", f"{base}output/tv_ipv6.txt",
+      {_card("IPv6 地址文本列表，影视仓 / DIYP 用", "IPv6 文本列表", "IPv6 TXT", f"{base}{P}tv_ipv6.txt",
              extra=f'<p class="detail">{s.get("ipv6_channels", 0)} 台 / {s.get("ipv6_entries", 0)} 条源</p>')}
     </div>
   </section>"""
@@ -229,7 +234,7 @@ footer{{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
   <section class="sec">
     <p class="eyebrow">结果</p>
     <h2>完整结果</h2>
-    <p class="lead">只包含云端实测通过的频道，每台可带多条备用源；央视 {s.get("cctv", 0)}/18、卫视 {s.get("satellite", 0)}/34。</p>
+    <p class="lead">本地实测结果 + 云端分省台单整合后的完整列表，本机测通的地址排在最前，每台可带多条备用源；央视 {s.get("cctv", 0)}/18、卫视 {s.get("satellite", 0)}/34。</p>
     <div class="grid c2">
       {_card("通用订阅格式，VLC / 电视端播放器通用", "完整播放列表", "M3U", m3u)}
       {_card("一行一台，兼容影视仓 / DIYP 等客户端", "完整文本列表", "TXT", txt)}
@@ -238,13 +243,22 @@ footer{{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
 {ip_sec}
 
   <section class="sec">
+    <p class="eyebrow">本地</p>
+    <h2>运营商组播</h2>
+    <p class="lead">走家里宽带的内网组播，由 rtp2httpd 转成 HTTP 单播。央视、卫视、山西本地台都在这里，画质最好也最稳，不参与公网测速。</p>
+    <div class="grid c2">
+      {_card("内网直连，播放设备需与 NAS 同一局域网", "本地组播台单", "M3U", "./static/local.m3u")}
+    </div>
+  </section>
+
+  <section class="sec">
     <p class="eyebrow">分省</p>
     <h2>分省订阅</h2>
     <p class="lead">运营商内网地址按「省份 + 宽带」分发：完整包 = 全部全网频道 + 本省专属频道，选自己那一省即可。</p>
     <div class="grid c2">
       {_card("自动识别所在省份并高亮推荐", "分省选择页", "HTML", region_page, kind="page",
              extra=f'<p class="detail">共 {s.get("regions", 0)} 个省-运营商包，本地专属频道 {s.get("region_channels", 0)} 台。</p>')}
-      {_card("机器可读的包清单（省 / 运营商 / 台数）", "分省索引", "JSON", f"{base}output/by-region/index.json")}
+      {_card("机器可读的包清单（省 / 运营商 / 台数）", "分省索引", "JSON", f"{base}{P}by-region/index.json")}
     </div>
   </section>
 {log_cards}
@@ -422,6 +436,24 @@ def rebuild_from_outputs() -> None:
             region_channels = sum(r.get("channels", 0) for r in data.get("regions", []))
         except Exception:
             pass
+
+    # IPv4 / IPv6 分开订阅：台数、源数直接按成品文件算，
+    # 不再依赖采集阶段写的 ip_stats.json（那个是本轮本地口径，整合后会对不上）
+    for key in ("ipv4", "ipv6"):
+        f = out / f"tv_{key}.txt"
+        if not f.exists():
+            continue
+        names_k, entries_k = [], 0
+        for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "#genre#" in line:
+                continue
+            if "," not in line:
+                continue
+            names_k.append(line.rsplit(",", 1)[0])
+            entries_k += 1
+        s[f"{key}_channels"] = len(set(names_k))
+        s[f"{key}_entries"] = entries_k
 
     try:
         updated = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(tv.stat().st_mtime))
