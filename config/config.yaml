@@ -18,13 +18,15 @@ probe_direct: false          # true = 探活/测速/闸门走直连，代理只�
 # ========== ffmpeg ==========
 ffmpeg_enable: true
 ffmpeg_mode: deep
-ffprobe_cache_hours: 168
+ffprobe_cache_hours: 48            # 编码信息缓存 48 小时（原 168）：7 天的旧结论只能当参考，不能当“本轮验证过”
 ffprobe_negative_cache_minutes: 60   # 探测失败的结果只缓存 1 小时：一次抖动不该锁死一个台 7 天
 
 # ========== 缓存 ==========
 cache_hours: 24
 cache_raw_hours: 48
 cache_speed_hours: 72           # 速度缓存有效期：72 小时，跨轮复用已实测通过的地址，省掉重复探测
+probe_fresh_cache_hours: 8      # 缓存「可直接复用」的时限（小时）：超过它的缓存只能当线索，必须真拉一次流
+                                # 调度 6 小时一轮，取 8 = 「上一轮真测过的可复用，再老就必须重测」
 speed_history_days: 7            # 测速历史保留天数，超期自动清理
 candidate_stale_days: 30         # 候选池长期未提升的回收天数
 candidate_test_limit: 1500       # 每轮最多测多少个候选源（按最久未检查轮转）
@@ -79,6 +81,15 @@ autonomous_mode: true
 candidate_min_success: 2
 candidate_min_success_rate: 0.5
 candidate_max_latency: 3000
+# 候选测速预算：以前「失败≥2 次」直接永不再测，观察池 1022 个只剩 11 个能测，稳定池自然 0 提升
+candidate_quota_fresh: 0.6       # 60% 预算给还没失败过的
+candidate_quota_retry: 0.3       # 30% 给失败过 1 次的（再给一次机会）
+candidate_revive_hours: 24       # 失败 ≥2 次的，冷却满 24 小时才进入剩下 10% 的复活配额
+
+# ========== 沿用 / 种子预算 ==========
+carry_max_age_hours: 24          # 上一轮产物超过 24 小时就不沿用（定时任务是 6 小时一轮，正常不会触发）
+carry_max_rounds: 4              # 同一地址连续沿用 4 轮还没被实测通过，就停止沿用
+seed_max_age_days: 10            # 历史种子文件头 # Generated 超过 10 天则不再用它补台（无文件头时只看轮数上限）
 
 # ========== 固定源优化 ==========
 enable_fixed_optimization: true
@@ -131,5 +142,7 @@ site_path_prefix: "output/"
 
 # 分省页本省高亮；留空则不做特殊标注（自建服务可在本地 config 里填自己省份）
 local_province: ""
+
+
 
 
