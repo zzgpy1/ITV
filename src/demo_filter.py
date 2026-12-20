@@ -1,5 +1,6 @@
 # src/demo_filter.py
 import re
+from functools import lru_cache
 from pathlib import Path
 from typing import List, Tuple, Dict, Set
 from src.config_loader import config
@@ -45,6 +46,11 @@ TV_ABBR_PROVINCE: Dict[str, str] = {
 }
 
 
+@lru_cache(maxsize=20000)
+def _clean_cached(s: str) -> str:
+    return re.sub(r'[^a-zA-Z\u4e00-\u9fa5]', '', s).lower()
+
+
 def parse_demo_order_with_categories(demo_file: Path = None) -> List[Tuple[str, str]]:
     """解析 demo.txt，返回 [(分类, 频道名), ...] 的有序列表"""
     if demo_file is None:
@@ -73,7 +79,16 @@ def parse_demo_order_with_categories(demo_file: Path = None) -> List[Tuple[str, 
 
 
 def to_pinyin(text: str) -> str:
-    """转换为拼音（小写），用于模糊匹配"""
+    """转换为拼音（小写），用于模糊匹配。
+
+    带缓存：Demo 匹配是「每个频道 × 每个 demo 名」的两层循环，
+    意义完全相同的一次转拼音会被算上几十万次——370 个频道时这一步能烧掉 20 多分钟 CPU。
+    """
+    return _to_pinyin_cached(text)
+
+
+@lru_cache(maxsize=20000)
+def _to_pinyin_cached(text: str) -> str:
     if not HAS_PYPINYIN:
         return text.lower()
     try:
@@ -139,7 +154,7 @@ def match_channel_name(channel_name: str, demo_name: str) -> bool:
 
     # 去特殊字符匹配
     def clean(s):
-        return re.sub(r'[^a-zA-Z\u4e00-\u9fa5]', '', s).lower()
+        return _clean_cached(s)
 
     c_cn = clean(channel_name)
     c_dn = clean(demo_name)
