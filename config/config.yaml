@@ -24,7 +24,7 @@ ffprobe_negative_cache_minutes: 60   # 探测失败的结果只缓存 1 小时�
 # ========== 缓存 ==========
 cache_hours: 24
 cache_raw_hours: 48
-cache_speed_hours: 24           # 速度缓存有效期：24 小时，跨轮复用已实测通过的地址，避免境外 runner 抖动一轮掉一批台
+cache_speed_hours: 72           # 速度缓存有效期：72 小时，跨轮复用已实测通过的地址，省掉重复探测
 speed_history_days: 7            # 测速历史保留天数，超期自动清理
 candidate_stale_days: 30         # 候选池长期未提升的回收天数
 candidate_test_limit: 1500       # 每轮最多测多少个候选源（按最久未检查轮转）
@@ -131,3 +131,5 @@ site_path_prefix: "output/"
 
 # 分省页本省高亮；留空则不做特殊标注（自建服务可在本地 config 里填自己省份）
 local_province: ""
+
+
