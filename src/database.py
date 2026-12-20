@@ -315,11 +315,13 @@ class DatabaseCache:
         return row[0] if row else 0
 
     async def reset_toxic_frozen(self, threshold: int = 5000) -> int:
-        """冻结表异常膨胀（大量源被历史误冻结）时整表重置，避免持续丢失频道。
+        """解冻已经到期的源，让它们重新排队复测；**不再整表清空**。
 
-        旧的「永久失效」（5 年不再复测）已废弃：那次改动让结果一轮比一轮少。
-        这里顺手把历史遗留的永久黑名单一次性解冻，让它们重新参与复测，
-        之后按 dead_source_retest_days 冷却轮转，不再有"永久"这一档。
+        以前是「冻结条数超过 threshold 就把整张表删掉重来」，后果很直接：
+        每轮一开始冻结表都被清光，一万多条死地址全部重新排队，
+        于是每轮都要把整个源池重测一遍（实测 13k 条、15 分钟起）。
+        现在只按 `retest_after` 到期解冻，死的地址越攒越多、活的一直复用，
+        本轮实际要测的量会一轮比一轮少。
         """
         if not self._conn: return 0
         cursor = await self._conn.execute("DELETE FROM frozen_sources WHERE reason = '永久失效'")
@@ -328,14 +330,16 @@ class DatabaseCache:
         if legacy:
             logger.warning(f"🔓 解冻历史永久黑名单 {legacy} 条，改为按 {config.get('dead_source_retest_days', 7)} 天冷却复测")
 
-        total = await self.get_frozen_count()
-        if total <= threshold:
-            return legacy
-        cursor = await self._conn.execute("DELETE FROM frozen_sources WHERE reason != '长期失效'")
-        deleted = cursor.rowcount or 0
+        # 到期的冻结源：删掉冻结记录，下一轮正常参与测速
+        now = datetime.now().isoformat()
+        cursor = await self._conn.execute(
+            'DELETE FROM frozen_sources WHERE retest_after IS NOT NULL AND retest_after <= ?', (now,))
+        due = cursor.rowcount or 0
         await self._conn.commit()
-        logger.warning(f"🧨 冻结表 {total} 条（超过 {threshold}），已重置误冻结 {deleted} 条")
-        return deleted + legacy
+        staying = await self.get_frozen_count()
+        if due or staying:
+            logger.info(f"❄️ 冻结到期解冻 {due} 条，仍有 {staying} 条在冷却期（本轮直接跳过，不重测）")
+        return due + legacy
 
     async def cleanup_frozen(self) -> int:
         """清理长期未再失败的计数残留，保留仍在退避中的有效冻结"""
