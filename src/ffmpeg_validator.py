@@ -54,8 +54,11 @@ async def validate_with_ffprobe(url: str, timeout: int) -> dict:
 async def quick_http_check(url: str, timeout: int = 3) -> bool:
     try:
         async with HttpClient.probe_session() as session:
-            async with session.head(url, timeout=timeout, allow_redirects=True) as resp:
-                if resp.status != 200: return False
+            # 用 Range GET 代替 HEAD：不少直播服务器直接拒绝 HEAD（403/405/400），
+            # 用它做前置判断会把好源错送进 ffprobe 白跑一遍
+            async with session.get(url, timeout=timeout, allow_redirects=True,
+                                   headers={"Range": "bytes=0-1023"}) as resp:
+                if resp.status not in (200, 206): return False
                 ct = resp.headers.get("content-type", "").lower()
                 # 很多直播源返回 octet-stream / mp2t / text/plain（HLS 播放列表常是 text/plain），
                 # 只认 video/mpegurl 会把大量合法源误送进 ffprobe 深度验证，海外 runner 上必然失败。
