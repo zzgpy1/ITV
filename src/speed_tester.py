@@ -65,24 +65,34 @@ def _fmt_dur(sec: float) -> str:
 
 
 class _Progress:
-    """单行滚动进度：每 interval 秒才写一行日志，避免把 Actions 日志刷成上千行。"""
+    """里程碑式进度：只在跨过 step% 档位、或距上次输出超过 heartbeat 秒时写一行。
 
-    def __init__(self, total: int, label: str = "测速", interval: float = 20.0):
+    早先是每 20 秒一行，一轮 40 分钟就是 120 行，日志里全是进度条，
+    真正有用的阶段结论（通过多少、闸门淘汰多少）反而被冲走了。
+    现在一轮 17672 个地址大约只留 11 行。
+    """
+
+    def __init__(self, total: int, label: str = "测速", step: int = 10, heartbeat: float = 300.0):
         self.total = max(int(total), 1)
         self.done = 0
         self.label = label
-        self.interval = interval
+        self.step = max(int(step), 1)
+        self.heartbeat = heartbeat
         self.start = time.time()
-        self._last = 0.0
+        self._last = time.time()
+        self._bucket = -1
         self._finished = False
 
     def update(self, n: int = 1):
         self.done += n
         now = time.time()
-        if now - self._last < self.interval and self.done < self.total:
-            return
-        self._last = now
         final = self.done >= self.total
+        bucket = (self.done * 100 // self.total) // self.step
+        if not final:
+            if bucket <= self._bucket and now - self._last < self.heartbeat:
+                return
+        self._bucket = max(self._bucket, bucket)
+        self._last = now
         self._finished = final
         self._emit(now, final=final)
 
@@ -91,12 +101,13 @@ class _Progress:
         pct = self.done * 100 // self.total
         rate = self.done / elapsed if elapsed > 0 else 0
         eta = (self.total - self.done) / rate if rate > 0 else 0
-        filled = int(20 * self.done / self.total)
-        bar = "█" * filled + "░" * (20 - filled)
+        filled = int(16 * self.done / self.total)
+        bar = "█" * filled + "░" * (16 - filled)
         tag = "✅" if final else "⏳"
         tail = f"总耗时 {_fmt_dur(elapsed)}" if final else f"剩约 {_fmt_dur(eta)}"
+        # 控制在一行之内（约 60 字符），避免在窄终端/手机上看日志时被折成两行
         logger.info(f"{tag} {self.label} {pct:3d}% |{bar}| {self.done}/{self.total} · "
-                    f"{rate:.1f}/s · 已用 {_fmt_dur(elapsed)} · {tail}")
+                    f"{rate:.1f}/s · {tail}")
 
     def close(self):
         if not self._finished:
