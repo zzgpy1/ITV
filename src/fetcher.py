@@ -1,5 +1,4 @@
 import asyncio
-import aiohttp
 from src.config_loader import config
 from src.logger import logger
 from src.proxy_utils import fetch_with_proxy_fallback
