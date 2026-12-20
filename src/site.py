@@ -84,12 +84,19 @@ def _render(base: str, s: dict, has_logs: bool) -> str:
       <div class="grid c2">
         {_card("本轮生成的频道数、覆盖缺口、源统计", "结果日志", "LOG", result_log)}
         {_card("未被 demo 收录 / 无法归类的频道名", "未匹配频道", "LOG", unmatch_log)}
+        {_card("阶段流水、源证据等级、探测失败原因全量分布", "本轮体检", "REPORT",
+               f"{base}{P}report.html", kind="page")}
+        {_card("同上的机器可读版本，方便脚本核对", "体检数据", "JSON", f"{base}{P}report.json")}
       </div>
     </section>"""
 
     ip_sec = ""
     if s.get("ipv4_channels") or s.get("ipv6_channels"):
-        v6note = "" if s.get("ipv6_verified", True) else " · 云端无 IPv6 网络，此表为未实测候选，客户端自行试播"
+        v6_ok = s.get("ipv6_verified", True)
+        # 未实测的 v6 候选单独用 _unverified 文件名发布，卡片地址必须跟着换，否则点开 404
+        v6suf = "" if v6_ok else "_unverified"
+        v6title = "IPv6 播放列表" if v6_ok else "IPv6 播放列表（未实测）"
+        v6note = "" if v6_ok else " · 云端无 IPv6 网络，此表为未实测候选，客户端自行试播"
         ip_sec = f"""
   <section class="sec">
     <p class="eyebrow">分流</p>
@@ -100,10 +107,27 @@ def _render(base: str, s: dict, has_logs: bool) -> str:
              extra=f'<p class="detail">{s.get("ipv4_channels", 0)} 台 / {s.get("ipv4_entries", 0)} 条源（云端整合）</p>')}
       {_card("IPv4 地址文本列表，影视仓 / DIYP 用", "IPv4 文本列表", "IPv4 TXT", f"{base}{P}tv_ipv4.txt",
              extra=f'<p class="detail">{s.get("ipv4_channels", 0)} 台 / {s.get("ipv4_entries", 0)} 条源</p>')}
-      {_card("IPv6 地址专用，教育网 / 家宽 IPv6 更省带宽", "IPv6 播放列表", "IPv6 M3U", f"{base}{P}tv_ipv6.m3u",
+      {_card("IPv6 地址专用，教育网 / 家宽 IPv6 更省带宽", v6title, "IPv6 M3U", f"{base}{P}tv_ipv6{v6suf}.m3u",
              extra=f'<p class="detail">{s.get("ipv6_channels", 0)} 台 / {s.get("ipv6_entries", 0)} 条源{v6note}</p>')}
-      {_card("IPv6 地址文本列表，影视仓 / DIYP 用", "IPv6 文本列表", "IPv6 TXT", f"{base}{P}tv_ipv6.txt",
+      {_card("IPv6 地址文本列表，影视仓 / DIYP 用", v6title.replace("播放列表", "文本列表"), "IPv6 TXT",
+             f"{base}{P}tv_ipv6{v6suf}.txt",
              extra=f'<p class="detail">{s.get("ipv6_channels", 0)} 台 / {s.get("ipv6_entries", 0)} 条源</p>')}
+    </div>
+  </section>"""
+
+    maybe_sec = ""
+    if s.get("maybe_channels"):
+        maybe_sec = f"""
+  <section class="sec">
+    <p class="eyebrow">待验证</p>
+    <h2>本轮没测到证据的频道</h2>
+    <p class="lead">这些台本轮没拿到实测结果（缓存已过期，或来自上一轮沿用/历史种子），也可能是境外节点探不到、但在国内能播的省级源。
+    所以既不判死，也不冒充可用：单独成表，能播才算，播不了请回主列表。</p>
+    <div class="grid c2">
+      {_card("未实测，请自行试播；客户端不支持时忽略即可", "待验证播放列表", "待验证 M3U", f"{base}{P}tv_maybe.m3u",
+             extra=f'<p class="detail">{s.get("maybe_channels", 0)} 台（不进主清单）</p>')}
+      {_card("同上，一行一台的文本格式", "待验证文本列表", "待验证 TXT", f"{base}{P}tv_maybe.txt",
+             extra=f'<p class="detail">{s.get("maybe_channels", 0)} 台</p>')}
     </div>
   </section>"""
 
@@ -234,13 +258,14 @@ footer{{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
   <section class="sec">
     <p class="eyebrow">结果</p>
     <h2>完整结果</h2>
-    <p class="lead">云端逐条实测通过的完整列表，测通的地址排在最前，每台可带多条备用源；央视 {s.get("cctv", 0)}/18、卫视 {s.get("satellite", 0)}/34。</p>
+    <p class="lead">云端逐条实测通过的完整列表，测通的地址排在最前，每台可带多条备用源；央视 {s.get("cctv", 0)}/18、卫视 {s.get("satellite", 0)}/{s.get("sat_total", 32)}。</p>
     <div class="grid c2">
       {_card("通用订阅格式，VLC / 电视端播放器通用", "完整播放列表", "M3U", m3u)}
       {_card("一行一台，兼容影视仓 / DIYP 等客户端", "完整文本列表", "TXT", txt)}
     </div>
   </section>
 {ip_sec}
+{maybe_sec}
 
   <section class="sec">
     <p class="eyebrow">分省</p>
@@ -544,7 +569,7 @@ def _write_logs(categorized: Dict[str, List[Dict]], s: dict) -> None:
         f"频道数：{s.get('channels')}",
         f"可用源：{s.get('entries')}",
         f"央视覆盖：{s.get('cctv')}/18",
-        f"卫视覆盖：{s.get('satellite')}/34",
+        f"卫视覆盖：{s.get('satellite')}/{s.get('sat_total', 32)}",
         f"分省包：{s.get('regions')} 个（本地专属频道 {s.get('region_channels')} 台）",
         "",
         "## 分类明细",
@@ -664,7 +689,7 @@ if __name__ == "__main__":
     rebuild_from_outputs()
 
 
-def build_site(categorized: Dict[str, List[Dict]]) -> None:
+def build_site(categorized: Dict[str, List[Dict]], maybe_cat: Dict[str, List[Dict]] = None) -> None:
     out = Path(config.output_dir)
     out.mkdir(parents=True, exist_ok=True)
 
@@ -681,8 +706,15 @@ def build_site(categorized: Dict[str, List[Dict]]) -> None:
     cctv_have = sum(1 for i in list(range(1, 18)) + ["5+"]
                     if re.search(r'cctv[-\s]*5\s*\+' if i == "5+" else rf'cctv[-\s]*{i}(?!\d|\+|欧洲|美洲|欧|美)',
                                  blob, re.IGNORECASE))
-    from src.constants import PROVINCES
-    sat_have = sum(1 for p in PROVINCES if re.search(rf'{p}\s*卫视|{p}\s*TV', blob, re.IGNORECASE))
+    from src.generator import SAT_COVERAGE
+    sat_total = len(SAT_COVERAGE)
+    sat_have = 0
+    for item in SAT_COVERAGE:
+        label = item[1]
+        aliases = item[2] if len(item) > 2 else ()
+        pats = [label, f"{item[0]}卫视"] + list(aliases)
+        if any(re.search(re.escape(p), blob, re.IGNORECASE) for p in pats):
+            sat_have += 1
 
     regions, region_channels = 0, 0
     idx = out / "by-region" / "index.json"
@@ -700,6 +732,8 @@ def build_site(categorized: Dict[str, List[Dict]]) -> None:
         "entries": entries,
         "cctv": cctv_have,
         "satellite": sat_have,
+        "sat_total": sat_total,
+        "maybe_channels": sum(len(v) for v in (maybe_cat or {}).values()),
         "regions": regions,
         "region_channels": region_channels,
     }
@@ -722,3 +756,88 @@ def build_site(categorized: Dict[str, List[Dict]]) -> None:
         logger.warning(f"根目录首页写入失败: {e}")
     (out / "index.html").write_text(out_page, encoding="utf-8")
     logger.info(f"🖥️ 站点首页已生成：{channels} 台 / {entries} 源 / {regions} 个分省包")
+    return s
+
+
+def build_report_page(data: dict) -> None:
+    """把 report.json 渲染成「本轮体检」页：不用翻 Actions 日志就能核对这轮发生了什么。"""
+    out = Path(config.output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+
+    counters = data.get("counters", {}) or {}
+    stages = data.get("stages", []) or []
+    reasons = data.get("probe_reasons", {}) or {}
+    tiers = counters.get("provenance", {}) or {}
+
+    def _kv_rows(pairs):
+        return "".join(f"<tr><th>{k}</th><td>{v}</td></tr>" for k, v in pairs)
+
+    def _val(v):
+        return "—" if v is None or v == "" else v
+
+    stage_rows = ""
+    for st in stages:
+        extra = " · ".join(f"{k}={_val(v)}" for k, v in st.items() if k not in ("stage", "t"))
+        stage_rows += f"<tr><td class='mono'>{st.get('t','')}</td><td>{st.get('stage','')}</td><td>{extra}</td></tr>"
+
+    reason_rows = "".join(
+        f"<tr><td class='mono'>{k}</td><td>{v}</td></tr>"
+        for k, v in sorted(reasons.items(), key=lambda kv: -kv[1])) or "<tr><td colspan=2>无失败记录</td></tr>"
+
+    tier_rows = "".join(
+        f"<tr><td class='mono'>{k}</td><td>{v}</td></tr>" for k, v in tiers.items()) or "<tr><td colspan=2>无</td></tr>"
+
+    notes = "".join(f"<li><span class='mono'>{n.get('t','')}</span> {n.get('msg','')}</li>"
+                    for n in data.get("notes", [])) or "<li>无</li>"
+
+    counter_pairs = [
+        ("订阅源", counters.get("subscribe_sources")),
+        ("主清单频道", counters.get("main_channels")),
+        ("待验证频道", counters.get("maybe_channels")),
+        ("最终频道", counters.get("channels")),
+        ("可用源条数", counters.get("entries")),
+        ("央视覆盖", f"{counters.get('cctv', 0)}/18"),
+        ("卫视覆盖", f"{counters.get('satellite', 0)}/{counters.get('sat_total', 32)}"),
+        ("分省包", counters.get("regions")),
+    ]
+
+    html = f"""<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>本轮体检 · {data.get('generated_at', '')}</title>
+<style>
+*{{box-sizing:border-box}}
+body{{margin:0;background:#f5f7fb;color:#0f172a;font:15px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}}
+.wrap{{max-width:1000px;margin:0 auto;padding:40px 20px 80px}}
+h1{{font-size:30px;margin:0 0 6px}}
+.sub{{color:#64748b;margin:0 0 28px}}
+.mono{{font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#475569}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin:20px 0 32px}}
+.kpi{{background:#fff;border:1px solid #e6ebf4;border-radius:14px;padding:16px 18px}}
+.kpi b{{display:block;font-size:26px;letter-spacing:-.5px}}
+.kpi span{{color:#64748b;font-size:13px}}
+h2{{font-size:19px;margin:34px 0 12px}}
+table{{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e6ebf4;border-radius:12px;overflow:hidden}}
+th,td{{padding:9px 12px;text-align:left;border-bottom:1px solid #eef2f8;vertical-align:top;font-size:14px}}
+th{{background:#f8fafd;font-weight:600;width:190px}}
+tr:last-child td,tr:last-child th{{border-bottom:0}}
+ul{{background:#fff;border:1px solid #e6ebf4;border-radius:12px;padding:12px 12px 12px 30px;margin:0}}
+a{{color:#1f45d4}}
+</style></head><body><div class="wrap">
+<h1>本轮体检</h1>
+<p class="sub">生成时间 {data.get('generated_at','')} · <a href="index.html">回首页</a> · <a href="report.json">原始 JSON</a></p>
+<div class="grid">
+{''.join(f"<div class='kpi'><span>{k}</span><b>{_val(v)}</b></div>" for k, v in counter_pairs)}
+</div>
+<h2>阶段流水</h2>
+<table><tr><th>时间</th><th>阶段</th><th>数字</th></tr>{stage_rows or "<tr><td colspan=3>无记录</td></tr>"}</table>
+<h2>源证据等级</h2>
+<table><tr><th>等级</th><th>地址数</th></tr>{tier_rows}</table>
+<h2>探测失败原因（按唯一地址，全量）</h2>
+<table><tr><th>原因</th><th>数量</th></tr>{reason_rows}</table>
+<h2>本轮备注</h2>
+<ul>{notes}</ul>
+</div></body></html>"""
+    (out / "report.html").write_text(html, encoding="utf-8")
+    logger.info(f"🩺 本轮体检页已生成: {out / 'report.html'}")
+
