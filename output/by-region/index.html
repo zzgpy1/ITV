@@ -3,230 +3,466 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>IPTV 分省订阅 · 选你所在省和宽带</title>
+<title>IPTV 智能整理 · 分省订阅</title>
 <style>
-  :root{
-    --bg:#f6f7f9; --card:#fff; --text:#1c1e21; --sub:#6b7280;
-    --line:#e5e7eb; --accent:#2563eb; --accent-soft:#eef4ff; --ok:#0f9d58;
-  }
-  *{box-sizing:border-box}
-  body{
-    margin:0; background:var(--bg); color:var(--text);
-    font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
-  }
-  .wrap{max-width:1000px; margin:0 auto; padding:28px 18px 60px}
-  h1{font-size:24px; margin:0 0 6px}
-  .lede{color:var(--sub); margin:0 0 20px; font-size:14px}
-  .panel{
-    background:var(--card); border:1px solid var(--line); border-radius:14px;
-    padding:16px 18px; margin-bottom:18px;
-  }
-  .detect{display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:14px}
-  .dot{width:8px;height:8px;border-radius:50%;background:#c9ced6; flex:none}
-  .dot.ok{background:var(--ok)} .dot.warn{background:#e0a000}
-  select{
-    font:inherit; padding:7px 10px; border:1px solid var(--line);
-    border-radius:9px; background:#fff; color:var(--text);
-  }
-  .btn{
-    font:inherit; padding:7px 14px; border-radius:9px; border:1px solid var(--accent);
-    background:var(--accent); color:#fff; cursor:pointer;
-  }
-  .btn.ghost{background:#fff; color:var(--accent)}
-  .tip{color:var(--sub); font-size:13px; margin-top:10px}
-  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px}
-  .card{
-    background:var(--card); border:1px solid var(--line); border-radius:13px;
-    padding:14px 15px; display:flex; flex-direction:column; gap:8px;
-    transition:border-color .15s, box-shadow .15s, transform .15s;
-  }
-  .card:hover{border-color:#c7d2fe; box-shadow:0 6px 18px rgba(37,99,235,.08)}
-  .card.hit{border-color:var(--accent); background:var(--accent-soft); box-shadow:0 8px 22px rgba(37,99,235,.14)}
-  .card h3{margin:0; font-size:16px; display:flex; align-items:center; gap:8px}
-  .badge{
-    font-size:11px; padding:1px 7px; border-radius:999px;
-    background:var(--accent); color:#fff; font-weight:600;
-  }
-  .badge.plain{background:#eef0f3; color:var(--sub); font-weight:500}
-  .nums{display:flex; gap:14px; color:var(--sub); font-size:13px}
-  .nums b{color:var(--text); font-weight:600}
-  .card a{
-    margin-top:2px; align-self:flex-start; text-decoration:none; font-size:14px;
-    color:var(--accent); border-bottom:1px dashed rgba(37,99,235,.4);
-  }
-  footer{color:var(--sub); font-size:12.5px; margin-top:26px; line-height:1.8}
-  code{background:#eef0f3; padding:1px 5px; border-radius:5px; font-size:12.5px}
+:root{--ink:#0f172a;--sub:#64748b;--line:#e6ebf4;--blue:#1f45d4;--blue2:#2f6bf0;--card:#fff;}
+*{box-sizing:border-box}
+body{margin:0;background:
+ radial-gradient(900px 480px at 8% -10%,#dfe9ff 0,rgba(223,233,255,0) 70%),
+ radial-gradient(760px 420px at 96% 4%,#e7e0ff 0,rgba(231,224,255,0) 70%),
+ radial-gradient(700px 520px at 50% 108%,#dff5f1 0,rgba(223,245,241,0) 70%),
+ #f6f8fd;color:var(--ink);
+ font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+ -webkit-font-smoothing:antialiased;}
+.wrap{max-width:1080px;margin:0 auto;padding:32px 24px 72px}
+.hero{position:relative;overflow:hidden;border-radius:26px;padding:34px 38px 30px;
+ background:
+  radial-gradient(620px 300px at 88% 8%,rgba(45,212,191,.30),rgba(45,212,191,0) 62%),
+  radial-gradient(520px 300px at 74% 96%,rgba(168,85,247,.28),rgba(168,85,247,0) 64%),
+  radial-gradient(420px 260px at 4% 88%,rgba(56,189,248,.24),rgba(56,189,248,0) 66%),
+  linear-gradient(135deg,#0a1024 0%,#141a46 34%,#241a56 62%,#0e2a4a 100%);color:#fff;
+ box-shadow:0 24px 60px rgba(20,26,70,.32),inset 0 1px 0 rgba(255,255,255,.09)}
+.hero>*{position:relative;z-index:1}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.4px;opacity:.95}
+.logo{width:32px;height:32px;border-radius:10px;
+ background:linear-gradient(135deg,rgba(56,189,248,.9),rgba(168,85,247,.85));
+ display:grid;place-items:center;font-size:16px}
+.hero h1{margin:16px 0 8px;font-size:40px;line-height:1.14;letter-spacing:-.5px}
+.hero p{margin:0;opacity:.85;font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin-top:26px;
+ background:rgba(255,255,255,.16);border-radius:16px;overflow:hidden}
+.stat{padding:14px 18px;background:rgba(10,16,40,.42)}
+.stat b{display:block;font-size:22px;line-height:1.25;font-variant-numeric:tabular-nums}
+.stat span{font-size:12.5px;letter-spacing:.6px;opacity:.72}
+.topbar{margin:26px 0 0;display:flex;gap:10px;flex-wrap:wrap}
+.sec{margin-top:44px}
+.eyebrow{margin:0;color:var(--blue2);font-size:12.5px;font-weight:700;letter-spacing:1.2px}
+.sec h2{margin:8px 0 6px;font-size:28px;letter-spacing:-.6px}
+.lead{margin:6px 0 20px;color:var(--sub);max-width:66ch}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.card{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);
+ border-radius:18px;padding:20px 20px 18px;box-shadow:0 8px 22px rgba(15,23,42,.05);
+ transition:transform .18s,box-shadow .18s,border-color .18s}
+.card:hover{transform:translateY(-3px);border-color:#d6e0f5;box-shadow:0 18px 36px rgba(20,26,70,.12)}
+.card.hot{border-color:#bcd0ff;box-shadow:0 12px 30px rgba(47,107,240,.16)}
+.card-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:28px}
+.card-hd h3{margin:0;font-size:17.5px;letter-spacing:-.2px}
+.badge{flex:none;background:#eef2ff;color:#3b4fd8;font-size:12px;font-weight:700;
+ padding:4px 10px;border-radius:999px;white-space:nowrap}
+.badge.hot{background:#1f45d4;color:#fff}
+.detail{margin:10px 0 0;color:var(--sub);font-size:13px;line-height:1.55}
+.addr{margin-top:12px;background:#f6f8fd;border:1px solid var(--line);border-radius:12px;
+ padding:9px 12px;overflow:auto;white-space:nowrap}
+.addr code{font-size:12.5px;color:#334155}
+.acts{display:flex;gap:10px;margin-top:auto;padding-top:16px}
+.acts .btn{flex:1 1 0;justify-content:center;min-width:0}
+.btn{appearance:none;border:1px solid var(--line);background:#fff;color:var(--ink);
+ border-radius:11px;padding:9px 12px;font-size:13.5px;cursor:pointer;text-decoration:none;
+ display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:.16s}
+.btn:hover{border-color:#c7d3ee}
+.btn.ghost{background:#f6f8fd}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.btn.primary:hover{background:#1a3cbb}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#0f172a;color:#fff;
+ padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+footer{margin-top:52px;padding-top:18px;border-top:1px solid var(--line);color:var(--sub);
+ font-size:13px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.wrap{padding:18px 16px 56px}.hero{padding:26px 22px 24px}
+ .hero h1{font-size:30px}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .acts{flex-wrap:wrap}.acts .btn{flex:1 1 46%}}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>分省订阅</h1>
-  <p class="lede">这些地址是各运营商的 HTTP→组播网关，<b>只有对应省份 + 对应宽带</b>的网络能播。选你所在省和运营商那一条。</p>
-
-  <div class="panel">
-    <div class="detect">
-      <span class="dot" id="dot"></span>
-      <span id="detectText">正在识别你所在省份和宽带…</span>
-      <span style="flex:1"></span>
-      <label>省份 <select id="provSel"><option value="">手动选择</option></select></label>
-      <label>宽带 <select id="ispSel">
-        <option value="">不限</option>
-        <option>电信</option><option>联通</option><option>移动</option><option>广电</option>
-      </select></label>
+  <section class="hero">
+    <div class="brand"><span class="logo">🗺️</span>IPTV 智能整理</div>
+    <h1>分省订阅</h1>
+    <p>运营商内网地址只对本省对应宽带有效，选自己「省份 + 宽带」那一张卡即可。</p>
+    <div class="stats">
+      <div class="stat"><b>27</b><span>个省-运营商包</span></div>
+      <div class="stat"><b>23</b><span>个省份</span></div>
+      <div class="stat"><b>2026-12-20 08:57</b><span>生成时间</span></div>
     </div>
-    <div class="tip">识别基于出口 IP 归属，可能不准（尤其是手机流量 / 代理 / 双栈网络）。识别错了直接在上面手动选。</div>
-  </div>
-
-  <div class="grid" id="grid"></div>
-
+    <div class="topbar">
+      <a class="btn" href="../index.html" style="background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff">← 返回首页</a>
+      <a class="btn" href="index.json" style="background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff">查看包清单 JSON</a>
+    </div>
+  </section>
+  <section class="sec">
+    <p class="eyebrow">全部</p>
+    <h2>27 个省-运营商包</h2>
+    <p class="lead">按省份排序，本省包置顶标注；完整包含全网频道，精简包只留本省常用台。</p>
+    <div class="grid">
+    <article class="card">
+      <header class="card-hd">
+        <h3>上海 · 电信</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 456 台（全网频道 + 本省专属），精简包 84 台。</p>
+      <div class="addr"><code>by-region/上海-电信-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E4%B8%8A%E6%B5%B7-%E7%94%B5%E4%BF%A1-full.m3u">复制完整包</button>
+        <a class="btn" href="%E4%B8%8A%E6%B5%B7-%E7%94%B5%E4%BF%A1.m3u" download>精简包</a>
+        <a class="btn primary" href="%E4%B8%8A%E6%B5%B7-%E7%94%B5%E4%BF%A1-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>云南 · 电信</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 460 台（全网频道 + 本省专属），精简包 84 台。</p>
+      <div class="addr"><code>by-region/云南-电信-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E4%BA%91%E5%8D%97-%E7%94%B5%E4%BF%A1-full.m3u">复制完整包</button>
+        <a class="btn" href="%E4%BA%91%E5%8D%97-%E7%94%B5%E4%BF%A1.m3u" download>精简包</a>
+        <a class="btn primary" href="%E4%BA%91%E5%8D%97-%E7%94%B5%E4%BF%A1-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>北京 · 电信</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 459 台（全网频道 + 本省专属），精简包 82 台。</p>
+      <div class="addr"><code>by-region/北京-电信-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E5%8C%97%E4%BA%AC-%E7%94%B5%E4%BF%A1-full.m3u">复制完整包</button>
+        <a class="btn" href="%E5%8C%97%E4%BA%AC-%E7%94%B5%E4%BF%A1.m3u" download>精简包</a>
+        <a class="btn primary" href="%E5%8C%97%E4%BA%AC-%E7%94%B5%E4%BF%A1-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>北京 · 联通</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 465 台（全网频道 + 本省专属），精简包 89 台。</p>
+      <div class="addr"><code>by-region/北京-联通-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E5%8C%97%E4%BA%AC-%E8%81%94%E9%80%9A-full.m3u">复制完整包</button>
+        <a class="btn" href="%E5%8C%97%E4%BA%AC-%E8%81%94%E9%80%9A.m3u" download>精简包</a>
+        <a class="btn primary" href="%E5%8C%97%E4%BA%AC-%E8%81%94%E9%80%9A-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>吉林 · 电信</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 461 台（全网频道 + 本省专属），精简包 82 台。</p>
+      <div class="addr"><code>by-region/吉林-电信-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E5%90%89%E6%9E%97-%E7%94%B5%E4%BF%A1-full.m3u">复制完整包</button>
+        <a class="btn" href="%E5%90%89%E6%9E%97-%E7%94%B5%E4%BF%A1.m3u" download>精简包</a>
+        <a class="btn primary" href="%E5%90%89%E6%9E%97-%E7%94%B5%E4%BF%A1-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>四川 · 电信</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 466 台（全网频道 + 本省专属），精简包 93 台。</p>
+      <div class="addr"><code>by-region/四川-电信-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E5%9B%9B%E5%B7%9D-%E7%94%B5%E4%BF%A1-full.m3u">复制完整包</button>
+        <a class="btn" href="%E5%9B%9B%E5%B7%9D-%E7%94%B5%E4%BF%A1.m3u" download>精简包</a>
+        <a class="btn primary" href="%E5%9B%9B%E5%B7%9D-%E7%94%B5%E4%BF%A1-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>天津 · 联通</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 461 台（全网频道 + 本省专属），精简包 86 台。</p>
+      <div class="addr"><code>by-region/天津-联通-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E5%A4%A9%E6%B4%A5-%E8%81%94%E9%80%9A-full.m3u">复制完整包</button>
+        <a class="btn" href="%E5%A4%A9%E6%B4%A5-%E8%81%94%E9%80%9A.m3u" download>精简包</a>
+        <a class="btn primary" href="%E5%A4%A9%E6%B4%A5-%E8%81%94%E9%80%9A-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>安徽 · 电信</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 451 台（全网频道 + 本省专属），精简包 76 台。</p>
+      <div class="addr"><code>by-region/安徽-电信-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E5%AE%89%E5%BE%BD-%E7%94%B5%E4%BF%A1-full.m3u">复制完整包</button>
+        <a class="btn" href="%E5%AE%89%E5%BE%BD-%E7%94%B5%E4%BF%A1.m3u" download>精简包</a>
+        <a class="btn primary" href="%E5%AE%89%E5%BE%BD-%E7%94%B5%E4%BF%A1-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>山东 · 电信</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 425 台（全网频道 + 本省专属），精简包 47 台。</p>
+      <div class="addr"><code>by-region/山东-电信-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E5%B1%B1%E4%B8%9C-%E7%94%B5%E4%BF%A1-full.m3u">复制完整包</button>
+        <a class="btn" href="%E5%B1%B1%E4%B8%9C-%E7%94%B5%E4%BF%A1.m3u" download>精简包</a>
+        <a class="btn primary" href="%E5%B1%B1%E4%B8%9C-%E7%94%B5%E4%BF%A1-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>山东 · 联通</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 441 台（全网频道 + 本省专属），精简包 65 台。</p>
+      <div class="addr"><code>by-region/山东-联通-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E5%B1%B1%E4%B8%9C-%E8%81%94%E9%80%9A-full.m3u">复制完整包</button>
+        <a class="btn" href="%E5%B1%B1%E4%B8%9C-%E8%81%94%E9%80%9A.m3u" download>精简包</a>
+        <a class="btn primary" href="%E5%B1%B1%E4%B8%9C-%E8%81%94%E9%80%9A-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>山西 · 联通</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 447 台（全网频道 + 本省专属），精简包 69 台。</p>
+      <div class="addr"><code>by-region/山西-联通-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E5%B1%B1%E8%A5%BF-%E8%81%94%E9%80%9A-full.m3u">复制完整包</button>
+        <a class="btn" href="%E5%B1%B1%E8%A5%BF-%E8%81%94%E9%80%9A.m3u" download>精简包</a>
+        <a class="btn primary" href="%E5%B1%B1%E8%A5%BF-%E8%81%94%E9%80%9A-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>广东 · 电信</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 438 台（全网频道 + 本省专属），精简包 62 台。</p>
+      <div class="addr"><code>by-region/广东-电信-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E5%B9%BF%E4%B8%9C-%E7%94%B5%E4%BF%A1-full.m3u">复制完整包</button>
+        <a class="btn" href="%E5%B9%BF%E4%B8%9C-%E7%94%B5%E4%BF%A1.m3u" download>精简包</a>
+        <a class="btn primary" href="%E5%B9%BF%E4%B8%9C-%E7%94%B5%E4%BF%A1-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>江苏 · 电信</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 423 台（全网频道 + 本省专属），精简包 44 台。</p>
+      <div class="addr"><code>by-region/江苏-电信-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E6%B1%9F%E8%8B%8F-%E7%94%B5%E4%BF%A1-full.m3u">复制完整包</button>
+        <a class="btn" href="%E6%B1%9F%E8%8B%8F-%E7%94%B5%E4%BF%A1.m3u" download>精简包</a>
+        <a class="btn primary" href="%E6%B1%9F%E8%8B%8F-%E7%94%B5%E4%BF%A1-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>河北 · 电信</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 466 台（全网频道 + 本省专属），精简包 91 台。</p>
+      <div class="addr"><code>by-region/河北-电信-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E6%B2%B3%E5%8C%97-%E7%94%B5%E4%BF%A1-full.m3u">复制完整包</button>
+        <a class="btn" href="%E6%B2%B3%E5%8C%97-%E7%94%B5%E4%BF%A1.m3u" download>精简包</a>
+        <a class="btn primary" href="%E6%B2%B3%E5%8C%97-%E7%94%B5%E4%BF%A1-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>河北 · 联通</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 451 台（全网频道 + 本省专属），精简包 74 台。</p>
+      <div class="addr"><code>by-region/河北-联通-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E6%B2%B3%E5%8C%97-%E8%81%94%E9%80%9A-full.m3u">复制完整包</button>
+        <a class="btn" href="%E6%B2%B3%E5%8C%97-%E8%81%94%E9%80%9A.m3u" download>精简包</a>
+        <a class="btn primary" href="%E6%B2%B3%E5%8C%97-%E8%81%94%E9%80%9A-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>河南 · 电信</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 433 台（全网频道 + 本省专属），精简包 57 台。</p>
+      <div class="addr"><code>by-region/河南-电信-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E6%B2%B3%E5%8D%97-%E7%94%B5%E4%BF%A1-full.m3u">复制完整包</button>
+        <a class="btn" href="%E6%B2%B3%E5%8D%97-%E7%94%B5%E4%BF%A1.m3u" download>精简包</a>
+        <a class="btn primary" href="%E6%B2%B3%E5%8D%97-%E7%94%B5%E4%BF%A1-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>河南 · 联通</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 446 台（全网频道 + 本省专属），精简包 69 台。</p>
+      <div class="addr"><code>by-region/河南-联通-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E6%B2%B3%E5%8D%97-%E8%81%94%E9%80%9A-full.m3u">复制完整包</button>
+        <a class="btn" href="%E6%B2%B3%E5%8D%97-%E8%81%94%E9%80%9A.m3u" download>精简包</a>
+        <a class="btn primary" href="%E6%B2%B3%E5%8D%97-%E8%81%94%E9%80%9A-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>浙江 · 电信</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 428 台（全网频道 + 本省专属），精简包 49 台。</p>
+      <div class="addr"><code>by-region/浙江-电信-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E6%B5%99%E6%B1%9F-%E7%94%B5%E4%BF%A1-full.m3u">复制完整包</button>
+        <a class="btn" href="%E6%B5%99%E6%B1%9F-%E7%94%B5%E4%BF%A1.m3u" download>精简包</a>
+        <a class="btn primary" href="%E6%B5%99%E6%B1%9F-%E7%94%B5%E4%BF%A1-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>海南 · 电信</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 448 台（全网频道 + 本省专属），精简包 72 台。</p>
+      <div class="addr"><code>by-region/海南-电信-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E6%B5%B7%E5%8D%97-%E7%94%B5%E4%BF%A1-full.m3u">复制完整包</button>
+        <a class="btn" href="%E6%B5%B7%E5%8D%97-%E7%94%B5%E4%BF%A1.m3u" download>精简包</a>
+        <a class="btn primary" href="%E6%B5%B7%E5%8D%97-%E7%94%B5%E4%BF%A1-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>湖北 · 电信</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 435 台（全网频道 + 本省专属），精简包 59 台。</p>
+      <div class="addr"><code>by-region/湖北-电信-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E6%B9%96%E5%8C%97-%E7%94%B5%E4%BF%A1-full.m3u">复制完整包</button>
+        <a class="btn" href="%E6%B9%96%E5%8C%97-%E7%94%B5%E4%BF%A1.m3u" download>精简包</a>
+        <a class="btn primary" href="%E6%B9%96%E5%8C%97-%E7%94%B5%E4%BF%A1-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>湖南 · 电信</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 459 台（全网频道 + 本省专属），精简包 86 台。</p>
+      <div class="addr"><code>by-region/湖南-电信-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E6%B9%96%E5%8D%97-%E7%94%B5%E4%BF%A1-full.m3u">复制完整包</button>
+        <a class="btn" href="%E6%B9%96%E5%8D%97-%E7%94%B5%E4%BF%A1.m3u" download>精简包</a>
+        <a class="btn primary" href="%E6%B9%96%E5%8D%97-%E7%94%B5%E4%BF%A1-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>福建 · 电信</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 441 台（全网频道 + 本省专属），精简包 65 台。</p>
+      <div class="addr"><code>by-region/福建-电信-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E7%A6%8F%E5%BB%BA-%E7%94%B5%E4%BF%A1-full.m3u">复制完整包</button>
+        <a class="btn" href="%E7%A6%8F%E5%BB%BA-%E7%94%B5%E4%BF%A1.m3u" download>精简包</a>
+        <a class="btn primary" href="%E7%A6%8F%E5%BB%BA-%E7%94%B5%E4%BF%A1-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>贵州 · 电信</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 456 台（全网频道 + 本省专属），精简包 81 台。</p>
+      <div class="addr"><code>by-region/贵州-电信-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E8%B4%B5%E5%B7%9E-%E7%94%B5%E4%BF%A1-full.m3u">复制完整包</button>
+        <a class="btn" href="%E8%B4%B5%E5%B7%9E-%E7%94%B5%E4%BF%A1.m3u" download>精简包</a>
+        <a class="btn primary" href="%E8%B4%B5%E5%B7%9E-%E7%94%B5%E4%BF%A1-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>辽宁 · 联通</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 454 台（全网频道 + 本省专属），精简包 80 台。</p>
+      <div class="addr"><code>by-region/辽宁-联通-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E8%BE%BD%E5%AE%81-%E8%81%94%E9%80%9A-full.m3u">复制完整包</button>
+        <a class="btn" href="%E8%BE%BD%E5%AE%81-%E8%81%94%E9%80%9A.m3u" download>精简包</a>
+        <a class="btn primary" href="%E8%BE%BD%E5%AE%81-%E8%81%94%E9%80%9A-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>重庆 · 联通</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 424 台（全网频道 + 本省专属），精简包 44 台。</p>
+      <div class="addr"><code>by-region/重庆-联通-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E9%87%8D%E5%BA%86-%E8%81%94%E9%80%9A-full.m3u">复制完整包</button>
+        <a class="btn" href="%E9%87%8D%E5%BA%86-%E8%81%94%E9%80%9A.m3u" download>精简包</a>
+        <a class="btn primary" href="%E9%87%8D%E5%BA%86-%E8%81%94%E9%80%9A-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>陕西 · 电信</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 438 台（全网频道 + 本省专属），精简包 61 台。</p>
+      <div class="addr"><code>by-region/陕西-电信-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E9%99%95%E8%A5%BF-%E7%94%B5%E4%BF%A1-full.m3u">复制完整包</button>
+        <a class="btn" href="%E9%99%95%E8%A5%BF-%E7%94%B5%E4%BF%A1.m3u" download>精简包</a>
+        <a class="btn primary" href="%E9%99%95%E8%A5%BF-%E7%94%B5%E4%BF%A1-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    <article class="card">
+      <header class="card-hd">
+        <h3>黑龙江 · 联通</h3>
+        <span class="badge">M3U</span>
+      </header>
+      <p class="detail">完整包 448 台（全网频道 + 本省专属），精简包 74 台。</p>
+      <div class="addr"><code>by-region/黑龙江-联通-full.m3u</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="%E9%BB%91%E9%BE%99%E6%B1%9F-%E8%81%94%E9%80%9A-full.m3u">复制完整包</button>
+        <a class="btn" href="%E9%BB%91%E9%BE%99%E6%B1%9F-%E8%81%94%E9%80%9A.m3u" download>精简包</a>
+        <a class="btn primary" href="%E9%BB%91%E9%BE%99%E6%B1%9F-%E8%81%94%E9%80%9A-full.m3u" download>下载完整包</a>
+      </div>
+    </article>
+    </div>
+  </section>
   <footer>
-    数据来自 <code>index.json</code>，由 GitHub Actions 每轮采集自动更新；清单里每个包都是一份独立 m3u，可整条贴进播放器订阅。<br>
-    同一省不同地市、不同城域网也可能不通，所以每个台在同一运营商下都留了多条备选，播放器会自动往下试。
+    <span>由 IPTV 智能整理 自动生成，北京时间 2026-12-20 08:57:10。</span>
+    <span>完整包 = 全网频道 + 本省专属频道；精简包只留本省可播的常用台。</span>
   </footer>
 </div>
-
+<div class="toast" id="toast">已复制</div>
 <script>
-const ISP_MAP = [
-  [/telecom|chinanet|ctcc/i, '电信'],
-  [/unicom|cncgroup/i, '联通'],
-  [/mobile|cmcc/i, '移动'],
-  [/broadnet|radio\s*&?\s*tv|cable|catv/i, '广电'],
-  [/cernet/i, '广电']
-];
-const REGION_CN = {
-  'beijing':'北京','tianjin':'天津','hebei':'河北','shanxi':'山西',
-  'inner mongolia':'内蒙古','nei mongol':'内蒙古','liaoning':'辽宁','jilin':'吉林',
-  'heilongjiang':'黑龙江','shanghai':'上海','jiangsu':'江苏','zhejiang':'浙江',
-  'anhui':'安徽','fujian':'福建','jiangxi':'江西','shandong':'山东','henan':'河南',
-  'hubei':'湖北','hunan':'湖南','guangdong':'广东','guangxi':'广西','hainan':'海南',
-  'chongqing':'重庆','sichuan':'四川','guizhou':'贵州','yunnan':'云南','tibet':'西藏',
-  'xizang':'西藏','shaanxi':'陕西','gansu':'甘肃','qinghai':'青海','ningxia':'宁夏',
-  'xinjiang':'新疆','hong kong':'香港','macau':'澳门','macao':'澳门','taiwan':'台湾'
-};
-
-const grid = document.getElementById('grid');
-const provSel = document.getElementById('provSel');
-const ispSel = document.getElementById('ispSel');
-const dot = document.getElementById('dot');
-const detectText = document.getElementById('detectText');
-let regions = [];
-
-function normalizeRegion(name){
-  if(!name) return '';
-  const key = name.trim().toLowerCase();
-  return REGION_CN[key] || name.trim();
-}
-
-function ispFromOrg(org){
-  if(!org) return '';
-  for(const [re, name] of ISP_MAP){ if(re.test(org)) return name; }
-  return '';
-}
-
-function render(){
-  const p = provSel.value, i = ispSel.value;
-  grid.innerHTML = '';
-  const list = regions.filter(r => (!p || r.province === p) && (!i || r.isp === i));
-  if(!list.length){
-    grid.innerHTML = '<div class="panel">没有匹配的包，换个省份或宽带试试。</div>';
-    return;
-  }
-  for(const r of list){
-    const hit = r.province === p && r.isp === i;
-    const cctv = r.full_cctv != null ? r.full_cctv : r.cctv;
-    const sat = r.full_satellite != null ? r.full_satellite : r.satellite;
-    const el = document.createElement('div');
-    el.className = 'card' + (hit ? ' hit' : '');
-    el.innerHTML = `
-      <h3>${r.province} · ${r.isp}
-        ${hit ? '<span class="badge">推荐</span>' : ''}
-        ${(cctv >= 10 && sat >= 20) ? '' : '<span class="badge plain">频道偏少</span>'}
-      </h3>
-      <div class="nums">
-        <span>频道 <b>${r.full_channels || r.channels}</b></span>
-        <span>央视 <b>${cctv}</b></span>
-        <span>卫视 <b>${sat}</b></span>
-      </div>
-      ${r.full_file ? `
-        <a href="./${encodeURIComponent(r.full_file)}">完整包 ${r.full_file}</a>
-        <a href="./${encodeURIComponent(r.file)}" style="opacity:.7">仅本网 ${r.file}</a>`
-      : `<a href="./${encodeURIComponent(r.file)}">订阅 ${r.file}</a>`}`;
-    grid.appendChild(el);
-  }
-}
-
-async function detect(){
-  const qs = new URLSearchParams(location.search);
-  const presetProv = qs.get('p'), presetIsp = qs.get('isp');
-  let prov = presetProv || localStorage.getItem('itv_prov') || '';
-  let isp = presetIsp || localStorage.getItem('itv_isp') || '';
-
-  if(!prov){
-    try{
-      // ipapi.co 在国外，国内网络经常超时；限时 2.5 秒，超时就让用户手选，不能卡住整页
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 2500);
-      const r = await fetch('https://ipapi.co/json/', {cache:'no-store', signal: ctl.signal});
-      clearTimeout(timer);
-      const j = await r.json();
-      prov = normalizeRegion(j.region || j.city);
-      isp = ispFromOrg(j.org);
-      if(prov){
-        dot.className = 'dot ok';
-        detectText.innerHTML = `识别到：<b>${prov}</b>${isp ? ' · ' + isp : ''} —— 如果不准，手动改`;
-      }
-    }catch(e){ /* 下面兜底 */ }
-    if(!prov){
-      dot.className = 'dot warn';
-      detectText.textContent = '没能识别你的网络归属，请手动选择省份和宽带';
-    }
-  }else{
-    dot.className = 'dot ok';
-    detectText.innerHTML = `已选：<b>${prov}</b>${isp ? ' · ' + isp : ''}`;
-  }
-
-  if(prov && ![...provSel.options].some(o => o.value === prov)){
-    const o = document.createElement('option'); o.value = o.textContent = prov; provSel.appendChild(o);
-  }
-  provSel.value = prov || '';
-  ispSel.value = isp || '';
-  localStorage.setItem('itv_prov', provSel.value);
-  localStorage.setItem('itv_isp', ispSel.value);
-  render();
-}
-
-async function boot(){
-  try{
-    const res = await fetch('./index.json', {cache:'no-store'});
-    const data = await res.json();
-    regions = data.regions || [];
-  }catch(e){
-    grid.innerHTML = '<div class="panel">读不到 index.json，稍后再试。</div>';
-    return;
-  }
-  const provs = [...new Set(regions.map(r => r.province))];
-  for(const p of provs){
-    const o = document.createElement('option'); o.value = o.textContent = p; provSel.appendChild(o);
-  }
-  provSel.addEventListener('change', () => {
-    localStorage.setItem('itv_prov', provSel.value);
-    localStorage.setItem('itv_isp', ispSel.value);
-    render();
-  });
-  ispSel.addEventListener('change', () => {
-    localStorage.setItem('itv_isp', ispSel.value);
-    render();
-  });
-
-  // 先把已记住的省份渲染出来，IP 识别放到后台跑，不能让网络卡住首屏
-  const savedProv = localStorage.getItem('itv_prov') || '';
-  const savedIsp = localStorage.getItem('itv_isp') || '';
-  if(savedProv){ provSel.value = savedProv; ispSel.value = savedIsp; }
-  render();
-  detect();
-}
-
-boot();
+const toast=(m)=>{const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');
+ setTimeout(()=>t.classList.remove('on'),1500);};
+document.addEventListener('click',async(e)=>{
+ const c=e.target.closest('[data-copy]'); if(!c) return;
+ const url=new URL(c.dataset.copy,location.href).href;
+ try{await navigator.clipboard.writeText(url);toast('已复制完整包地址');}
+ catch{prompt('复制这个地址：',url);}
+});
 </script>
 </body>
 </html>
