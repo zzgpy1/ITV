@@ -1,10 +1,10 @@
-import asyncio
 from datetime import datetime
-from typing import List, Dict
+from typing import List
 from src.logger import logger
-from src.database import get_db_cache, channel_key
+from src.database import get_db_cache
 from src.candidate.models import ObservationResult, CandidateStatus
 from src.config_loader import config
+
 
 class CandidateObserver:
     MIN_SUCCESS_COUNT = config.candidate_min_success
@@ -25,81 +25,61 @@ class CandidateObserver:
 
     async def add_candidates_batch(self, sources: List[tuple]):
         await self._ensure_db()
-        for key, name, url in sources:
-            await self.db.add_to_candidate(key, name, url)
+        await self.db.add_candidates_batch(sources)
 
     async def observe_batch_from_cache(self, batch_size: int = None) -> List[ObservationResult]:
+        """从候选池挑出达到稳定标准的源。
+
+        以前是「先查 key 列表，再逐条 SELECT name/url」的 N+1 查询（最多 3000 次），
+        现在一次取全字段；达标写回也走 db.set_candidate_status。
+        """
         if batch_size is None:
             batch_size = self.MAX_OBSERVE_PER_RUN
         await self._ensure_db()
-        # 获取所有观察中的候选统计
-        stats = await self.db.get_candidate_stats_batch()
-        # 筛选出observing状态的候选（从数据库查询，这里简化，我们直接从数据库获取所有，然后过滤）
-        cursor = await self.db._conn.execute('SELECT channel_key, name, url, status FROM candidate_pool WHERE status = ?', ('observing',))
-        rows = await cursor.fetchall()
+
+        rows = await self.db.get_candidates_by_status("observing", limit=batch_size)
         if not rows:
             return []
-        # 按发现时间排序
-        cursor = await self.db._conn.execute('SELECT channel_key FROM candidate_pool WHERE status = ? ORDER BY discovered_at ASC LIMIT ?', ('observing', batch_size))
-        keys = [row[0] for row in await cursor.fetchall()]
+
         stable_results = []
-        processed = 0
-        for key in keys:
-            stat = stats.get(key)
-            if not stat:
-                continue
-            # 获取名称和url
-            cursor = await self.db._conn.execute('SELECT name, url FROM candidate_pool WHERE channel_key = ?', (key,))
-            row = await cursor.fetchone()
-            if not row:
-                continue
-            name, url = row
-            obs = ObservationResult(source_key=key, channel_name=name, url=url)
-            obs.success_count = stat["success"]
-            obs.fail_count = stat["fail"]
-            obs.avg_latency = stat["avg"]
-            obs.check_count = stat["success"] + stat["fail"]
+        for idx, row in enumerate(rows, 1):
+            obs = ObservationResult(source_key=row["key"], channel_name=row["name"], url=row["url"])
+            obs.success_count = row["success"] or 0
+            obs.fail_count = row["fail"] or 0
+            obs.avg_latency = row["avg"] or 0
+            obs.check_count = obs.success_count + obs.fail_count
             obs.last_check = datetime.now()
-            if obs.check_count >= self.MIN_SUCCESS_COUNT and obs.success_rate >= self.MIN_SUCCESS_RATE and obs.avg_latency <= self.MAX_AVG_LATENCY:
-                obs.status = CandidateStatus.STABLE
-                # 更新数据库状态
-                await self.db._conn.execute('UPDATE candidate_pool SET status = ? WHERE channel_key = ?', ('stable', key))
-                await self.db._conn.commit()
-                stable_results.append(obs)
-                logger.debug(f"✅ 候选源稳定: {name} (成功率 {obs.success_rate:.2%}, 延迟 {obs.avg_latency}ms)")
-            processed += 1
-            if processed % 100 == 0:
-                logger.info(f"  📊 观察进度: {processed}/{len(keys)}，稳定 {len(stable_results)} 个")
+
+            if obs.check_count >= self.MIN_SUCCESS_COUNT:
+                rate_ok = obs.success_rate >= self.MIN_SUCCESS_RATE
+                lat_ok = 0 < obs.avg_latency <= self.MAX_AVG_LATENCY
+                if rate_ok and lat_ok:
+                    obs.status = CandidateStatus.STABLE
+                    await self.db.set_candidate_status(row["key"], "stable")
+                    stable_results.append(obs)
+                    logger.debug(f"✅ 候选源稳定: {obs.channel_name} "
+                                 f"(成功率 {obs.success_rate:.2%}, 延迟 {obs.avg_latency}ms)")
+            if idx % 100 == 0:
+                logger.info(f"  📊 观察进度: {idx}/{len(rows)}，稳定 {len(stable_results)} 个")
         return stable_results
 
     async def get_stable_candidates(self) -> List[ObservationResult]:
         await self._ensure_db()
-        cursor = await self.db._conn.execute('SELECT channel_key, name, url, avg_latency, success_count, fail_count FROM candidate_pool WHERE status = ?', ('stable',))
-        rows = await cursor.fetchall()
+        rows = await self.db.get_candidates_by_status("stable", limit=self.MAX_OBSERVE_PER_RUN)
         result = []
         for row in rows:
-            obs = ObservationResult(source_key=row[0], channel_name=row[1], url=row[2])
-            obs.avg_latency = row[3]
-            obs.success_count = row[4]
-            obs.fail_count = row[5]
+            obs = ObservationResult(source_key=row["key"], channel_name=row["name"], url=row["url"])
+            obs.avg_latency = row["avg"] or 0
+            obs.success_count = row["success"] or 0
+            obs.fail_count = row["fail"] or 0
             obs.status = CandidateStatus.STABLE
             result.append(obs)
         return result
 
     async def mark_promoted(self, source_key: str):
         await self._ensure_db()
-        await self.db._conn.execute('UPDATE candidate_pool SET status = ? WHERE channel_key = ?', ('promoted', source_key))
-        await self.db._conn.commit()
+        await self.db.set_candidate_status(source_key, "promoted")
 
     async def get_statistics(self) -> dict:
         await self._ensure_db()
-        cursor = await self.db._conn.execute('SELECT status, COUNT(*) FROM candidate_pool GROUP BY status')
-        rows = await cursor.fetchall()
-        stats = {'total': 0, 'observing': 0, 'stable': 0, 'promoted': 0, 'rejected': 0}
-        for status, count in rows:
-            stats['total'] += count
-            if status == 'observing': stats['observing'] = count
-            elif status == 'stable': stats['stable'] = count
-            elif status == 'promoted': stats['promoted'] = count
-            elif status == 'rejected': stats['rejected'] = count
-        return stats
+        return await self.db.get_candidate_statistics()
