@@ -12,14 +12,12 @@ https://raw.githubusercontent.com/YueChan/Live/main/IPTV.m3u
 https://raw.githubusercontent.com/CCSH/IPTV/refs/heads/main/live.txt
 https://raw.githubusercontent.com/kakaxi-1/IPTV/main/iptv.txt
 https://raw.githubusercontent.com/zzgpy1/iptv-pro/main/iptv.txt
-https://tv.19860519.xyz
-https://iptv.19860519.xyz/result.txt
 https://raw.githubusercontent.com/Guovin/iptv-api/gd/output/result.m3u
 https://raw.githubusercontent.com/Guovin/iptv-api/gd/output/ipv6/result.m3u
 https://raw.githubusercontent.com/Kimentanm/aptv/master/m3u/iptv.m3u
 https://raw.githubusercontent.com/zbefine/iptv/main/iptv.m3u
 
 
-[WHITELIST]
-# 以下是订阅源的白名单，白名单内的订阅源获取的接口将不会参与测速，始终保留至结果最前。
-# This is the whitelist for subscription sources. Subscription sources in the whitelist will not participate in speed testing and will always be retained at the front of the results.
+# [WHITELIST]
+# 注意：白名单机制目前没有接入采集流程（src/subscribe_manager.get_whitelist 无人调用），
+# 在这里填地址不会生效。要做「不过测速、永远保留」的源，请直接改进 src/run.py 的流程。
