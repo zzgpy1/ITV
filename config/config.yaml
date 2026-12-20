@@ -48,7 +48,7 @@ dead_source_threshold: 8             # 连续失败 N 次转为「长期失效�
 dead_source_retest_days: 7           # 长期失效地址多少天后重新排队复测，避免结果一轮比一轮少
 # 冷却阶梯（小时）：第一档必须比调度间隔（6 小时）长，否则刚冻结下一轮就全到期，等于没冻
 fail_cooldown_ladder_hours: [12, 24, 72, 168]
-frozen_skip_min_streak: 2            # 连续失败 2 次起进入冷却跳过（1 次算抖动，仍测）
+frozen_skip_min_streak: 1            # 失败 1 次即按 12 小时冷却跳过（防抖交给 fail_count_interval_minutes: 30）
 revive_quota_per_round: 600          # 每轮最多放回多少条到期死链，其余推迟到下一轮，避免一轮被撑爆
 freeze_defer_hours: 6                # 超出复活配额的到期死链推迟多少小时（≈下一轮）
 freeze_retest_hours: 1                # 旧参数，保留兼容（新逻辑走 fail_cooldown_ladder_hours）
