@@ -107,7 +107,8 @@ async def validate_batch(channels: list) -> list:
         elif kind == "need":
             need_validate.append(ch)
 
-    logger.info(f"🔍 ffmpeg 深度验证: {len(need_validate)} 个需验证，{len(cached_valid)} 个来自缓存/HTTP")
+    logger.info(f"🔍 ffmpeg 深度验证: {len(need_validate)} 个需验证，{len(cached_valid)} 个来自缓存/HTTP"
+                f"（缓存只说明编码信息，不算本轮实测证据）")
 
     if config.ffmpeg_mode == "quick":
         return cached_valid + need_validate  # 不深度验证，直接返回
