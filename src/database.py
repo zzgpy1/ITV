@@ -323,7 +323,7 @@ class DatabaseCache:
         await cursor.close()
         if not row: return False
         retest_after, fail_streak = row[0], (row[1] or 0)
-        if fail_streak < int(config.get("frozen_skip_min_streak", 2)):
+        if fail_streak < int(config.get("frozen_skip_min_streak", 1)):
             # 未达阈值，仅处于计数阶段，允许继续参与测速
             return False
         try:
@@ -599,7 +599,7 @@ class DatabaseCache:
         """当前仍在冻结期的 URL 集合：一次查询代替逐条 is_frozen（1.7 万次串行查询）"""
         if not self._conn: return set()
         now = datetime.now()
-        min_streak = int(config.get("frozen_skip_min_streak", 2))
+        min_streak = int(config.get("frozen_skip_min_streak", 1))
         cursor = await self._conn.execute('SELECT url, retest_after, fail_streak FROM frozen_sources')
         rows = await cursor.fetchall()
         await cursor.close()
@@ -795,4 +795,5 @@ async def get_db_cache() -> DatabaseCache:
 
 def channel_key(name: str, url: str) -> str:
     return hashlib.md5(f"{name}|{url}".encode()).hexdigest()
+
 
