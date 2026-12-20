@@ -34,7 +34,7 @@ async def main():
     try:
         src_tv = Path(config.output_dir) / "tv.m3u"
         if src_tv.exists() and src_tv.stat().st_size > 1024:
-            prev_tv = Path(os.environ.get("TEMP", "/tmp")) / "iptv_prev_tv.m3u"
+            prev_tv = Path(os.environ.get("TEMP", "/tmp")) / f"iptv_prev_tv_{os.getpid()}.m3u"
             prev_tv.write_bytes(src_tv.read_bytes())
     except Exception as e:
         logger.warning(f"快照上一轮 tv.m3u 失败: {e}")
@@ -57,7 +57,7 @@ async def main():
         logger.warning(f"清理历史数据失败: {e}")
 
     stable_mgr = StableManager()
-    # 固定源不再启动即写库：改为每轮实测它的所有备选地址，谁能播才用谁（见下方 fixed_verified）
+    # 固定源不再启动即写库：改为每轮把它的所有备选地址当普通候选实测，谁能播才用谁
 
     demo_order = parse_demo_order_with_categories() if config.enable_demo_filter else []
 
@@ -72,6 +72,9 @@ async def main():
 
     # 阶段 2：完整流程
     sub_mgr = SubscribeManager()
+    # 订阅源的唯一来源是 config/subscribe.txt；它为空时才回退到 config.yaml 的分组。
+    # 注意：不要再把 enabled 分组「追加」进来——那会把 iptv-org 的上千条一起拉进本轮，
+    # 直接把 60 分钟的 job 撑爆。
     sources = sub_mgr.get_all_subscribe_urls() or config.iptv_sources
     logger.info(f"📋 使用 {len(sources)} 个源")
 
@@ -137,36 +140,27 @@ async def main():
     # 兜底：本轮没测到的台，沿用上一轮已上线的地址（所有频道，不只央视/卫视）。
     # 不这么做的话，榜单会一轮比一轮短——测速抖动一次，台就永久消失。
     try:
-        carry_over_missing(merged, prev_path=prev_tv, limit=3, focus_only=False)
+        carry_over_missing(merged, prev_path=prev_tv, limit=1,
+                           focus_only=True, append_backup=False)
     except Exception as e:
         logger.warning(f"沿用上一轮地址失败: {e}")
 
-    # 最后一道兜底：自带候选里还有、但本轮完全没测到的央视台（如 CCTV-2），
-    # 直接放进列表（标注未实测），客户端自己有 wifi/宽带差异，能播就用
-    try:
-        have = {ch.get("name", "") for ch in merged}
-        extra_added2 = 0
-        for _name, _urls in EXTRA_SOURCES.items():
-            if _name in have or should_skip_channel(_name):
-                continue
-            _use = [u for u in _urls if u][:2]
-            if not _use:
-                continue
-            merged.append({"name": _name, "url": _use[0], "urls": _use,
-                           "latency": 9999, "source_state": "extra_fallback"})
-            extra_added2 += 1
-        if extra_added2:
-            logger.info(f"🩹 缺口台补入自带候选: {extra_added2} 个（未实测，客户端可试播）")
-    except Exception as e:
-        logger.warning(f"缺口台补入失败: {e}")
+    # 注意：这里曾有「缺口台从 EXTRA_SOURCES 直接补入」的兜底，已移除。
+    # 那些地址（运营商 tsfile，如 124.165.251.82:85）云端实测几乎全是 502，
+    # 补进去等于保证黑屏。EXTRA_SOURCES 仍作为普通候选参与测速与闸门（见上方 extra_added），
+    # 能过的一直在列表里，过不了的就不该出现。
 
     # ===== 关键：直接让 Generator 做分类，不再预先调用 filter_and_order_by_demo =====
     # 原始候选一并传进去：云端没有 IPv6 出路，IPv6 列表要用候选地址兜底生成
-    generate_outputs_from_demo(merged, demo_order, raw_channels=list(channels_dict.values()))
-    logger.info(f"✅ 最终输出已生成")
-
+    # 自治模式必须在生成产物之前跑：本轮发现/提升出来的源才赶得上这次输出
     if config.autonomous_mode:
-        await run_autonomous_mode(skip_discover=True)
+        try:
+            await run_autonomous_mode(skip_discover=os.environ.get("AUTO_DISCOVER", "0") != "1")
+        except Exception as e:
+            logger.warning(f"自治模式执行失败（不影响本轮产物）: {e}")
+
+    generate_outputs_from_demo(merged, demo_order, raw_channels=list(channels_dict.values()))
+    logger.info("✅ 最终输出已生成")
 
     logger.info("🎉 全部完成！")
     await db.close()
