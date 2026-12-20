@@ -150,19 +150,23 @@ async def _verify_hls_segment(session: aiohttp.ClientSession, url: str, playlist
         text = playlist.decode('utf-8', 'replace')
         head_low = text.lstrip()[:200].lower()
         if head_low.startswith('<!doctype') or '<html' in head_low:
+            PROBE_STATS["seg_html_playlist"] += 1
             return False, 0.0, 0, 0.0
 
         # 直播窗口合理性
         seg_lines = [ln for ln in text.splitlines() if ln.startswith('#EXTINF')]
         refs = [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.strip().startswith('#')]
         if not refs:
+            PROBE_STATS["seg_no_ref"] += 1
             return False, 0.0, 0, 0.0
         m = re.search(r'#EXT-X-TARGETDURATION:\s*(\d+)', text)
         if m:
             td = int(m.group(1))
             if td <= 0 or td > 20:
+                PROBE_STATS["seg_bad_td"] += 1
                 return False, 0.0, 0, 0.0
         if len(refs) < 2 or len(seg_lines) < 2:
+            PROBE_STATS["seg_too_few"] += 1
             return False, 0.0, 0, 0.0
 
         # 直播沿：最后一段最不容易被窗口滚掉
@@ -170,30 +174,37 @@ async def _verify_hls_segment(session: aiohttp.ClientSession, url: str, playlist
         start = time.time()
         async with session.get(target, timeout=HEAD_TIMEOUT, headers=HEADERS) as resp:
             if resp.status not in (200, 206):
+                PROBE_STATS[f"seg_http_{resp.status}"] += 1
                 return False, 0.0, 0, 0.0
             chunk = await resp.content.read(SEGMENT_READ_BYTES)
         elapsed = max(time.time() - start, 0.001)
         if not chunk:
+            PROBE_STATS["seg_empty"] += 1
             return False, 0.0, 0, 0.0
 
         body = chunk.lstrip()
         # 拉到的还是 m3u8（主播放列表）-> 继续往下钻
         if body[:7] == b'#EXTM3U':
             if depth >= 2:
+                PROBE_STATS["seg_depth"] += 1
                 return False, 0.0, 0, 0.0
             return await _verify_hls_segment(session, target, chunk, depth + 1)
         # 网页 / 错误页
         if _looks_textual(chunk):
+            PROBE_STATS["seg_textual"] += 1
             return False, 0.0, 0, 0.0
 
         # 分片太小 -> 空流 / 占位黑屏
         if len(chunk) < MIN_SEGMENT_BYTES:
+            PROBE_STATS["seg_small"] += 1
             return False, 0.0, len(chunk), 0.0
         kbps = len(chunk) / elapsed / 1024
         if kbps < MIN_SEGMENT_KBPS:
+            PROBE_STATS["seg_slow"] += 1
             return False, kbps, len(chunk), elapsed
         return True, kbps, len(chunk), elapsed
-    except Exception:
+    except Exception as e:
+        PROBE_STATS["seg_exc_" + type(e).__name__] += 1
         return False, 0.0, 0, 0.0
 
 
@@ -235,7 +246,10 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
         # GET 却完全正常。实测同一批源「HEAD 通过 0.3% / 直接拉分片通过 74%」，
         # 用 HEAD 当门槛会把能播的源成批误杀。这里一次 Range GET 同时拿状态、类型和数据。
         start_download = time.time()
-        range_header = {"Range": f"bytes=0-{DOWNLOAD_CHUNK_SIZE-1}"}
+        # 探测只判「这地址活着、吐的是流」：读 64KB 足够，不必拉满 256KB。
+        # 拉满会把 20~40KB/s 的慢源拖成超时误杀，而质量本来就该由后面的闸门判。
+        probe_bytes = min(DOWNLOAD_CHUNK_SIZE, 65536)
+        range_header = {"Range": f"bytes=0-{probe_bytes-1}"}
         async with session.get(url, timeout=HTTP_TIMEOUT, headers={**HEADERS, **range_header},
                                allow_redirects=True) as resp:
             if resp.status not in (200, 206):
@@ -243,12 +257,7 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
                 await _record_failure(db, url, key, host)
                 return channel, 0, False, 0, False
             content_type = (resp.headers.get("content-type", "") or "").lower()
-            # 允许 HLS / TS / 通用二进制流，避免合法源因 content-type 被判死
-            if content_type and not any(t in content_type for t in VALID_CONTENT_TYPES):
-                PROBE_STATS["ctype:" + content_type.split(";")[0][:24]] += 1
-                await _record_failure(db, url, key, host)
-                return channel, 0, False, 0, False
-            data = await resp.content.read(DOWNLOAD_CHUNK_SIZE)
+            data = await resp.content.read(probe_bytes)
         head_latency = int((time.time() - start_download) * 1000)
         if not data:
             PROBE_STATS["empty_body"] += 1
@@ -263,6 +272,11 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
                 await _record_failure(db, url, key, host)
                 return channel, head_latency, False, 0, False
 
+        # content-type 只做参考：很多地方台把 m3u8 标成 text/html / application/json，
+        # 以前先按头拒会把能播的源整批误杀（实测 1151 条死在 text/html 上）。
+        # 真正靠内容判断：m3u8 看 #EXTM3U，裸流看 TS/FLV/MP4 签名，HTML 错误页由上面的模式拦。
+        ctype_ok = (not content_type) or any(t in content_type for t in VALID_CONTENT_TYPES)
+
         is_valid = False
         is_playlist = False
         if data.startswith(b'#EXTM3U') or b'#EXTINF' in data:
@@ -275,7 +289,10 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
                     is_valid = True
                     break
         if not is_valid:
-            PROBE_STATS["not_stream_" + repr(data[:6])[:16]] += 1
+            if ctype_ok:
+                PROBE_STATS["not_stream_" + repr(data[:6])[:16]] += 1
+            else:
+                PROBE_STATS["ctype_" + content_type.split(";")[0][:20]] += 1
             await _record_failure(db, url, key, host)
             return channel, head_latency, False, 0, False
         download_time = time.time() - start_download
