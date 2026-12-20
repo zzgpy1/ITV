@@ -60,8 +60,12 @@ _HOST_FAILS: dict = {}
 
 
 def _mark_fail(url: str, reason: str) -> None:
-    """记一个地址的失败原因（setdefault：保留最先命中的、最具体的那条）"""
-    if url:
+    """记一个地址的失败原因（setdefault：保留最先命中的、最具体的那条）
+
+    已经判通过的地址不再记失败：同一地址在重试/多段回退里可能先失败后成功，
+    两边都记会让「通过 + 失败」比唯一地址数多出来（上一轮就多记了 173 条，口径核对为负）。
+    """
+    if url and url not in PROBE_OK:
         PROBE_OUTCOME.setdefault(url, reason)
 
 
@@ -439,7 +443,7 @@ async def test_channels_concurrent(channels_dict: dict) -> list:
             normal_channels.append(ch)
 
     # --- 到期解冻：额外取一批可重测的冻结源加入测速队列 ---
-    retest_urls = await db.get_sources_to_retest(limit=500)
+    retest_urls = await db.get_sources_to_retest(limit=int(config.get("revive_quota_per_round", 600)))
     if retest_urls:
         existing_urls = {ch.get("url") for ch in normal_channels}
         for u in retest_urls:
@@ -447,8 +451,12 @@ async def test_channels_concurrent(channels_dict: dict) -> list:
                 normal_channels.append({"name": "retest", "url": u, "source_key": u})
 
     frozen_total = await db.get_frozen_count()
-    if frozen_in_batch or retest_urls:
-        logger.info(f"❄️ 冻结源 {frozen_in_batch} 个跳过；解冻重测 {len(retest_urls)} 个；冻结表总数 {frozen_total}")
+    unique_to_test = len({ch.get("url") for ch in normal_channels if ch.get("url")})
+    if frozen_in_batch or retest_urls or frozen_total:
+        logger.info(f"❄️ 冷却跳过 {frozen_in_batch} 条（连续失败≥2 且在冷却期）；到期复测 {len(retest_urls)} 条；"
+                    f"冻结表共 {frozen_total} 条；本轮实际待测 {unique_to_test} 条")
+        REPORT.update(frozen_skipped=frozen_in_batch, revived=len(retest_urls),
+                   frozen_total=frozen_total, probe_pool=unique_to_test)
 
     if not normal_channels:
         logger.warning("⚠️ 无可用源测速")
