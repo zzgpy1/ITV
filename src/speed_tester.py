@@ -170,7 +170,7 @@ async def _head_verify_maybe(session: aiohttp.ClientSession, url: str, timeout: 
         return False
 
 
-async def _verify_hls_segment(session: aiohttp.ClientSession, url: str, playlist: bytes,
+async def _verify_hls_segment(session: aiohttp.ClientSession, url: str, playlist: bytes, root_url: str = "",
                               depth: int = 0):
     """
     「能流畅播」判定（不依赖本地，云端就能判）：
@@ -181,23 +181,26 @@ async def _verify_hls_segment(session: aiohttp.ClientSession, url: str, playlist
          实测这批误杀占了失败原因的第一名（2453 条），其中 45% 在本机是能播的。
     返回 (ok, kbps, seg_bytes, seg_seconds)
     """
+    # 埋点一律用「频道原始地址」：子播放列表/分片的地址不能算进唯一地址口径里，
+    # 否则「通过 + 失败」会比唯一地址数还多（上一轮口径核对出现 -173 就是这个原因）
+    mark_url = root_url or url
     try:
         text = playlist.decode('utf-8', 'replace')
         head_low = text.lstrip()[:200].lower()
         if head_low.startswith('<!doctype') or '<html' in head_low:
-            _mark_fail(url, "seg_html_playlist")
+            _mark_fail(mark_url, "seg_html_playlist")
             return False, 0.0, 0, 0.0
 
         seg_lines = [ln for ln in text.splitlines() if ln.startswith('#EXTINF')]  # noqa: F841
         refs = [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.strip().startswith('#')]
         if not refs:
-            _mark_fail(url, "seg_no_ref")
+            _mark_fail(mark_url, "seg_no_ref")
             return False, 0.0, 0, 0.0
         m = re.search(r'#EXT-X-TARGETDURATION:\s*(\d+)', text)
         if m:
             td = int(m.group(1))
             if td <= 0 or td > 30:
-                _mark_fail(url, "seg_bad_td")
+                _mark_fail(mark_url, "seg_bad_td")
                 return False, 0.0, 0, 0.0
 
         # 单分片的 m3u8 也可能是能播的（部分县的轮播台），只要求至少有 1 段
@@ -234,20 +237,20 @@ async def _verify_hls_segment(session: aiohttp.ClientSession, url: str, playlist
 
         if child is not None:
             if depth >= 2:
-                _mark_fail(url, "seg_depth")
+                _mark_fail(mark_url, "seg_depth")
                 return False, 0.0, 0, 0.0
-            return await _verify_hls_segment(session, child[0], child[1], depth + 1)
+            return await _verify_hls_segment(session, child[0], child[1], depth + 1, mark_url)
 
         if best_kbps > 0:
-            _mark_fail(url, "seg_slow")
+            _mark_fail(mark_url, "seg_slow")
             return False, best_kbps, best_bytes, best_secs
         if best_bytes > 0:
-            _mark_fail(url, "seg_small")
+            _mark_fail(mark_url, "seg_small")
             return False, 0.0, best_bytes, 0.0
-        _mark_fail(url, "seg_no_data")
+        _mark_fail(mark_url, "seg_no_data")
         return False, 0.0, 0, 0.0
     except Exception as e:
-        _mark_fail(url, "seg_exc_" + type(e).__name__)
+        _mark_fail(mark_url, "seg_exc_" + type(e).__name__)
         return False, 0.0, 0, 0.0
 
 
@@ -747,4 +750,5 @@ async def apply_playback_gate(channels: list) -> list:
                  channels_covered=len(smooth_names),
                  median_kbps=(kbps[len(kbps) // 2] if kbps else 0))
     return passed
+
 
