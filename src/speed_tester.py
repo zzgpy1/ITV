@@ -127,12 +127,20 @@ async def _head_verify(session: aiohttp.ClientSession, url: str, timeout: int = 
 
 
 async def _head_verify_maybe(session: aiohttp.ClientSession, url: str, timeout: int = 5) -> bool:
-    """HEAD 判存活；服务器不支持 HEAD（403/405/501）时视为"无法判断"，放行"""
+    """轻量存活校验：Range GET 2KB。
+
+    HEAD 在国内直播服务器上极不可靠（403/404/400/直接断连），拿它判活会把好源误杀。
+    """
     try:
-        async with session.head(url, timeout=timeout, allow_redirects=True, headers=HEADERS) as resp:
-            if resp.status in (403, 405, 501):
-                return True
-            return resp.status in (200, 206)
+        async with session.get(url, timeout=timeout, allow_redirects=True,
+                               headers={**HEADERS, "Range": "bytes=0-2047"}) as resp:
+            if resp.status not in (200, 206):
+                return False
+            chunk = await resp.content.read(2048)
+            if not chunk:
+                return False
+            head = chunk.lstrip()[:16].lower()
+            return not (head.startswith(b'<') or head.startswith(b'<!doctype'))
     except Exception:
         return False
 
@@ -140,10 +148,12 @@ async def _head_verify_maybe(session: aiohttp.ClientSession, url: str, timeout: 
 async def _verify_hls_segment(session: aiohttp.ClientSession, url: str, playlist: bytes,
                               depth: int = 0):
     """
-    真正的「能流畅播」判定（不依赖本地，云端就能判）：
-      1. 播放列表必须是活的直播窗口（>=2 个分片、TARGETDURATION 合理），假壳子/单分片桩子直接毙；
-      2. 顺着 m3u8 最多下钻 2 层（主播放列表 -> 子播放列表）；
-      3. 拉直播沿（最后一段）的真实分片，量大小与速度，太小或太慢都算不能流畅播。
+    「能流畅播」判定（不依赖本地，云端就能判）：
+      1. 播放列表得是活的直播窗口（有分片、TARGETDURATION 合理），网页/空壳直接毙；
+      2. 主播放列表最多下钻 2 层；
+      3. 从直播沿往回最多试 3 段分片，**任意一段**拉得到、够大、够快就算过。
+         以前只试最后一段：直播窗口刚滚过、或最后一段带过期 token，整台就被判死，
+         实测这批误杀占了失败原因的第一名（2453 条），其中 45% 在本机是能播的。
     返回 (ok, kbps, seg_bytes, seg_seconds)
     """
     try:
@@ -153,8 +163,7 @@ async def _verify_hls_segment(session: aiohttp.ClientSession, url: str, playlist
             PROBE_STATS["seg_html_playlist"] += 1
             return False, 0.0, 0, 0.0
 
-        # 直播窗口合理性
-        seg_lines = [ln for ln in text.splitlines() if ln.startswith('#EXTINF')]
+        seg_lines = [ln for ln in text.splitlines() if ln.startswith('#EXTINF')]  # noqa: F841
         refs = [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.strip().startswith('#')]
         if not refs:
             PROBE_STATS["seg_no_ref"] += 1
@@ -162,47 +171,56 @@ async def _verify_hls_segment(session: aiohttp.ClientSession, url: str, playlist
         m = re.search(r'#EXT-X-TARGETDURATION:\s*(\d+)', text)
         if m:
             td = int(m.group(1))
-            if td <= 0 or td > 20:
+            if td <= 0 or td > 30:
                 PROBE_STATS["seg_bad_td"] += 1
                 return False, 0.0, 0, 0.0
-        if len(refs) < 2 or len(seg_lines) < 2:
-            PROBE_STATS["seg_too_few"] += 1
-            return False, 0.0, 0, 0.0
 
-        # 直播沿：最后一段最不容易被窗口滚掉
-        target = refs[-1] if refs[-1].startswith('http') else urljoin(url, refs[-1])
-        start = time.time()
-        async with session.get(target, timeout=HEAD_TIMEOUT, headers=HEADERS) as resp:
-            if resp.status not in (200, 206):
-                PROBE_STATS[f"seg_http_{resp.status}"] += 1
-                return False, 0.0, 0, 0.0
-            chunk = await resp.content.read(SEGMENT_READ_BYTES)
-        elapsed = max(time.time() - start, 0.001)
-        if not chunk:
-            PROBE_STATS["seg_empty"] += 1
-            return False, 0.0, 0, 0.0
+        # 单分片的 m3u8 也可能是能播的（部分县的轮播台），只要求至少有 1 段
+        candidates = refs[-3:][::-1]  # 直播沿优先，再往前补试
+        best_kbps, best_bytes, best_secs = 0.0, 0, 0.0
+        child = None
+        for ref in candidates:
+            target = ref if ref.startswith('http') else urljoin(url, ref)
+            try:
+                start = time.time()
+                async with session.get(target, timeout=HEAD_TIMEOUT, headers=HEADERS) as resp:
+                    if resp.status not in (200, 206):
+                        continue
+                    chunk = await resp.content.read(SEGMENT_READ_BYTES)
+                elapsed = max(time.time() - start, 0.001)
+            except Exception:
+                continue
+            if not chunk:
+                continue
+            body = chunk.lstrip()
+            if body[:7] == b'#EXTM3U':  # 这一层其实是子播放列表
+                child = (target, chunk)
+                break
+            if _looks_textual(chunk):
+                continue
+            if len(chunk) < MIN_SEGMENT_BYTES:
+                best_bytes = max(best_bytes, len(chunk))
+                continue
+            kbps = len(chunk) / elapsed / 1024
+            if kbps > best_kbps:
+                best_kbps, best_bytes, best_secs = kbps, len(chunk), elapsed
+            if kbps >= MIN_SEGMENT_KBPS:
+                return True, kbps, len(chunk), elapsed
 
-        body = chunk.lstrip()
-        # 拉到的还是 m3u8（主播放列表）-> 继续往下钻
-        if body[:7] == b'#EXTM3U':
+        if child is not None:
             if depth >= 2:
                 PROBE_STATS["seg_depth"] += 1
                 return False, 0.0, 0, 0.0
-            return await _verify_hls_segment(session, target, chunk, depth + 1)
-        # 网页 / 错误页
-        if _looks_textual(chunk):
-            PROBE_STATS["seg_textual"] += 1
-            return False, 0.0, 0, 0.0
+            return await _verify_hls_segment(session, child[0], child[1], depth + 1)
 
-        # 分片太小 -> 空流 / 占位黑屏
-        if len(chunk) < MIN_SEGMENT_BYTES:
-            PROBE_STATS["seg_small"] += 1
-            return False, 0.0, len(chunk), 0.0
-        kbps = len(chunk) / elapsed / 1024
-        if kbps < MIN_SEGMENT_KBPS:
+        if best_kbps > 0:
             PROBE_STATS["seg_slow"] += 1
-            return False, kbps, len(chunk), elapsed
-        return True, kbps, len(chunk), elapsed
+            return False, best_kbps, best_bytes, best_secs
+        if best_bytes > 0:
+            PROBE_STATS["seg_small"] += 1
+            return False, 0.0, best_bytes, 0.0
+        PROBE_STATS["seg_no_data"] += 1
+        return False, 0.0, 0, 0.0
     except Exception as e:
         PROBE_STATS["seg_exc_" + type(e).__name__] += 1
         return False, 0.0, 0, 0.0
