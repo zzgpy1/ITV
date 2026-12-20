@@ -8,11 +8,16 @@
 规则：
 - 只对不同重点台（央视 CCTV-*、各卫视、CCTV-4K/8K）兜底，避免把垃圾台长期带在身上；
 - 每台最多沿用 2 条地址，标 source_state="carry_over"，下一轮仍会参与实测；
-- 已有本轮实测结果的台不覆盖，实测优先。
+- 已有本轮实测结果的台不覆盖，实测优先；
+- **补台前先快速探活**：上一轮的地址可能是几小时前判定的，服务器早关了。
+  不探就直接补，播放器里就会出现"台在、点开黑屏"——央视那几个共享服务器尤其如此。
 """
 import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Dict, List
+from urllib.error import URLError
+from urllib.request import Request, urlopen
 
 from src.config_loader import config
 from src.logger import logger
@@ -52,8 +57,30 @@ def _parse_m3u(path: Path) -> Dict[str, List[str]]:
     return out
 
 
-def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int = 2,
-                       focus_only: bool = True, append_backup: bool = True) -> int:
+def _alive(url: str, timeout: float = 3.0) -> bool:
+    """3 秒内能否取到播放列表首包。
+
+    只回答"这个地址现在还活着吗"，不判画质/流畅度——那是本轮实测的活。
+    目的是拦住"上一轮通过、现在服务器已经关了"的地址，别让它们顶着台名进播放器。
+    """
+    try:
+        with urlopen(Request(url, headers={"User-Agent": "okhttp/3.12"}), timeout=timeout) as resp:
+            if getattr(resp, "status", 200) >= 400:
+                return False
+            return len(resp.read(1024)) > 20
+    except Exception:
+        return False
+
+
+def _filter_alive(urls: List[str]) -> List[str]:
+    if not urls:
+        return []
+    with ThreadPoolExecutor(max_workers=min(16, len(urls))) as ex:
+        flags = list(ex.map(_alive, urls))
+    return [u for u, ok in zip(urls, flags) if ok]
+
+
+def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int = 2,                       focus_only: bool = True, append_backup: bool = True) -> int:
     """给缺失的频道补上上一轮地址，返回补了几个台
 
     focus_only=False 时对所有频道生效：这是「结果不衰减」的关键——
@@ -66,11 +93,20 @@ def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int 
     if not prev:
         return 0
 
+    # 补台前统一探活：上一轮的地址可能是几小时前判定的，先并发探一遍，
+    # 已经连不上的直接不补——否则播放器里就是"台在、点开黑屏"。
+    all_urls = sorted({u for urls in prev.values() for u in urls})
+    alive = set(_filter_alive(all_urls)) if all_urls else set()
+    if all_urls and len(alive) < len(all_urls):
+        logger.info(f"🩺 沿用前探活: 上一轮 {len(all_urls)} 条地址中 "
+                    f"{len(all_urls) - len(alive)} 条已失效，不再补入")
+
     have = {ch.get("name", "") for ch in channels}
     added = 0
     backed = 0
     by_name = {ch.get("name", ""): ch for ch in channels}
     for name, urls in prev.items():
+        urls = [u for u in urls if u in alive]
         if not urls:
             continue
         if name in have:
