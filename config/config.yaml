@@ -122,3 +122,6 @@ source_groups:
     sources:
       - https://tv.19860519.xyz/xymm
       - https://iptv.19860519.xyz/result.txt
+
+# 首页文件链接前缀：GitHub Pages 用 output/；自建静态服务把 output 挂在站点根时设为 ""
+site_path_prefix: "output/"
