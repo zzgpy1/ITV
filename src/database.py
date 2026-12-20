@@ -2,7 +2,6 @@ import aiosqlite
 import hashlib
 from datetime import datetime, timedelta
 from typing import Optional, Dict, List
-from pathlib import Path
 from src.config_loader import config
 from src.logger import logger
 
@@ -188,7 +187,10 @@ class DatabaseCache:
                  ch.get("latency",9999), ch.get("video_codec",""), now) for ch in channels if ch.get("url")]
         if not data:
             return
-        await self._conn.executemany('''INSERT OR REPLACE INTO channel_cache VALUES (?,?,?,?,?,?)''', data)
+        await self._conn.executemany(
+            '''INSERT OR REPLACE INTO channel_cache
+               (channel_key, name, url, latency, video_codec, updated_at)
+               VALUES (?,?,?,?,?,?)''', data)
         await self._conn.commit()
 
     # ------- 历史数据保留策略 -------
@@ -400,9 +402,8 @@ class DatabaseCache:
             status = 'stable' if (sc >= min_success and rate >= min_rate and 0 < avg <= max_latency) else 'observing'
             await self._conn.execute('''UPDATE candidate_pool SET success_count=?, fail_count=?, avg_latency=?, last_check=?, status=?
                                         WHERE channel_key=?''', (sc, fc, avg, datetime.now().isoformat(), status, channel_key))
-        else:
-            if success:
-                await self.add_to_candidate(channel_key, '', '', latency)
+        # 不存在就什么都不做：主流程（订阅源）的地址本来就不在候选池里，
+        # 以前这里会以空 name/url 插一条 observing 记录，一轮上千条垃圾行
         await self._conn.commit()
 
     async def get_candidate_stats_batch(self) -> Dict[str, Dict]:
@@ -410,6 +411,81 @@ class DatabaseCache:
         cursor = await self._conn.execute('SELECT channel_key, success_count, fail_count, avg_latency FROM candidate_pool')
         rows = await cursor.fetchall()
         return {r[0]: {'success': r[1], 'fail': r[2], 'avg': r[3]} for r in rows}
+
+    async def get_candidates_by_status(self, status: str, limit: int = 3000) -> List[Dict]:
+        if not self._conn: return []
+        cursor = await self._conn.execute(
+            '''SELECT channel_key, name, url, success_count, fail_count, avg_latency
+               FROM candidate_pool WHERE status = ? ORDER BY discovered_at ASC LIMIT ?''',
+            (status, limit))
+        rows = await cursor.fetchall()
+        await cursor.close()
+        return [{'key': r[0], 'name': r[1] or '', 'url': r[2] or '',
+                 'success': r[3], 'fail': r[4], 'avg': r[5]} for r in rows]
+
+    async def set_candidate_status(self, channel_key: str, status: str):
+        if not self._conn: return
+        await self._conn.execute('UPDATE candidate_pool SET status = ? WHERE channel_key = ?',
+                                 (status, channel_key))
+        await self._conn.commit()
+
+    async def get_candidate_statistics(self) -> Dict[str, int]:
+        stats = {'total': 0, 'observing': 0, 'stable': 0, 'promoted': 0, 'rejected': 0}
+        if not self._conn: return stats
+        cursor = await self._conn.execute('SELECT status, COUNT(*) FROM candidate_pool GROUP BY status')
+        rows = await cursor.fetchall()
+        await cursor.close()
+        for status, count in rows:
+            stats['total'] += count
+            if status in stats:
+                stats[status] = count
+        return stats
+
+    async def add_candidates_batch(self, sources: List[tuple]):
+        """一次 executemany + 一次 commit（原先逐条 commit，5000 条能拖满超时）"""
+        if not self._conn or not sources: return
+        now = datetime.now().isoformat()
+        rows = [(k, n or '', u or '', now, now) for k, n, u in sources]
+        await self._conn.executemany(
+            '''INSERT INTO candidate_pool
+                 (channel_key, name, url, discovered_at, last_check, success_count, fail_count, avg_latency, status)
+               VALUES (?,?,?,?,?,0,0,0,'observing')
+               ON CONFLICT(channel_key) DO UPDATE SET
+                 name = CASE WHEN excluded.name <> '' THEN excluded.name ELSE candidate_pool.name END,
+                 url = CASE WHEN excluded.url <> '' THEN excluded.url ELSE candidate_pool.url END,
+                 last_check = excluded.last_check''', rows)
+        await self._conn.commit()
+
+    async def query_observing_candidates(self, limit: int = 800) -> List[Dict]:
+        if not self._conn: return []
+        cursor = await self._conn.execute(
+            '''SELECT channel_key, name, url FROM candidate_pool
+               WHERE status = 'observing' AND COALESCE(fail_count, 0) < 2
+               ORDER BY (CASE WHEN COALESCE(success_count, 0) > 0 THEN 0 ELSE 1 END),
+                        COALESCE(last_check, discovered_at) ASC
+               LIMIT ?''', (limit,))
+        rows = await cursor.fetchall()
+        await cursor.close()
+        return [{'key': r[0], 'name': r[1], 'url': r[2]} for r in rows]
+
+    async def get_frozen_set(self) -> set:
+        """当前仍在冻结期的 URL 集合：一次查询代替逐条 is_frozen（1.7 万次串行查询）"""
+        if not self._conn: return set()
+        now = datetime.now()
+        min_streak = int(config.max_retry_before_blacklist)
+        cursor = await self._conn.execute('SELECT url, retest_after, fail_streak FROM frozen_sources')
+        rows = await cursor.fetchall()
+        await cursor.close()
+        out = set()
+        for url, retest_after, streak in rows:
+            if (streak or 0) < min_streak:
+                continue
+            try:
+                if retest_after and now < datetime.fromisoformat(retest_after):
+                    out.add(url)
+            except (TypeError, ValueError):
+                continue
+        return out
 
     async def get_candidates_for_promotion(self, limit: int = 500) -> List[Dict]:
         if not self._conn: return []
@@ -515,6 +591,11 @@ class DatabaseCache:
         updates.append("last_verified=?")
         params.append(datetime.now().isoformat())
         params.append(channel_name)
+        allowed = {"url", "latency", "video_codec", "is_fixed", "auto_optimize",
+                   "status", "fail_count", "updated_at"}
+        updates = [u for u in updates if u.split("=")[0].strip() in allowed]
+        if not updates:
+            return
         await self._conn.execute(f"UPDATE stable_sources SET {','.join(updates)} WHERE channel_name = ?", params)
         await self._conn.commit()
 
