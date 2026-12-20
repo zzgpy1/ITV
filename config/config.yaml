@@ -125,3 +125,6 @@ source_groups:
 
 # 首页文件链接前缀：GitHub Pages 用 output/；自建静态服务把 output 挂在站点根时设为 ""
 site_path_prefix: "output/"
+
+# 分省页本省高亮；留空则不做特殊标注（自建服务可在本地 config 里填自己省份）
+local_province: ""
