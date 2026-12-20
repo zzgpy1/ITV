@@ -81,7 +81,8 @@ def _filter_alive(urls: List[str]) -> List[str]:
 
 
 def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int = 2,
-                       focus_only: bool = True, append_backup: bool = True) -> int:
+                       focus_only: bool = True, append_backup: bool = True,
+                       probe: bool = True) -> int:
     """给缺失的频道补上上一轮地址，返回补了几个台
 
     focus_only=False 时对所有频道生效：这是「结果不衰减」的关键——
@@ -96,11 +97,16 @@ def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int 
 
     # 补台前统一探活：上一轮的地址可能是几小时前判定的，先并发探一遍，
     # 已经连不上的直接不补——否则播放器里就是"台在、点开黑屏"。
+    # probe=False 用于历史种子文件：那些地址是早前实测通过、境内可播的，
+    # 境外 runner 探不到不等于死了（省级 CDN 常封境外 IP），探活会把它们全筛掉。
     all_urls = sorted({u for urls in prev.values() for u in urls})
-    alive = set(_filter_alive(all_urls)) if all_urls else set()
-    if all_urls and len(alive) < len(all_urls):
-        logger.info(f"🩺 沿用前探活: 上一轮 {len(all_urls)} 条地址中 "
-                    f"{len(all_urls) - len(alive)} 条已失效，不再补入")
+    if probe and all_urls:
+        alive = set(_filter_alive(all_urls))
+        if len(alive) < len(all_urls):
+            logger.info(f"🩺 沿用前探活: 上一轮 {len(all_urls)} 条地址中 "
+                        f"{len(all_urls) - len(alive)} 条已失效，不再补入")
+    else:
+        alive = set(all_urls)
 
     have = {ch.get("name", "") for ch in channels}
     added = 0
