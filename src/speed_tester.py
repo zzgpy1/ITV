@@ -2,6 +2,7 @@ import asyncio
 import aiohttp
 import time
 import re
+from collections import Counter
 from urllib.parse import urlparse, urljoin
 
 from src.config_loader import config
@@ -44,6 +45,8 @@ VALID_CONTENT_TYPES = ("video", "mpegurl", "x-mpegurl", "mp2t", "octet-stream", 
 
 # Host 级进程内缓存：host -> (latency_ms, success, timestamp)
 _HOST_CACHE: dict = {}
+# 探测失败原因计数：只用于日志诊断
+PROBE_STATS: Counter = Counter()
 # 本轮内 host 连续失败计数，用于快速跳过整台死主机
 _HOST_FAILS: dict = {}
 
@@ -236,16 +239,19 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
         async with session.get(url, timeout=HTTP_TIMEOUT, headers={**HEADERS, **range_header},
                                allow_redirects=True) as resp:
             if resp.status not in (200, 206):
+                PROBE_STATS[f"http_{resp.status}"] += 1
                 await _record_failure(db, url, key, host)
                 return channel, 0, False, 0, False
             content_type = (resp.headers.get("content-type", "") or "").lower()
             # 允许 HLS / TS / 通用二进制流，避免合法源因 content-type 被判死
             if content_type and not any(t in content_type for t in VALID_CONTENT_TYPES):
+                PROBE_STATS["ctype:" + content_type.split(";")[0][:24]] += 1
                 await _record_failure(db, url, key, host)
                 return channel, 0, False, 0, False
             data = await resp.content.read(DOWNLOAD_CHUNK_SIZE)
         head_latency = int((time.time() - start_download) * 1000)
         if not data:
+            PROBE_STATS["empty_body"] += 1
             await _record_failure(db, url, key, host)
             return channel, head_latency, False, 0, False
 
@@ -253,6 +259,7 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
         for pattern in INVALID_CONTENT_PATTERNS:
             # 模式里 "<!DOCTYPE" 是大写，而 data 已小写化：必须统一小写再匹配
             if re.search(pattern.lower().encode(), data_lower):
+                PROBE_STATS["invalid_content"] += 1
                 await _record_failure(db, url, key, host)
                 return channel, head_latency, False, 0, False
 
@@ -268,6 +275,7 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
                     is_valid = True
                     break
         if not is_valid:
+            PROBE_STATS["not_stream_" + repr(data[:6])[:16]] += 1
             await _record_failure(db, url, key, host)
             return channel, head_latency, False, 0, False
         download_time = time.time() - start_download
@@ -278,6 +286,7 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
             ok, seg_kbps, seg_bytes, seg_secs = await _verify_hls_segment(session, url, data)
             if not ok:
                 logger.debug(f"🕳️ 分片不可用或太慢: {url[:80]} ({seg_bytes}B, {seg_kbps:.0f}KB/s)")
+                PROBE_STATS["hls_segment"] += 1
                 await _record_failure(db, url, key, host)
                 return channel, head_latency, False, 0, False
             speed = seg_kbps
@@ -305,6 +314,7 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
         return channel, final_latency, True, speed, is_slow
 
     except Exception as e:
+        PROBE_STATS["exc_" + type(e).__name__] += 1
         logger.debug(f"测速失败 {url}: {e}")
         # 只有网络层失败（超时/连不上）才算这台主机真的挂了，HTTP 403 之类不算
         await _record_failure(db, url, key, host, count_host=True)
@@ -420,6 +430,9 @@ async def test_channels_concurrent(channels_dict: dict) -> list:
         # --- 最终校验 ---
         verified = await _final_verify_batch(session, valid, semaphore)
 
+    if PROBE_STATS:
+        top = ", ".join(f"{k}={v}" for k, v in PROBE_STATS.most_common(12))
+        logger.info(f"🧪 探测失败原因: {top}")
     logger.info(f"📊 测速完成，有效频道: {len(verified)}/{len(normal_channels)}"
                 f"（唯一地址 {len(by_url)}，冻结跳过 {frozen_in_batch}，解冻重测 {len(retest_urls)}）")
     return verified
