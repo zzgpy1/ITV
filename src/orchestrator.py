@@ -2,7 +2,7 @@ import asyncio
 from datetime import datetime
 from pathlib import Path
 from src.logger import logger
-from src.database import get_db_cache, channel_key
+from src.database import get_db_cache
 from src.source_pool.discoverer import SourceDiscoverer
 from src.candidate.observer import CandidateObserver
 from src.stable.manager import StableManager
@@ -63,16 +63,7 @@ class IPTVOrchestrator:
         # 单独兜异常：这一阶段失败不能把整条流水线（采集/生成）带崩
         try:
             limit = min(int(config.get("candidate_test_limit", 800)), self.MAX_OBSERVE_PER_RUN)
-            cursor = await self.db._conn.execute(
-                """SELECT channel_key, name, url FROM candidate_pool
-                   WHERE status = 'observing' AND COALESCE(fail_count, 0) < 2
-                   ORDER BY (CASE WHEN COALESCE(success_count, 0) > 0 THEN 0 ELSE 1 END),
-                            COALESCE(last_check, discovered_at) ASC
-                   LIMIT ?""",
-                (limit,)
-            )
-            rows = await cursor.fetchall()
-            await cursor.close()
+            rows = await self.db.query_observing_candidates(limit)
         except Exception as e:
             logger.warning(f"⚠️ 候选源查询失败，跳过本阶段: {e}")
             return
@@ -86,11 +77,10 @@ class IPTVOrchestrator:
 
         channels_dict = {}
         for row in rows:
-            key = row[0]
-            channels_dict[key] = {
-                "name": row[1],
-                "url": row[2],
-                "source_key": key,
+            channels_dict[row["key"]] = {
+                "name": row["name"],
+                "url": row["url"],
+                "source_key": row["key"],
             }
 
         logger.info(f"🔍 开始测速 {len(channels_dict)} 个候选源...")
@@ -142,7 +132,7 @@ class IPTVOrchestrator:
                     if existing and existing.get('is_fixed') and not existing.get('auto_optimize', True):
                         continue
                     # 只在明显更快（>10%）时才替换，避免同级源来回抖动
-                    if existing and existing.get('latency', 9999) <= obs.avg_latency * 1.1:
+                    if existing and existing.get('latency', 9999) <= (obs.avg_latency or 9999) * 1.1:
                         continue
                     if await self.stable_manager.promote_candidate(obs.channel_name, obs.url, obs.avg_latency, ""):
                         promoted += 1
@@ -180,15 +170,16 @@ class IPTVOrchestrator:
     async def run_once(self, skip_discover: bool = False) -> dict:
         logger.info("🚀 IPTV 自治系统启动")
 
-        # 自动补全候选池（若观察源不足）
+        # 自动补全候选池（若观察源不足）。以前只要 skip_discover=False 就必然全量发现，
+        # 阈值判断形同虚设；而且 run.py 一直传 True，等于自动发现从来没跑过
         stats = await self.candidate_observer.get_statistics()
-        if stats['observing'] < self.MIN_CANDIDATE_THRESHOLD and not skip_discover:
+        if skip_discover:
+            logger.info("⏭️ 跳过发现阶段（AUTO_DISCOVER 未开启）")
+        elif stats['observing'] < self.MIN_CANDIDATE_THRESHOLD:
             logger.warning(f"⚠️ 候选池观察源仅 {stats['observing']} 个，少于阈值 {self.MIN_CANDIDATE_THRESHOLD}，执行全量发现")
             await self.discover_phase()
-        elif skip_discover:
-            logger.info("⏭️ 跳过发现阶段")
         else:
-            await self.discover_phase()
+            logger.info(f"✅ 候选池观察源 {stats['observing']} 个，够用，跳过发现阶段")
 
         await self._speed_test_phase()
         await self.observe_phase()
