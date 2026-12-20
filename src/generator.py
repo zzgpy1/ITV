@@ -127,7 +127,20 @@ SKIP_PATTERNS = [
     re.compile(r'^(歌曲|音乐合集|无损音乐|发烧音乐|MV|KTV)[_\-\s·]?'),
     # 单部影片/剧集循环（带年份或集数，如「2020 战狼Ⅱ」「庆余年 第2季」）
     re.compile(r'《[^》]+》'),   # 名字里带书名号的基本都是节目/影片，不是台
+    # 歌名/歌单冒充频道（「☆一笑江湖」「2021最佳伤感情歌」「劲爆舞曲」）
+    re.compile(r'^[★☆♪♫♬※◆◇●○▲△■□]\s*\S'),
+    re.compile(r'伤感|情歌|神曲|金曲|老歌|劲爆|洗脑|网络歌曲|经典歌曲'),
+    re.compile(r'教程|部署|安装|破解|直播源|接口|后台|搭建'),
+    # 境外新闻/综合台：国内外直播清单里没有观看价值，且云端也播不了
+    re.compile(
+        r'^(ABC News|CBC|CNN|CNBC|NPR|BBC|Fox News|Sky News|Bloomberg|NHK|DW|'
+        r'France ?24|Al ?Jazeera|Euronews|MSNBC|PBS|CBS|NBC|TV BRICS|RT\b)',
+        re.IGNORECASE
+    ),
 ]
+
+
+_HAS_CJK = re.compile(r'[\u4e00-\u9fff]')
 
 
 def should_skip_channel(name: str) -> bool:
@@ -439,6 +452,12 @@ class Generator:
                 if self._should_skip(ch["name"]):
                     skipped_count += 1
                     logger.debug(f"⏭️ 跳过非电视内容: {ch['name']}")
+                    continue
+                # 目录里没有、名字里又没有一个汉字：基本都是境外台/源站的英文垃圾条目，
+                # 中文地方台名至少会带一个汉字，按这条砍掉最干净
+                if not _HAS_CJK.search(ch["name"]):
+                    skipped_count += 1
+                    logger.debug(f"⏭️ 跳过非中文条目: {ch['name']}")
                     continue
                 cat = self._infer_category(ch["name"], existing)
                 if cat:
