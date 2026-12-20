@@ -439,21 +439,6 @@ def rebuild_from_outputs() -> None:
 
     # IPv4 / IPv6 分开订阅：台数、源数直接按成品文件算，
     # 不再依赖采集阶段写的 ip_stats.json（那个是本轮本地口径，整合后会对不上）
-    for key in ("ipv4", "ipv6"):
-        f = out / f"tv_{key}.txt"
-        if not f.exists():
-            continue
-        names_k, entries_k = [], 0
-        for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#") or "#genre#" in line:
-                continue
-            if "," not in line:
-                continue
-            names_k.append(line.rsplit(",", 1)[0])
-            entries_k += 1
-        s[f"{key}_channels"] = len(set(names_k))
-        s[f"{key}_entries"] = entries_k
 
     try:
         updated = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(tv.stat().st_mtime))
@@ -469,6 +454,20 @@ def rebuild_from_outputs() -> None:
         "regions": regions,
         "region_channels": region_channels,
     }
+
+    for key in ("ipv4", "ipv6"):
+        f = out / f"tv_{key}.txt"
+        if not f.exists():
+            continue
+        names_k, entries_k = [], 0
+        for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "#genre#" in line or "," not in line:
+                continue
+            names_k.append(line.rsplit(",", 1)[0])
+            entries_k += 1
+        s[f"{key}_channels"] = len(set(names_k))
+        s[f"{key}_entries"] = entries_k
     ip_stats = out / "ip_stats.json"
     if ip_stats.exists():
         try:
