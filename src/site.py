@@ -360,6 +360,185 @@ $('#modal').addEventListener('click', (e) => {{ if (e.target.id === 'modal') $('
 """
 
 
+REGION_CSS = """
+:root{--ink:#0f172a;--sub:#64748b;--line:#e6ebf4;--blue:#1f45d4;--blue2:#2f6bf0;--card:#fff;}
+*{box-sizing:border-box}
+body{margin:0;background:
+ radial-gradient(900px 480px at 8% -10%,#dfe9ff 0,rgba(223,233,255,0) 70%),
+ radial-gradient(760px 420px at 96% 4%,#e7e0ff 0,rgba(231,224,255,0) 70%),
+ radial-gradient(700px 520px at 50% 108%,#dff5f1 0,rgba(223,245,241,0) 70%),
+ #f6f8fd;color:var(--ink);
+ font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+ -webkit-font-smoothing:antialiased;}
+.wrap{max-width:1080px;margin:0 auto;padding:32px 24px 72px}
+.hero{position:relative;overflow:hidden;border-radius:26px;padding:34px 38px 30px;
+ background:
+  radial-gradient(620px 300px at 88% 8%,rgba(45,212,191,.30),rgba(45,212,191,0) 62%),
+  radial-gradient(520px 300px at 74% 96%,rgba(168,85,247,.28),rgba(168,85,247,0) 64%),
+  radial-gradient(420px 260px at 4% 88%,rgba(56,189,248,.24),rgba(56,189,248,0) 66%),
+  linear-gradient(135deg,#0a1024 0%,#141a46 34%,#241a56 62%,#0e2a4a 100%);color:#fff;
+ box-shadow:0 24px 60px rgba(20,26,70,.32),inset 0 1px 0 rgba(255,255,255,.09)}
+.hero>*{position:relative;z-index:1}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.4px;opacity:.95}
+.logo{width:32px;height:32px;border-radius:10px;
+ background:linear-gradient(135deg,rgba(56,189,248,.9),rgba(168,85,247,.85));
+ display:grid;place-items:center;font-size:16px}
+.hero h1{margin:16px 0 8px;font-size:40px;line-height:1.14;letter-spacing:-.5px}
+.hero p{margin:0;opacity:.85;font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin-top:26px;
+ background:rgba(255,255,255,.16);border-radius:16px;overflow:hidden}
+.stat{padding:14px 18px;background:rgba(10,16,40,.42)}
+.stat b{display:block;font-size:22px;line-height:1.25;font-variant-numeric:tabular-nums}
+.stat span{font-size:12.5px;letter-spacing:.6px;opacity:.72}
+.topbar{margin:26px 0 0;display:flex;gap:10px;flex-wrap:wrap}
+.sec{margin-top:44px}
+.eyebrow{margin:0;color:var(--blue2);font-size:12.5px;font-weight:700;letter-spacing:1.2px}
+.sec h2{margin:8px 0 6px;font-size:28px;letter-spacing:-.6px}
+.lead{margin:6px 0 20px;color:var(--sub);max-width:66ch}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.card{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);
+ border-radius:18px;padding:20px 20px 18px;box-shadow:0 8px 22px rgba(15,23,42,.05);
+ transition:transform .18s,box-shadow .18s,border-color .18s}
+.card:hover{transform:translateY(-3px);border-color:#d6e0f5;box-shadow:0 18px 36px rgba(20,26,70,.12)}
+.card.hot{border-color:#bcd0ff;box-shadow:0 12px 30px rgba(47,107,240,.16)}
+.card-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:28px}
+.card-hd h3{margin:0;font-size:17.5px;letter-spacing:-.2px}
+.badge{flex:none;background:#eef2ff;color:#3b4fd8;font-size:12px;font-weight:700;
+ padding:4px 10px;border-radius:999px;white-space:nowrap}
+.badge.hot{background:#1f45d4;color:#fff}
+.detail{margin:10px 0 0;color:var(--sub);font-size:13px;line-height:1.55}
+.addr{margin-top:12px;background:#f6f8fd;border:1px solid var(--line);border-radius:12px;
+ padding:9px 12px;overflow:auto;white-space:nowrap}
+.addr code{font-size:12.5px;color:#334155}
+.acts{display:flex;gap:10px;margin-top:auto;padding-top:16px}
+.acts .btn{flex:1 1 0;justify-content:center;min-width:0}
+.btn{appearance:none;border:1px solid var(--line);background:#fff;color:var(--ink);
+ border-radius:11px;padding:9px 12px;font-size:13.5px;cursor:pointer;text-decoration:none;
+ display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:.16s}
+.btn:hover{border-color:#c7d3ee}
+.btn.ghost{background:#f6f8fd}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.btn.primary:hover{background:#1a3cbb}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#0f172a;color:#fff;
+ padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+footer{margin-top:52px;padding-top:18px;border-top:1px solid var(--line);color:var(--sub);
+ font-size:13px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.wrap{padding:18px 16px 56px}.hero{padding:26px 22px 24px}
+ .hero h1{font-size:30px}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .acts{flex-wrap:wrap}.acts .btn{flex:1 1 46%}}
+"""
+
+
+def _region_page(regions: List[Dict], updated: str, home: str, hot_province: str = "") -> str:
+    """分省订阅页：一个「省·运营商」一张卡，完整包 / 精简包直接下载。"""
+    from urllib.parse import quote as _q
+
+    provinces = []
+    for r in regions:
+        if r["province"] not in provinces:
+            provinces.append(r["province"])
+    if hot_province and hot_province in provinces:
+        provinces.remove(hot_province)
+        provinces.insert(0, hot_province)
+
+    # 一个包一张卡，全部排在同一条两列栅格里：本省在最前，其余按省份聚在一起
+    ordered = [r for p in provinces for r in regions if r["province"] == p]
+    cards = []
+    for r in ordered:
+        p, isp = r["province"], r.get("isp", "")
+        hot = bool(hot_province) and p == hot_province
+        full_file = r.get("full_file") or r.get("file")
+        full_n = r.get("full_channels", r.get("channels", 0))
+        cards.append(f"""
+    <article class="card{' hot' if hot else ''}">
+      <header class="card-hd">
+        <h3>{p} · {isp}</h3>
+        <span class="badge{' hot' if hot else ''}">{'本省推荐' if hot else 'M3U'}</span>
+      </header>
+      <p class="detail">完整包 {full_n} 台（全网频道 + 本省专属），精简包 {r.get('channels', 0)} 台。</p>
+      <div class="addr"><code>by-region/{full_file}</code></div>
+      <div class="acts">
+        <button class="btn ghost" data-copy="{_q(full_file)}">复制完整包</button>
+        <a class="btn" href="{_q(r.get('file', full_file))}" download>精简包</a>
+        <a class="btn primary" href="{_q(full_file)}" download>下载完整包</a>
+      </div>
+    </article>""")
+    blocks = [f"""
+  <section class="sec">
+    <p class="eyebrow">全部</p>
+    <h2>{len(regions)} 个省-运营商包</h2>
+    <p class="lead">按省份排序，本省包置顶标注；完整包含全网频道，精简包只留本省常用台。</p>
+    <div class="grid">{''.join(cards)}
+    </div>
+  </section>"""]
+
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{PAGE_TITLE} · 分省订阅</title>
+<style>{REGION_CSS}</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="hero">
+    <div class="brand"><span class="logo">🗺️</span>{PAGE_TITLE}</div>
+    <h1>分省订阅</h1>
+    <p>运营商内网地址只对本省对应宽带有效，选自己「省份 + 宽带」那一张卡即可。</p>
+    <div class="stats">
+      <div class="stat"><b>{len(regions)}</b><span>个省-运营商包</span></div>
+      <div class="stat"><b>{len(provinces)}</b><span>个省份</span></div>
+      <div class="stat"><b>{updated[:16]}</b><span>生成时间</span></div>
+    </div>
+    <div class="topbar">
+      <a class="btn" href="{home}" style="background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff">← 返回首页</a>
+      <a class="btn" href="index.json" style="background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff">查看包清单 JSON</a>
+    </div>
+  </section>{''.join(blocks)}
+  <footer>
+    <span>由 {PAGE_TITLE} 自动生成，北京时间 {updated}。</span>
+    <span>完整包 = 全网频道 + 本省专属频道；精简包只留本省可播的常用台。</span>
+  </footer>
+</div>
+<div class="toast" id="toast">已复制</div>
+<script>
+const toast=(m)=>{{const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');
+ setTimeout(()=>t.classList.remove('on'),1500);}};
+document.addEventListener('click',async(e)=>{{
+ const c=e.target.closest('[data-copy]'); if(!c) return;
+ const url=new URL(c.dataset.copy,location.href).href;
+ try{{await navigator.clipboard.writeText(url);toast('已复制完整包地址');}}
+ catch{{prompt('复制这个地址：',url);}}
+}});
+</script>
+</body>
+</html>
+"""
+
+
+def write_region_page(out: Path, prefix: str = "") -> int:
+    """按 by-region/index.json 生成分省选择页，避免 /by-region/index.html 404。"""
+    idx = out / "by-region" / "index.json"
+    if not idx.exists():
+        return 0
+    try:
+        data = json.loads(idx.read_text(encoding="utf-8"))
+    except Exception as e:
+        logger.warning(f"分省索引读取失败: {e}")
+        return 0
+    regions = data.get("regions", [])
+    if not regions:
+        return 0
+    hot = str(config.get("local_province", "") or "")
+    page = _region_page(regions, data.get("updated", ""), "../index.html", hot)
+    (out / "by-region" / "index.html").write_text(page, encoding="utf-8")
+    logger.info(f"🗺️ 分省页已生成：{len(regions)} 个包 / {len({r['province'] for r in regions})} 个省")
+    return len(regions)
+
+
 def _write_logs(categorized: Dict[str, List[Dict]], s: dict) -> None:
     out = Path(config.output_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -480,6 +659,7 @@ def rebuild_from_outputs() -> None:
         s[f"{key}_channels"] = len(set(names_k))
         s[f"{key}_entries"] = entries_k
 
+    write_region_page(out)
     (out / "index.html").write_text(_render("../", s, has_logs=True), encoding="utf-8")
     try:
         (Path(__file__).resolve().parent.parent / "index.html").write_text(
@@ -541,6 +721,7 @@ def build_site(categorized: Dict[str, List[Dict]]) -> None:
             pass
 
     _write_logs(categorized, s)
+    write_region_page(out)
 
     root_page = _render("", s, has_logs=True)
     out_page = _render("../", s, has_logs=True)
