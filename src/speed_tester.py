@@ -9,6 +9,8 @@ from src.config_loader import config
 from src.logger import logger
 from src.database import get_db_cache, channel_key
 from src.http_client import HttpClient
+from src import provenance
+from src.report import REPORT
 
 def _looks_textual(data: bytes) -> bool:
     """判断一段数据是不是网页/文本（不能用首字节判断：TS 载荷里 0x3C 也常见）"""
@@ -28,6 +30,9 @@ DOWNLOAD_CHUNK_SIZE = config.download_chunk_size
 MAX_RETRY_BEFORE_BLACKLIST = config.max_retry_before_blacklist
 SLOW_SPEED_THRESHOLD = config.slow_speed_threshold
 CACHE_SPEED_HOURS = config.cache_speed_hours
+# 速度缓存「可直接复用」的时限：超过它的缓存只能当线索，必须真拉一次流才算通过。
+# 调度 6 小时一轮，取 8 小时 = 「上一轮真测过的可复用，再老就必须重测」。
+FRESH_CACHE_HOURS = float(config.get("probe_fresh_cache_hours", 8))
 HOST_CACHE_TTL = int(config.get("host_cache_ttl_seconds", 300))
 FINAL_VERIFY_ENABLE = bool(config.get("final_verify_enable", True))
 # 同一主机连续失败多少次就本轮直接放弃该主机的其余地址（省掉大量必然超时的探测）
@@ -45,10 +50,26 @@ VALID_CONTENT_TYPES = ("video", "mpegurl", "x-mpegurl", "mp2t", "octet-stream", 
 
 # Host 级进程内缓存：host -> (latency_ms, success, timestamp)
 _HOST_CACHE: dict = {}
-# 探测失败原因计数：只用于日志诊断
-PROBE_STATS: Counter = Counter()
+# 本轮「每个唯一地址」的最终结论：url -> 失败原因；只用于日志诊断与口径核对。
+# 以前用 Counter 直接累加，一次失败可能在多个分支被加多次，而且日志只打 top12，
+# 于是「失败原因合计」永远对不上「失败地址数」，看不出账是怎么差的。
+PROBE_OUTCOME: dict = {}
+PROBE_OK: set = set()
 # 本轮内 host 连续失败计数，用于快速跳过整台死主机
 _HOST_FAILS: dict = {}
+
+
+def _mark_fail(url: str, reason: str) -> None:
+    """记一个地址的失败原因（setdefault：保留最先命中的、最具体的那条）"""
+    if url:
+        PROBE_OUTCOME.setdefault(url, reason)
+
+
+def _mark_ok(url: str, tier: str = "live") -> None:
+    if url:
+        PROBE_OUTCOME.pop(url, None)
+        PROBE_OK.add(url)
+        provenance.mark(url, tier)
 
 
 def _get_host(url: str) -> str:
@@ -160,19 +181,19 @@ async def _verify_hls_segment(session: aiohttp.ClientSession, url: str, playlist
         text = playlist.decode('utf-8', 'replace')
         head_low = text.lstrip()[:200].lower()
         if head_low.startswith('<!doctype') or '<html' in head_low:
-            PROBE_STATS["seg_html_playlist"] += 1
+            _mark_fail(url, "seg_html_playlist")
             return False, 0.0, 0, 0.0
 
         seg_lines = [ln for ln in text.splitlines() if ln.startswith('#EXTINF')]  # noqa: F841
         refs = [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.strip().startswith('#')]
         if not refs:
-            PROBE_STATS["seg_no_ref"] += 1
+            _mark_fail(url, "seg_no_ref")
             return False, 0.0, 0, 0.0
         m = re.search(r'#EXT-X-TARGETDURATION:\s*(\d+)', text)
         if m:
             td = int(m.group(1))
             if td <= 0 or td > 30:
-                PROBE_STATS["seg_bad_td"] += 1
+                _mark_fail(url, "seg_bad_td")
                 return False, 0.0, 0, 0.0
 
         # 单分片的 m3u8 也可能是能播的（部分县的轮播台），只要求至少有 1 段
@@ -209,20 +230,20 @@ async def _verify_hls_segment(session: aiohttp.ClientSession, url: str, playlist
 
         if child is not None:
             if depth >= 2:
-                PROBE_STATS["seg_depth"] += 1
+                _mark_fail(url, "seg_depth")
                 return False, 0.0, 0, 0.0
             return await _verify_hls_segment(session, child[0], child[1], depth + 1)
 
         if best_kbps > 0:
-            PROBE_STATS["seg_slow"] += 1
+            _mark_fail(url, "seg_slow")
             return False, best_kbps, best_bytes, best_secs
         if best_bytes > 0:
-            PROBE_STATS["seg_small"] += 1
+            _mark_fail(url, "seg_small")
             return False, 0.0, best_bytes, 0.0
-        PROBE_STATS["seg_no_data"] += 1
+        _mark_fail(url, "seg_no_data")
         return False, 0.0, 0, 0.0
     except Exception as e:
-        PROBE_STATS["seg_exc_" + type(e).__name__] += 1
+        _mark_fail(url, "seg_exc_" + type(e).__name__)
         return False, 0.0, 0, 0.0
 
 
@@ -236,25 +257,34 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
     # 本轮内该主机已连续失败多次：直接判死，不再浪费超时时间
     if host and _HOST_FAILS.get(host, 0) >= HOST_DEAD_THRESHOLD:
         channel["_dead_host"] = True
+        _mark_fail(url, "skip_dead_host")
         return channel, 0, False, 0, False
 
     # 冻结源：若已到期则解冻进入测速
     if await db.is_frozen(url):
         logger.debug(f"⛔ 冻结中跳过: {url[:80]}")
         channel["_frozen_skip"] = True
+        _mark_fail(url, "skip_frozen")
         return channel, 0, False, 0, False
 
     # 速度缓存
     key = channel_key(channel["name"], url)
     cached = await db.get_speed_result(key, max_age_hours=CACHE_SPEED_HOURS)
     if cached and cached.get("latency", 9999) < SLOW_SPEED_THRESHOLD:
-        # 缓存命中也要摸一下：几小时前通过不代表现在还在，直接放行就是"点开黑屏"
-        if await _head_verify_maybe(session, url, timeout=4):
+        # 缓存命中也要摸一下：几小时前通过不代表现在还在，直接放行就是"点开黑屏"。
+        # 更要紧的是「新鲜度」：以前 72 小时内的缓存只要轻验回 200 就算通过，
+        # 一轮 2673 个源里 2669 个是这么进来的。现在只有 FRESH_CACHE_HOURS 以内的
+        # 才算 fresh（可直接用），更老的必须真拉一次流，拿到 live 证据。
+        age_h = float(cached.get("age_hours") or 9999)
+        if age_h <= FRESH_CACHE_HOURS and await _head_verify_maybe(session, url, timeout=4):
             channel["latency"] = cached["latency"]
             channel["video_codec"] = cached.get("video_codec", "")
             channel["_speed_cache_hit"] = True
+            channel["_cache_age_h"] = age_h
+            _mark_ok(url, "fresh")
             return channel, cached["latency"], True, 0, False
-        logger.debug(f"🧟 速度缓存已失效，改为实测: {url[:80]}")
+        logger.debug(f"🧟 速度缓存{'过期' if age_h > FRESH_CACHE_HOURS else '已失效'}"
+                     f"（{age_h:.1f}h），改为实测: {url[:80]}")
 
     # 说明：以前这里命中 Host 缓存就整条放行（同一 CDN 一个地址通，整机死台都变"有效"），
     # 现在每条地址都必须真的拉到数据/分片才算通过。
@@ -271,14 +301,14 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
         async with session.get(url, timeout=HTTP_TIMEOUT, headers={**HEADERS, **range_header},
                                allow_redirects=True) as resp:
             if resp.status not in (200, 206):
-                PROBE_STATS[f"http_{resp.status}"] += 1
+                _mark_fail(url, f"http_{resp.status}")
                 await _record_failure(db, url, key, host)
                 return channel, 0, False, 0, False
             content_type = (resp.headers.get("content-type", "") or "").lower()
             data = await resp.content.read(probe_bytes)
         head_latency = int((time.time() - start_download) * 1000)
         if not data:
-            PROBE_STATS["empty_body"] += 1
+            _mark_fail(url, "empty_body")
             await _record_failure(db, url, key, host)
             return channel, head_latency, False, 0, False
 
@@ -286,7 +316,7 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
         for pattern in INVALID_CONTENT_PATTERNS:
             # 模式里 "<!DOCTYPE" 是大写，而 data 已小写化：必须统一小写再匹配
             if re.search(pattern.lower().encode(), data_lower):
-                PROBE_STATS["invalid_content"] += 1
+                _mark_fail(url, "invalid_content")
                 await _record_failure(db, url, key, host)
                 return channel, head_latency, False, 0, False
 
@@ -307,10 +337,9 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
                     is_valid = True
                     break
         if not is_valid:
-            if ctype_ok:
-                PROBE_STATS["not_stream_" + repr(data[:6])[:16]] += 1
-            else:
-                PROBE_STATS["ctype_" + content_type.split(";")[0][:20]] += 1
+            # 细分原因只留在代码里做诊断，对外统一记「不是流」，
+            # 否则日志里会出现 not_stream_b'<!DOC' 这种没法读的键
+            _mark_fail(url, "not_stream" if ctype_ok else "ctype_" + content_type.split(";")[0][:20])
             await _record_failure(db, url, key, host)
             return channel, head_latency, False, 0, False
         download_time = time.time() - start_download
@@ -321,7 +350,7 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
             ok, seg_kbps, seg_bytes, seg_secs = await _verify_hls_segment(session, url, data)
             if not ok:
                 logger.debug(f"🕳️ 分片不可用或太慢: {url[:80]} ({seg_bytes}B, {seg_kbps:.0f}KB/s)")
-                PROBE_STATS["hls_segment"] += 1
+                _mark_fail(url, "hls_segment")
                 await _record_failure(db, url, key, host)
                 return channel, head_latency, False, 0, False
             speed = seg_kbps
@@ -346,10 +375,11 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
             _HOST_FAILS.pop(host, None)
         channel["latency"] = final_latency
         channel["speed"] = speed
+        _mark_ok(url)
         return channel, final_latency, True, speed, is_slow
 
     except Exception as e:
-        PROBE_STATS["exc_" + type(e).__name__] += 1
+        _mark_fail(url, "exc_" + type(e).__name__)
         logger.debug(f"测速失败 {url}: {e}")
         # 只有网络层失败（超时/连不上）才算这台主机真的挂了，HTTP 403 之类不算
         await _record_failure(db, url, key, host, count_host=True)
@@ -430,6 +460,9 @@ async def test_channels_concurrent(channels_dict: dict) -> list:
         by_url.setdefault(ch["url"], []).append(ch)
     dup_saved = len(normal_channels) - len(by_url)
     _HOST_FAILS.clear()
+    PROBE_OUTCOME.clear()
+    PROBE_OK.clear()
+    provenance.reset()   # 每轮重新记证据等级：上一轮的结论不能当本轮的
 
     async with HttpClient.probe_session() as session:
         async def probe_with_semaphore(ch):
@@ -465,11 +498,28 @@ async def test_channels_concurrent(channels_dict: dict) -> list:
         # --- 最终校验 ---
         verified = await _final_verify_batch(session, valid, semaphore)
 
-    if PROBE_STATS:
-        top = ", ".join(f"{k}={v}" for k, v in PROBE_STATS.most_common(12))
-        logger.info(f"🧪 探测失败原因: {top}")
+    # 失败原因按「唯一地址」记账：一次探测只留一条最具体的原因，合计必然等于失败地址数。
+    # 以前用 Counter 累加且只打 top12，日志里原因合计 5765 对不上失败 10238，查不出账差。
+    by_reason = Counter(PROBE_OUTCOME.values())
+    if by_reason:
+        logger.info("🧪 探测失败原因（按唯一地址，全量）: "
+                    + ", ".join(f"{k}={v}" for k, v in by_reason.most_common()))
+    accounted = len(PROBE_OK) + len(PROBE_OUTCOME)
+    unaccounted = len(by_url) - accounted
+    logger.info(f"🧾 口径核对: 唯一地址 {len(by_url)} = 通过 {len(PROBE_OK)} + 失败 {len(PROBE_OUTCOME)}"
+                f" + 未归类 {unaccounted}")
+    if unaccounted:
+        logger.warning(f"⚠️ 口径核对不平: {unaccounted} 个地址既没记成功也没记失败"
+                       f"（合计原因 {sum(by_reason.values())} 条）")
     logger.info(f"📊 测速完成，有效频道: {len(verified)}/{len(normal_channels)}"
                 f"（唯一地址 {len(by_url)}，冻结跳过 {frozen_in_batch}，解冻重测 {len(retest_urls)}）")
+    logger.info(f"🎖️ {provenance.describe()}")
+    # 落盘：以后核对「这轮到底测了多少、为什么失败」不用再翻 Actions 日志
+    REPORT.stage("测速", unique_urls=len(by_url), ok=len(PROBE_OK), fail=len(PROBE_OUTCOME),
+                 unaccounted=unaccounted, frozen_skipped=frozen_in_batch,
+                 retest=len(retest_urls), channels_in=len(normal_channels), channels_out=len(verified))
+    REPORT.section("probe_reasons", dict(by_reason))
+    REPORT.section("provenance", provenance.stats())
     return verified
 
 # ===== 流畅度闸门 =====
@@ -635,7 +685,10 @@ async def apply_playback_gate(channels: list) -> list:
                 continue
             retry.extend(items[:GATE_PRIORITY_EXTRA])
         if retry:
-            logger.info(f"🎬 重点频道补测: 央视/卫视前序候选全未通过，续测 {len(retry)} 个候选")
+            # 口径要说清：这里试的是「候选地址」，救回的是「频道」，两者数量级本来就不一样，
+            # 以前直接用候选差算频道数，才会出现「续测 66 个、救回 328 个」这种不可能的数字
+            logger.info(f"🎬 重点频道续测: 前序候选全未通过，继续试 {len(retry)} 个候选地址"
+                        f"（涵盖 {len({c.get('name') for c in retry})} 个频道）")
             extra = await asyncio.gather(*[run(ch, session) for ch in retry], return_exceptions=True)
             got = [r for r in extra if isinstance(r, dict)]
             # 同一频道只留一个（顺序靠前的优先）
@@ -646,7 +699,9 @@ async def apply_playback_gate(channels: list) -> list:
                     continue
                 seen.add(nm)
                 passed.append(ch)
-            logger.info(f"🎬 补测救回 {len(passed) - len(winners)} 个重点频道")
+            rescued_names = {c.get("name") for c in passed} - winners
+            logger.info(f"🎬 重点频道续测结果: 救回 {len(rescued_names)} 个频道"
+                        f"（候选通过 {len(got)}/{len(retry)}）")
 
     # 第三轮：重点台兜底。央视/卫视的源大量是省级运营商内网/tsfile，云端 runner 拉不动，
     # 但不代表用户家里拉不动。全部候选都没过闸门时保留一条（标备用），别让整台从列表里消失。
@@ -668,10 +723,20 @@ async def apply_playback_gate(channels: list) -> list:
             logger.info(f"🎬 重点台兜底: {rescued} 个央视/卫视无源过闸门，保留排名第一的地址作备用")
 
     smooth_n = sum(1 for c in passed if not c.get("fallback"))
-    logger.info(f"🎬 流畅度闸门: {smooth_n}/{len(picked) + len(retry)} 通过"
+    probed_candidates = len(picked) + len(retry)
+    smooth_names = {c.get("name") for c in passed if not c.get("fallback")}
+    all_names = set(groups.keys())
+    # 分母分开写：候选通过率 ≠ 频道覆盖率。以前只报一个 965/2036，会被误读成「频道只过了 47%」
+    logger.info(f"🎬 流畅度闸门: 候选 {smooth_n}/{probed_candidates} 通过"
                 f"（≥{GATE_MIN_KBPS:.0f}KB/s，首字节≤{GATE_MAX_TTFB_MS}ms，连拉{GATE_SEGMENTS}段）"
                 f"，备用兜底 {len(passed) - smooth_n} 个")
-    if smooth_n:
-        kbps = sorted((c.get("kbps") or 0) for c in passed if not c.get("fallback"))
+    logger.info(f"🎬 频道覆盖: {len(smooth_names)}/{len(all_names)} 个频道至少有一条源过闸门")
+    kbps = sorted((c.get("kbps") or 0) for c in passed if not c.get("fallback"))
+    if kbps:
         logger.info(f"🎬 吞吐中位数 {kbps[len(kbps)//2]}KB/s，最低 {kbps[0]}KB/s")
+    REPORT.stage("流畅度闸门", candidates_probed=probed_candidates, candidates_passed=smooth_n,
+                 fallback=len(passed) - smooth_n, channels_total=len(all_names),
+                 channels_covered=len(smooth_names),
+                 median_kbps=(kbps[len(kbps) // 2] if kbps else 0))
     return passed
+
