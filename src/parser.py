@@ -3,6 +3,15 @@ import re
 from typing import List, Dict, Optional
 from src.alias_matcher import get_alias_matcher
 
+# 生成物/播放器指令类的注释行：不能当频道名用（以前会把 "# Generated: 2026-..." 变成台名）
+_META_COMMENT_RE = re.compile(
+    r'^#\s*(Generated|Total channels|-----|genre#|EXTM3U|EXTINF|EXT-X|EXTVLCOPT)',
+    re.IGNORECASE)
+
+
+def _is_meta_comment(line: str) -> bool:
+    return bool(_META_COMMENT_RE.match(line))
+
 def infer_category_from_name(name: str) -> str:
     name_lower = name.lower()
     if any(kw in name_lower for kw in ["tvb", "翡翠", "明珠", "无线", "rthk", "hoy", "viu", "香港"]):
@@ -32,8 +41,9 @@ def parse_m3u(content: str) -> List[Dict[str, str]]:
             match = re.search(r'tvg-logo="([^"]+)"', line)
             if match:
                 tvg_logo = match.group(1)
-            parts = line.split(",")
-            name = ",".join(parts[1:]).strip() if len(parts) >= 2 else line
+            # 从「最后一个逗号」后面取台名：tvg-name 等属性里本身可能带逗号
+            parts = line.rsplit(",", 1)
+            name = parts[1].strip() if len(parts) == 2 else line
             if not group_title:
                 group_title = infer_category_from_name(name)
             if i + 1 < len(lines) and not lines[i + 1].startswith("#"):
@@ -60,8 +70,9 @@ def parse_txt(content: str) -> List[Dict[str, str]]:
         if not line:
             continue
         if line.startswith("#"):
-            if not line.startswith("#EXT"):
-                current_name = line.lstrip("#").strip()
+            if line.startswith("#EXT") or _is_meta_comment(line):
+                continue
+            current_name = line.lstrip("#").strip()
             continue
         # 兼容「频道名,URL」的 CSV 写法（很多 txt 源用这种格式）
         if "," in line:
