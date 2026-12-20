@@ -2,15 +2,17 @@
 """输出生成器 - 别名前置 + 城市映射兜底 + Demo 顺序输出 + 非电视内容过滤"""
 
 import json
+import os
 import re
 from typing import List, Dict, Tuple, Optional
 from datetime import datetime
 
 from src.config_loader import config
-from src.constants import PROVINCES
 from src.logger import logger
 from src.demo_filter import parse_demo_order_with_categories, detect_province, match_channel_name
 from src.alias_matcher import get_alias_matcher
+from src.report import REPORT
+from src import provenance
 
 
 CCTV_CATEGORY = "📺央视频道"
@@ -18,6 +20,23 @@ SATELLITE_CATEGORY = "📡卫视频道"
 HKMT_CATEGORY = "🌊港·澳·台"
 OTHER_CATEGORY = "🧩其他频道"
 CATEGORY_PREFIXES = ("☘️", "📺", "📡", "🌊")
+
+# 覆盖检查用的「上星台」名单：省 → 台名 + 可接受别名。
+# 之前的名单直接拿 PROVINCES 拼「XX卫视」，但上海叫东方卫视、福建叫东南卫视，
+# 台湾/澳门也没有「台湾卫视」「澳门卫视」这种台，导致每轮都误报「缺 4~6 个卫视」。
+SAT_COVERAGE = [
+    ("北京", "北京卫视"), ("天津", "天津卫视"), ("上海", "东方卫视", ("上海卫视",)),
+    ("重庆", "重庆卫视"), ("河北", "河北卫视"), ("山西", "山西卫视"),
+    ("辽宁", "辽宁卫视"), ("吉林", "吉林卫视"), ("黑龙江", "黑龙江卫视"),
+    ("江苏", "江苏卫视"), ("浙江", "浙江卫视"), ("安徽", "安徽卫视"),
+    ("福建", "东南卫视", ("福建卫视",)), ("江西", "江西卫视"), ("山东", "山东卫视"),
+    ("河南", "河南卫视"), ("湖北", "湖北卫视"), ("湖南", "湖南卫视"),
+    ("广东", "广东卫视"), ("海南", "海南卫视"), ("四川", "四川卫视"),
+    ("贵州", "贵州卫视"), ("云南", "云南卫视"), ("陕西", "陕西卫视"),
+    ("甘肃", "甘肃卫视"), ("青海", "青海卫视"), ("内蒙古", "内蒙古卫视"),
+    ("广西", "广西卫视"), ("西藏", "西藏卫视"), ("宁夏", "宁夏卫视"),
+    ("新疆", "新疆卫视"), ("香港", "香港卫视"),
+]
 
 
 # ========== 频道名（英文/别名）→ 可识别中文名（仅用于分类判断，不改变输出名） ==========
@@ -195,8 +214,17 @@ class Generator:
 
     # ---------- 对外入口 ----------
     def generate_all(self, channels: List[Dict], demo_order: List[Tuple[str, str]] = None,
-                     raw_channels: List[Dict] = None) -> None:
-        output_dir = config.output_dir
+                     raw_channels: List[Dict] = None, dryrun: bool = False,
+                     maybe_channels: List[Dict] = None) -> None:
+        """dryrun=True：只写 output/_dryrun/，绝不碰正式文件。
+
+        maybe_channels：本轮没有任何「已验证」地址的频道（只有缓存/沿用/未实测的）。
+        它们不判死，也不冒充可用，单独出 tv_maybe.m3u/.txt，站点上单独一张卡。
+        """
+        if dryrun:
+            output_dir = config.output_dir / "_dryrun"
+        else:
+            output_dir = config.output_dir
         output_dir.mkdir(parents=True, exist_ok=True)
 
         if demo_order is None:
@@ -210,8 +238,32 @@ class Generator:
 
         # 3) 输出：只保留 tv.m3u 与 tv.txt
         self._log_coverage(categorized)
+        if dryrun:
+            logger.info(f"🧪 自检产物只写 {output_dir}（不发布，正式文件保持上一轮）")
         self._generate_m3u(categorized, output_dir / "tv.m3u")
         self._generate_txt(categorized, output_dir / "tv.txt")
+
+        # 3a) 待验证清单：本轮没拿到「实测/新鲜缓存」证据的台，单独出一份，
+        # 既不混进主清单冒充可用，也不直接丢掉（境内可播、境外探不到的源大量属于这类）
+        maybe_cat = None
+        if maybe_channels:
+            m_cat = self._categorize_by_demo(self._normalize_with_alias(maybe_channels), demo_order)
+            note = "本表频道本轮未取到实测证据（缓存过期/沿用上一轮/仅历史种子），请自行试播"
+            self._generate_m3u(m_cat, output_dir / "tv_maybe.m3u", note=note)
+            self._generate_txt(m_cat, output_dir / "tv_maybe.txt")
+            maybe_cat = m_cat
+            logger.info(f"🎖️ 待验证清单: {sum(len(v) for v in m_cat.values())} 个频道 → tv_maybe.m3u/.txt"
+                        f"（不进主清单，也不判死）")
+        else:
+            for stale in ("tv_maybe.m3u", "tv_maybe.txt"):
+                p = output_dir / stale
+                try:
+                    if p.exists():
+                        p.unlink()
+                except Exception:
+                    pass
+        if dryrun:
+            return
         # 3b) 按地址协议再拆两份：IPv4 / IPv6，给只有一类网络的客户端用
         try:
             self._generate_ip_split(categorized, output_dir, raw_channels)
@@ -236,10 +288,16 @@ class Generator:
 
         # 5) 站点首页（更新结果页）+ 结果日志
         try:
-            from src.site import build_site
-            build_site(categorized)
+            from src.site import build_site, build_report_page
+            summary = build_site(categorized, maybe_cat)
+            # 本轮体检：把首页那些数字和阶段流水落成 report.json + report.html
+            if summary:
+                REPORT.update(**summary)
+            REPORT.section("provenance", provenance.stats())
+            REPORT.save(output_dir)
+            build_report_page(REPORT.to_dict())
         except Exception as e:
-            logger.warning(f"站点首页生成失败: {e}")
+            logger.warning(f"站点首页/体检报告生成失败: {e}")
 
     def _log_coverage(self, categorized) -> None:
         """打出央视/卫视覆盖缺口，方便一眼看出到底缺哪几个台"""
@@ -257,17 +315,23 @@ class Generator:
                 cctv_missing.append(f"CCTV-{num}")
         cctv_have = len(cctv_targets) - len(cctv_missing)
 
-        sat_targets = list(PROVINCES)
-        sat_missing = [f"{p}卫视" for p in sat_targets
-                       if not re.search(rf'{p}\s*卫视|{p}\s*TV', blob, re.IGNORECASE)]
-        sat_have = len(sat_targets) - len(sat_missing)
+        # 卫视：按「真实存在的上星台」核对，不再拿省名硬拼「XX卫视」
+        sat_missing = []
+        for item in SAT_COVERAGE:
+            prov, label = item[0], item[1]
+            aliases = item[2] if len(item) > 2 else ()
+            pats = [label, f"{prov}卫视", f"{prov} TV"] + list(aliases)
+            hit = any(re.search(re.escape(p), blob, re.IGNORECASE) for p in pats)
+            if not hit:
+                sat_missing.append(label)
+        sat_have = len(SAT_COVERAGE) - len(sat_missing)
 
         logger.info(
             f"📋 覆盖检查: 央视 {cctv_have}/{len(cctv_targets)}"
             + (f"（缺 {', '.join(cctv_missing)}）" if cctv_missing else "")
         )
         logger.info(
-            f"📋 覆盖检查: 卫视 {sat_have}/{len(sat_targets)}"
+            f"📋 覆盖检查: 卫视 {sat_have}/{len(SAT_COVERAGE)}"
             + (f"（缺 {', '.join(sat_missing)}）" if sat_missing else "")
         )
 
@@ -506,28 +570,50 @@ class Generator:
         stats = {}
         verified = True
         # Azure runner 没有 IPv6 出路，纯 IPv6 地址在云端必然测不通，
-        # 于是当实测结果里一条 v6 都没有时，改从本轮采集到的原始候选里挑 v6 地址兜底，
-        # 明确标注「未云端实测」，客户端自己试播（央视/卫视优先，其他台限 400 个）
+        # 于是当实测结果里一条 v6 都没有时，改从本轮采集到的原始候选里挑 v6 地址兜底。
+        # 这批地址「一条都没实测过」，所以单独用 *_unverified 文件名发布，
+        # 不伪装成和 IPv4 等价的成品，客户端看到文件名就知道要自己试播。
         if not v6 and raw_channels:
             verified = False
             v6 = self._ipv6_from_raw(raw_channels)
 
+        if verified:
+            for stale in ("tv_ipv6_unverified.m3u", "tv_ipv6_unverified.txt"):
+                p = output_dir / stale
+                try:
+                    if p.exists():
+                        p.unlink()
+                except Exception:
+                    pass
+        else:
+            # 未实测就不能继续挂着旧的 tv_ipv6.*（那是上一轮也没验过的来源），
+            # 否则用户点开站点上的旧链接，以为是自己网络的问题
+            for stale in ("tv_ipv6.m3u", "tv_ipv6.txt"):
+                p = output_dir / stale
+                try:
+                    if p.exists():
+                        p.unlink()
+                except Exception:
+                    pass
+
         for tag, group in (("ipv4", v4), ("ipv6", v6)):
             if not group:
                 continue
-            self._generate_m3u(group, output_dir / f"tv_{tag}.m3u")
-            self._generate_txt(group, output_dir / f"tv_{tag}.txt")
+            suffix = "" if (tag == "ipv4" or verified) else "_unverified"
+            note = "" if suffix == "" else "IPv6 地址均未在云端实测，仅供有 IPv6 出路的客户端自行试播"
+            self._generate_m3u(group, output_dir / f"tv_{tag}{suffix}.m3u", note=note)
+            self._generate_txt(group, output_dir / f"tv_{tag}{suffix}.txt")
             stats[f"{tag}_channels"] = sum(len(v) for v in group.values())
             stats[f"{tag}_entries"] = sum(len(self._url_list(ch)) for v in group.values() for ch in v)
         stats["ipv6_verified"] = verified
         try:
-            (output_dir / "ip_stats.json").write_text(
-                json.dumps(stats, ensure_ascii=False), encoding="utf-8")
+            self._atomic_write_text(output_dir / "ip_stats.json",
+                                    json.dumps(stats, ensure_ascii=False))
         except Exception:
             pass
         logger.info(f"🧮 IPv4/IPv6 拆分完成: IPv4 {stats.get('ipv4_channels', 0)} 台 / "
                     f"IPv6 {stats.get('ipv6_channels', 0)} 台"
-                    f"{'' if verified else '（v6 为未实测候选）'}")
+                    f"{'' if verified else '（v6 全为未实测候选，另存为 tv_ipv6_unverified.*）'}")
 
     def _ipv6_from_raw(self, raw_channels) -> Dict[str, List[Dict]]:
         """从原始候选里抽 IPv6 地址，按央视/卫视/其他归类，去重限量"""
@@ -563,48 +649,60 @@ class Generator:
                 urls.append(u)
         return urls
 
-    def _generate_m3u(self, categorized, path):
+    @staticmethod
+    def _atomic_write_text(path, text: str) -> None:
+        """先写 .tmp 再 os.replace：中途失败时正式文件保持上一轮的完整版本"""
+        tmp = path.with_name(path.name + ".tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+
+    def _generate_m3u(self, categorized, path, note: str = ""):
         total = sum(len(v) for v in categorized.values())
         entries = 0
-        with open(path, 'w', encoding='utf-8') as f:
-            f.write("#EXTM3U\n")
-            f.write(f"# Generated: {datetime.now().isoformat()}\n")
-            f.write(f"# Total channels: {total}\n")
-            for cat, chs in categorized.items():
-                if not chs:
-                    continue
-                f.write(f"\n# ----- {cat} ({len(chs)}个频道) -----\n")
-                for ch in chs:
-                    name = ch.get("name", "未知频道")
-                    # 同一个台名把每条可用地址都写一遍（iptv-api 的做法）：
-                    # 播放器会把它们当成同一频道的多个源，主源卡了自动切下一条，而不是换台
-                    for u in self._url_list(ch):
-                        f.write(f'#EXTINF:-1 group-title="{cat}",{name}\n{u}\n')
-                        entries += 1
+        buf = ["#EXTM3U\n",
+               f"# Generated: {datetime.now().isoformat()}\n",
+               f"# Total channels: {total}\n"]
+        if note:
+            buf.append(f"# NOTE: {note}\n")
+        for cat, chs in categorized.items():
+            if not chs:
+                continue
+            buf.append(f"\n# ----- {cat} ({len(chs)}个频道) -----\n")
+            for ch in chs:
+                name = ch.get("name", "未知频道")
+                # 同一个台名把每条可用地址都写一遍（iptv-api 的做法）：
+                # 播放器会把它们当成同一频道的多个源，主源卡了自动切下一条，而不是换台
+                for u in self._url_list(ch):
+                    buf.append(f'#EXTINF:-1 group-title="{cat}",{name}\n{u}\n')
+                    entries += 1
+        self._atomic_write_text(path, "".join(buf))
         logger.info(f"✅ M3U 已生成: {path}（{total} 个频道 / {entries} 条可用源）")
 
     def _generate_txt(self, categorized, path):
         total = sum(len(v) for v in categorized.values())
         entries = 0
-        with open(path, 'w', encoding='utf-8') as f:
-            f.write(f"# Generated: {datetime.now().isoformat()}\n")
-            for cat, chs in categorized.items():
-                if not chs:
-                    continue
-                f.write(f"\n{cat},#genre#\n")
-                for ch in chs:
-                    name = ch.get("name", "未知频道")
-                    for u in self._url_list(ch):
-                        f.write(f"{name},{u}\n")
-                        entries += 1
+        buf = [f"# Generated: {datetime.now().isoformat()}\n"]
+        for cat, chs in categorized.items():
+            if not chs:
+                continue
+            buf.append(f"\n{cat},#genre#\n")
+            for ch in chs:
+                name = ch.get("name", "未知频道")
+                for u in self._url_list(ch):
+                    buf.append(f"{name},{u}\n")
+                    entries += 1
+        self._atomic_write_text(path, "".join(buf))
         logger.info(f"✅ TXT 已生成: {path}（{total} 个频道 / {entries} 条可用源）")
 
 
-def generate_outputs_from_demo(ordered_channels, demo_order, raw_channels=None):
-    Generator().generate_all(ordered_channels, demo_order, raw_channels)
+def generate_outputs_from_demo(ordered_channels, demo_order, raw_channels=None, maybe_channels=None):
+    Generator().generate_all(ordered_channels, demo_order, raw_channels, maybe_channels=maybe_channels)
 
 
-def quick_generate_from_stable(stable_sources: Dict[str, Dict], demo_order=None) -> int:
+def quick_generate_from_stable(stable_sources: Dict[str, Dict], demo_order=None,
+                               dryrun: bool = True) -> int:
+    """缓存初版：默认只写 output/_dryrun/，绝不覆盖正式 tv.m3u。"""
     if not stable_sources:
         return 0
     channels = []
@@ -626,5 +724,6 @@ def quick_generate_from_stable(stable_sources: Dict[str, Dict], demo_order=None)
         return 0
     if demo_order is None:
         demo_order = parse_demo_order_with_categories()
-    Generator().generate_all(channels, demo_order)
+    Generator().generate_all(channels, demo_order, dryrun=dryrun)
     return len(channels)
+
