@@ -1,7 +1,6 @@
 import asyncio
 import subprocess
 import json
-from datetime import datetime, timedelta
 from src.config_loader import config
 from src.logger import logger
 from src.database import get_db_cache
@@ -18,7 +17,7 @@ async def check_ffprobe():
         await proc.wait()
         _ffprobe_available = (proc.returncode == 0)
         return _ffprobe_available
-    except:
+    except Exception:
         _ffprobe_available = False
         return False
 
@@ -27,7 +26,16 @@ async def validate_with_ffprobe(url: str, timeout: int) -> dict:
            "-analyzeduration", "5000000", "-probesize", "5000000", url]
     try:
         proc = await asyncio.create_subprocess_exec(*cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        try:
+            stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        except asyncio.TimeoutError:
+            # wait_for 只会取消等待，子进程还在跑：不 kill 就会在一轮里攒下几百个僵尸 ffprobe
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+            await proc.wait()
+            return {"valid": False, "has_video": False, "video_codec": ""}
         if proc.returncode != 0:
             return {"valid": False, "has_video": False, "video_codec": ""}
         data = json.loads(stdout.decode())
@@ -45,7 +53,7 @@ async def validate_with_ffprobe(url: str, timeout: int) -> dict:
 
 async def quick_http_check(url: str, timeout: int = 3) -> bool:
     try:
-        async with HttpClient.session_context() as session:
+        async with HttpClient.probe_session() as session:
             async with session.head(url, timeout=timeout, allow_redirects=True) as resp:
                 if resp.status != 200: return False
                 ct = resp.headers.get("content-type", "").lower()
@@ -55,7 +63,7 @@ async def quick_http_check(url: str, timeout: int = 3) -> bool:
                     "video", "mpegurl", "x-mpegurl", "application/vnd.apple.mpegurl",
                     "octet-stream", "mp2t", "text/plain", "audio/mpeg",
                 ])
-    except:
+    except Exception:
         return False
 
 async def validate_batch(channels: list) -> list:
