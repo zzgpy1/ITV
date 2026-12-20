@@ -57,19 +57,23 @@ TXT  https://你的用户名.github.io/ITV/output/tv.txt
 >
 > 工作流带 `concurrency: iptv-update`，同一时间只允许一个 run，避免两次采集同时 `git push` 互相打断（会看到推送步骤红叉）。
 
-### 方式二：本地 / Docker
+### 方式二：本地跑一轮（调试用，非部署方案）
+
+采集只在 Actions 里跑。想在本地看日志、改代码验证时临时跑一轮即可，不构成第二个采集服务：
 
 ```bash
 git clone https://github.com/你的用户名/ITV.git
 cd ITV
-pip install -r requirements.txt      # 运行依赖（Actions、Docker 也只用这一份）
-# 需要打包 exe / GUI 时再装：pip install -r requirements-dev.txt
+pip install -r requirements.txt      # 运行依赖
+pip install -r requirements-dev.txt  # 需要打包 exe / GUI 时再装
 
 sudo apt-get install -y ffmpeg       # 可选，用于 ffmpeg 深度验证
 python -m src.run
 ```
 
 产物会写到 `output/`。
+
+> 以前的 Docker / docker-compose 自建方案已整体移除（镜像、`docker/` 目录、构建工作流都不再维护）。原因很直接：家宽出口与本机探活口径不一致，本地那一轮既慢又容易把云端能过的源判死，维护成本高于收益。
 
 ---
 
@@ -297,82 +301,19 @@ CCTV-2 财经
 
 ---
 
-## 🐳 Docker 部署
+## 🖥 内网组播直连（可选，不在本仓库内）
 
-镜像同时构建 **amd64 / arm64** 两个架构，x86 主机和 ARM NAS 都能直接 `pull`（推 Docker Hub：`zzgpy/itv`）。
+运营商对内网用户还发组播流（`rtp://239.x.x.x:80xx`），这类地址只有本网能加入组播组，任何公网采集都验证不了，也不该混进 `tv.m3u`。
 
-```bash
-docker pull zzgpy/itv:latest
-
-docker run --rm --init \
-  -v $(pwd)/data:/app/data \
-  -v $(pwd)/output:/app/output \
-  -e TZ=Asia/Shanghai \
-  -e AUTONOMOUS_MODE=true \
-  -e FFMPEG_ENABLE=true \
-  -e MAX_WORKERS=12 \
-  -e TIMEOUT=6 \
-  zzgpy/itv:latest
-```
-
-| 挂载 / 变量 | 作用 |
-|---|---|
-| `-v $(pwd)/data:/app/data` | 持久化数据库与候选池，避免每次重新学习 |
-| `-v $(pwd)/output:/app/output` | 取出生成的 `tv.m3u` / `tv.txt` / `index.html` |
-| `-v $(pwd)/config:/app/config` | 挂自定义 `config.yaml`、`demo.txt`、`alias.txt`、`blacklist.txt`、`subscribe.txt` |
-| `--init` | 回收 ffmpeg 等子进程，避免容器停了留下孤儿进程吃 CPU |
-| `-e` | 覆盖任意配置项 |
-
-> ⚠️ **不要把空目录挂到 `config/`**。镜像里自带一份完整默认配置，挂一个空目录会把它们盖掉，结果是频道顺序、别名、黑名单**全部静默失效**（程序只打一行警告就继续跑）。要么不挂，要么先把镜像里的配置拷出来再挂：
->
-> ```bash
-> docker cp iptv-collector:/app/config ./config
-> ```
-
-### docker-compose
-
-```yaml
-services:
-  iptv-collector:
-    image: zzgpy/itv:latest
-    container_name: iptv-collector
-    restart: "no"          # 一次性跑批：跑完自己退出，靠计划任务再拉起
-    init: true
-    cpus: "3.0"            # 4 核机器留 1 核给别的容器
-    mem_limit: 1600m
-    environment:
-      - TZ=Asia/Shanghai
-      - AUTONOMOUS_MODE=true
-      - FFMPEG_ENABLE=true
-      - MAX_WORKERS=12     # 纯网络 IO，12 并发够用；别直接抄 config 里的 40
-      - TIMEOUT=6
-      - ENABLE_GITHUB_PROXY=false   # 内置 ghproxy 镜像已大面积失效，别让它白等 15s
-      - GITHUB_PROXY_TIMEOUT=4
-      - IPTV_PROXY=${IPTV_PROXY:-}  # 只用于拉源，值写在同目录 .env
-      - PROBE_DIRECT=true           # 探活走本机直连，不绕代理
-    volumes:
-      - ./data:/app/data
-      - ./output:/app/output
-      - ./config:/app/config
-```
-
-### 定时运行
-
-容器是**一次性跑批**：跑完自动退出（`restart: "no"`），用系统 cron 定时 `docker start` 再触发。比每轮 `docker run` 省事，数据库和挂载都不用重复配。
+家里想用组播，自行部署 **rtp2httpd** 把组播转成 HTTP 单播，再单独维护一份只含本网活台的列表订阅即可：
 
 ```text
-# /etc/cron.d/iptv-collector
-SHELL=/bin/bash
-PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
-0 3,15 * * * root /usr/bin/docker start iptv-collector >/dev/null 2>&1
+rtp://239.1.1.7:8007   →   http://<你的NAS内网IP>:7088/rtp/239.1.1.7:8007
 ```
 
-```bash
-sudo systemctl reload cron
-docker logs --tail 50 iptv-collector     # 看这一轮跑到哪
-```
-
-跑的时候容器状态是 `Up`，跑完变 `Exited (0)`——**退出是正常的**，不是崩了。想核对退出码：`docker inspect iptv-collector --format '{{.State.ExitCode}}'`。
+- 清单里的地址要写**本机内网 IP**，换网段后重新生成一遍；
+- 组播表独立成一份，公网总表和分省包都不掺组播地址，避免播放器反复尝试失败；
+- 组播不受上游采集结果影响，央视/卫视画质通常明显好于公网源。
 
 ---
 
@@ -436,8 +377,9 @@ ITV/
 | 2026-12-20 | 拉源超时与探活超时解耦：整份 txt/m3u 用 `fetch_timeout`（20s），单次尝试 8s，失败自动换另一条出口（代理 ⇄ 直连）重试，不再整源判死 |
 | 2026-12-20 | 新增 `PROBE_DIRECT`：家里部署时探活走本机直连，代理只用于拉 GitHub 源 |
 | 2026-12-20 | `update_iptv` 工作流加并发组，避免两个 run 同时 push `main` |
-| 2026-12-19 | Docker 修复：镜像名小写（Docker Hub 拒绝大写）、`init` 回收子进程、`TZ`、入口脚本正确捕获退出码、不再挂空 `config` |
-| 2026-12-19 | 新增多架构构建（amd64 / arm64）与 `docker/README.md`、`docker/.env.example` |
+| 2026-12-20 | 移除本地 Docker 自建方案：`docker/` 目录、镜像构建工作流、README 部署章节全部删除，采集只保留 Actions 一条链路 |
+| 2026-12-20 | 新增 `by-region/index.html` 分省选择页自动生成（本省包置顶高亮），修掉 `/by-region/index.html` 404 |
+| 2026-12-20 | 主列表过滤「运营商内网专供」地址（`tsfile` / `key=` / 私有网段），并只保留实测可拉通的条目 |
 
 ---
 
