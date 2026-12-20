@@ -465,16 +465,18 @@ def rebuild_from_outputs() -> None:
     # 必须放在 ip_stats 合并之后：那份 json 是采集阶段的本地口径，
     # 会把我按整合后文件算出的台数覆盖回旧值
     for key in ("ipv4", "ipv6"):
-        f = out / f"tv_{key}.txt"
+        f = out / f"tv_{key}.m3u"
         if not f.exists():
             continue
-        names_k, entries_k = [], 0
+        names_k, entries_k, pending = [], 0, None
         for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
             line = line.strip()
-            if not line or line.startswith("#") or "#genre#" in line or "," not in line:
-                continue
-            names_k.append(line.rsplit(",", 1)[0])
-            entries_k += 1
+            if line.startswith("#EXTINF"):
+                pending = line.rsplit(",", 1)[-1].strip()
+            elif line and not line.startswith("#") and pending:
+                names_k.append(pending)
+                entries_k += 1
+                pending = None
         s[f"{key}_channels"] = len(set(names_k))
         s[f"{key}_entries"] = entries_k
 
