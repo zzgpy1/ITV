@@ -294,7 +294,7 @@ CCTV-2 财经
 | `MAX_WORKERS` | `40` | 并发探测数（x86 CI 24、4 核 ARM 12） |
 | `TIMEOUT` | `6` | 单地址探活超时（秒），不影响拉源 |
 | `IPTV_PROXY` | 空 | 出口代理；云端 runner 用它贴近家庭网络 |
-| `PROBE_DIRECT` | `false` | `true` = 探活/闸门走本机直连，代理只用于拉源（仅在本地调试时用） |
+| `PROBE_DIRECT` | `false` | `true` = 探活/测速/闸门走直连，代理只用于拉源（`HttpClient.probe_session` 生效） |
 | `ENABLE_GITHUB_PROXY` | `true` | 是否用 GitHub 加速镜像拉 `raw.githubusercontent.com`；镜像多已失效，建议 `false` |
 | `GITHUB_PROXY_TIMEOUT` | `15` | 单个加速镜像尝试超时（秒） |
 | `ENABLE_DEMO_FILTER` | `true` | 按 `demo.txt` 筛选频道 |
@@ -347,6 +347,7 @@ ITV/
 | 2026-12-20 | 移除本地 Docker 自建方案：`docker/` 目录、镜像构建工作流、README 部署章节全部删除，采集只保留 Actions 一条链路 |
 | 2026-12-20 | 新增 `by-region/index.html` 分省选择页自动生成（本省包置顶高亮），修掉 `/by-region/index.html` 404 |
 | 2026-12-20 | 主列表过滤「运营商内网专供」地址（`tsfile` / `key=` / 私有网段），并只保留实测可拉通的条目 |
+| 2026-12-20 | 代码审查整改：关掉三处「未实测地址」入口（沿用兜底收窄到央视/卫视、删除缺口强补、兜底台默认不留）；速度缓存命中要复验；`PROBE_DIRECT` 真正落地；修 ffprobe 超时不 kill 的进程泄漏；候选池不再写空 name/url 行；分省完整包内容不变不重写 |
 
 ---
 
