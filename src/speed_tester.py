@@ -224,105 +224,85 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
             return channel, cached["latency"], True, 0, False
         logger.debug(f"🧟 速度缓存已失效，改为实测: {url[:80]}")
 
-    # Host 缓存：只用来省掉这一次 HEAD，数据/分片照样要测。
-    # 以前这里直接整条放行——同一 CDN 上一个地址通了，该主机下所有死台都会变"有效"。
-    host_cached_latency = None
-    if host:
-        h = _HOST_CACHE.get(host)
-        if h and (time.time() - h[2]) < HOST_CACHE_TTL and h[1] and h[0] < SLOW_SPEED_THRESHOLD:
-            host_cached_latency = h[0]
-            channel["_host_cache_hit"] = True
+    # 说明：以前这里命中 Host 缓存就整条放行（同一 CDN 一个地址通，整机死台都变"有效"），
+    # 现在每条地址都必须真的拉到数据/分片才算通过。
 
     try:
-        if host_cached_latency is not None:
-            head_latency = host_cached_latency
-        else:
-            start = time.time()
-            async with session.head(url, timeout=HEAD_TIMEOUT, allow_redirects=True, headers=HEADERS) as resp:
-                head_status = resp.status
-                content_type = resp.headers.get("content-type", "").lower()
-            # 不少直播服务器禁止 HEAD（403/405/501）但 GET 正常：回退一次 Range GET 再判，
-            # 否则好源会被当死源，一轮就掉一批台
-            if head_status in (403, 405, 501):
-                async with session.get(url, timeout=HEAD_TIMEOUT,
-                                       headers={**HEADERS, "Range": "bytes=0-0"}) as resp:
-                    if resp.status in (200, 206):
-                        head_status = resp.status
-                        content_type = (resp.headers.get("content-type", "") or content_type).lower()
-            if head_status not in (200, 206):
+        # 不做 HEAD 预检：不少国内直播服务器对 HEAD 返 403/404/400（有的直接断连），
+        # GET 却完全正常。实测同一批源「HEAD 通过 0.3% / 直接拉分片通过 74%」，
+        # 用 HEAD 当门槛会把能播的源成批误杀。这里一次 Range GET 同时拿状态、类型和数据。
+        start_download = time.time()
+        range_header = {"Range": f"bytes=0-{DOWNLOAD_CHUNK_SIZE-1}"}
+        async with session.get(url, timeout=HTTP_TIMEOUT, headers={**HEADERS, **range_header},
+                               allow_redirects=True) as resp:
+            if resp.status not in (200, 206):
                 await _record_failure(db, url, key, host)
                 return channel, 0, False, 0, False
+            content_type = (resp.headers.get("content-type", "") or "").lower()
             # 允许 HLS / TS / 通用二进制流，避免合法源因 content-type 被判死
             if content_type and not any(t in content_type for t in VALID_CONTENT_TYPES):
                 await _record_failure(db, url, key, host)
                 return channel, 0, False, 0, False
-            head_latency = int((time.time() - start) * 1000)
-        start_download = time.time()
-        range_header = {"Range": f"bytes=0-{DOWNLOAD_CHUNK_SIZE-1}"}
-        async with session.get(url, timeout=HTTP_TIMEOUT, headers={**HEADERS, **range_header}) as resp:
-            if resp.status not in [200, 206]:
-                await _record_failure(db, url, key, host)
-                return channel, head_latency, False, 0, False
-
             data = await resp.content.read(DOWNLOAD_CHUNK_SIZE)
-            if not data:
+        head_latency = int((time.time() - start_download) * 1000)
+        if not data:
+            await _record_failure(db, url, key, host)
+            return channel, head_latency, False, 0, False
+
+        data_lower = data.lower()
+        for pattern in INVALID_CONTENT_PATTERNS:
+            # 模式里 "<!DOCTYPE" 是大写，而 data 已小写化：必须统一小写再匹配
+            if re.search(pattern.lower().encode(), data_lower):
                 await _record_failure(db, url, key, host)
                 return channel, head_latency, False, 0, False
 
-            data_lower = data.lower()
-            for pattern in INVALID_CONTENT_PATTERNS:
-                # 模式里 "<!DOCTYPE" 是大写，而 data 已小写化：必须统一小写再匹配
-                if re.search(pattern.lower().encode(), data_lower):
-                    await _record_failure(db, url, key, host)
-                    return channel, head_latency, False, 0, False
-
-            is_valid = False
-            is_playlist = False
-            if data.startswith(b'#EXTM3U') or b'#EXTINF' in data:
-                is_valid = True
-                is_playlist = True
-            else:
-                for sig in [b'\x00\x00\x00\x18ftyp', b'\x00\x00\x00\x1cftyp',
-                            b'\x1a\x45\xdf\xa3', b'\x47\x40\x00', b'FLV']:
-                    if data.startswith(sig):
-                        is_valid = True
-                        break
-            if not is_valid:
+        is_valid = False
+        is_playlist = False
+        if data.startswith(b'#EXTM3U') or b'#EXTINF' in data:
+            is_valid = True
+            is_playlist = True
+        else:
+            for sig in [b'\x00\x00\x00\x18ftyp', b'\x00\x00\x00\x1cftyp',
+                        b'\x1a\x45\xdf\xa3', b'\x47\x40\x00', b'FLV']:
+                if data.startswith(sig):
+                    is_valid = True
+                    break
+        if not is_valid:
+            await _record_failure(db, url, key, host)
+            return channel, head_latency, False, 0, False
+        download_time = time.time() - start_download
+        speed = len(data) / max(download_time, 0.001) / 1024
+        segment_ms = 0
+        # m3u8 还要下钻到分片：拿得到、够大、够快才算真能流畅播
+        if is_playlist:
+            ok, seg_kbps, seg_bytes, seg_secs = await _verify_hls_segment(session, url, data)
+            if not ok:
+                logger.debug(f"🕳️ 分片不可用或太慢: {url[:80]} ({seg_bytes}B, {seg_kbps:.0f}KB/s)")
                 await _record_failure(db, url, key, host)
                 return channel, head_latency, False, 0, False
-            download_time = time.time() - start_download
-            speed = len(data) / max(download_time, 0.001) / 1024
-            segment_ms = 0
-            # m3u8 还要下钻到分片：拿得到、够大、够快才算真能流畅播
-            if is_playlist:
-                ok, seg_kbps, seg_bytes, seg_secs = await _verify_hls_segment(session, url, data)
-                if not ok:
-                    logger.debug(f"🕳️ 分片不可用或太慢: {url[:80]} ({seg_bytes}B, {seg_kbps:.0f}KB/s)")
-                    await _record_failure(db, url, key, host)
-                    return channel, head_latency, False, 0, False
-                speed = seg_kbps
-                segment_ms = int(seg_secs * 1000)
-                channel["segment_kbps"] = round(seg_kbps, 1)
-            final_latency = head_latency + segment_ms
-            is_slow = final_latency > SLOW_SPEED_THRESHOLD
+            speed = seg_kbps
+            segment_ms = int(seg_secs * 1000)
+            channel["segment_kbps"] = round(seg_kbps, 1)
+        final_latency = head_latency + segment_ms
+        is_slow = final_latency > SLOW_SPEED_THRESHOLD
 
-            # 记录成功 + 写测速缓存 + 解冻
-            await db.set_speed_result(key, {
-                "name": channel.get("name", ""),
-                "url": url,
-                "latency": final_latency,
-                "video_codec": channel.get("video_codec", ""),
-            })
-            await db.update_candidate_latency(key, final_latency, True)
-            await db.save_speed_history(key, url, final_latency, True)
-            if await db.is_frozen(url):
-                await db.unfreeze_source(url)
-            if host:
-                _HOST_CACHE[host] = (final_latency, True, time.time())
-                _HOST_FAILS.pop(host, None)
-            channel["latency"] = final_latency
-            channel["speed"] = speed
-            return channel, final_latency, True, speed, is_slow
+        # 记录成功 + 写测速缓存 + 解冻
+        await db.set_speed_result(key, {
+            "name": channel.get("name", ""),
+            "url": url,
+            "latency": final_latency,
+            "video_codec": channel.get("video_codec", ""),
+        })
+        await db.update_candidate_latency(key, final_latency, True)
+        await db.save_speed_history(key, url, final_latency, True)
+        if await db.is_frozen(url):
+            await db.unfreeze_source(url)
+        if host:
+            _HOST_CACHE[host] = (final_latency, True, time.time())
+            _HOST_FAILS.pop(host, None)
+        channel["latency"] = final_latency
+        channel["speed"] = speed
+        return channel, final_latency, True, speed, is_slow
 
     except Exception as e:
         logger.debug(f"测速失败 {url}: {e}")
