@@ -43,19 +43,9 @@ class StableManager:
         logger.info(f"📌 {channel_name} 已设为固定源 (auto_optimize={auto_optimize})")
         return True
 
-    async def sync_fixed_status(self, verified: dict) -> None:
-        """把本轮实测通过的固定源写回库；没通过的标记 inactive，避免下轮再被当成好源兜底"""
-        await self._ensure_db()
-        from src.fixed_sources import CCTV_FIXED_SOURCES
-        for name, info in (verified or {}).items():
-            await self.db.upsert_stable_source(name, info["url"], info.get("latency", 0),
-                                               info.get("video_codec", ""), is_fixed=True, auto_optimize=True)
-        for name in CCTV_FIXED_SOURCES:
-            if name in (verified or {}):
-                continue
-            existing = await self.db.get_stable_source(name)
-            if existing:
-                await self.db.set_stable_status(name, "inactive")
+    # 说明：原 sync_fixed_status() 已删除。它 import 的 CCTV_FIXED_SOURCES 在
+    # src/fixed_sources.py 里根本不存在（那里只有 EXTRA_SOURCES），一调用就 ImportError。
+    # 固定源机制已取消，同类逻辑统一由 run.py 的「候选实测 + 闸门」承担。
 
     async def replace_source(self, channel_name: str, new_url: str, latency: int, video_codec: str = '') -> bool:
         await self._ensure_db()
