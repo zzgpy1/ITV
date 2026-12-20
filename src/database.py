@@ -98,6 +98,16 @@ class DatabaseCache:
                 updated_at TIMESTAMP
             )
         ''')
+        # 沿用计数：一条地址连续多少轮「只被沿用、没被实测通过」。
+        # 以前沿用不看次数也不看时间，死台可以一轮一轮跟着走下去，榜单越滚越假。
+        await self._conn.execute('''
+            CREATE TABLE IF NOT EXISTS carry_stats (
+                url TEXT PRIMARY KEY,
+                rounds INTEGER DEFAULT 0,
+                first_carried_at TIMESTAMP,
+                last_carried_at TIMESTAMP
+            )
+        ''')
         await self._conn.execute('''
             CREATE TABLE IF NOT EXISTS stable_sources (
                 channel_name TEXT PRIMARY KEY,
@@ -166,8 +176,15 @@ class DatabaseCache:
         await cursor.close()
         if row:
             age_limit = max_age_hours if max_age_hours is not None else config.cache_speed_hours
-            if datetime.now() - datetime.fromisoformat(row[4]) < timedelta(hours=age_limit):
-                return {"name": row[0], "url": row[1], "latency": row[2], "video_codec": row[3]}
+            try:
+                age_h = (datetime.now() - datetime.fromisoformat(row[4])).total_seconds() / 3600.0
+            except (TypeError, ValueError):
+                return None
+            if age_h < age_limit:
+                # age_hours 一定要带出去：调用方要靠它判断「这条缓存有多新鲜」，
+                # 7 小时前的成绩和 5 分钟前的成绩不能当同一件事用
+                return {"name": row[0], "url": row[1], "latency": row[2], "video_codec": row[3],
+                        "age_hours": round(age_h, 2)}
         return None
 
     async def set_speed_result(self, channel_key: str, channel_data: Dict):
@@ -218,6 +235,38 @@ class DatabaseCache:
         if deleted > 0:
             logger.info(f"🧹 回收 {deleted} 个长期未提升的候选源（>{stale_days} 天）")
         return deleted
+
+    # ------- 沿用计数（carry_stats） -------
+    async def bump_carry(self, urls: List[str]) -> None:
+        """本轮「只沿用、没实测通过」的地址计数 +1"""
+        if not self._conn or not urls:
+            return
+        now = datetime.now().isoformat()
+        await self._conn.executemany(
+            '''INSERT INTO carry_stats (url, rounds, first_carried_at, last_carried_at)
+               VALUES (?, 1, ?, ?)
+               ON CONFLICT(url) DO UPDATE SET
+                   rounds = carry_stats.rounds + 1,
+                   last_carried_at = excluded.last_carried_at''',
+            [(u, now, now) for u in urls]
+        )
+        await self._conn.commit()
+
+    async def get_carry_rounds(self) -> Dict[str, int]:
+        """url -> 已连续沿用的轮数"""
+        if not self._conn:
+            return {}
+        cursor = await self._conn.execute('SELECT url, rounds FROM carry_stats')
+        rows = await cursor.fetchall()
+        await cursor.close()
+        return {r[0]: int(r[1] or 0) for r in rows}
+
+    async def clear_carry(self, urls: List[str]) -> None:
+        """本轮实测通过的地址，清零沿用计数（重新证明过自己）"""
+        if not self._conn or not urls:
+            return
+        await self._conn.executemany('DELETE FROM carry_stats WHERE url = ?', [(u,) for u in urls])
+        await self._conn.commit()
 
     # ------- 冻结机制 -------
     async def freeze_source(self, url: str, reason: str = "连续失败", fail_streak: int = None):
@@ -461,16 +510,48 @@ class DatabaseCache:
         await self._conn.commit()
 
     async def query_observing_candidates(self, limit: int = 800) -> List[Dict]:
-        if not self._conn: return []
-        cursor = await self._conn.execute(
-            '''SELECT channel_key, name, url FROM candidate_pool
-               WHERE status = 'observing' AND COALESCE(fail_count, 0) < 2
-               ORDER BY (CASE WHEN COALESCE(success_count, 0) > 0 THEN 0 ELSE 1 END),
-                        COALESCE(last_check, discovered_at) ASC
-               LIMIT ?''', (limit,))
-        rows = await cursor.fetchall()
-        await cursor.close()
-        return [{'key': r[0], 'name': r[1], 'url': r[2]} for r in rows]
+        """按「配额 + 最久未检查」挑本轮要测的候选。
+
+        以前一条 `fail_count < 2` 把失败两次的全锁死：观察池 1022 个，能测的只剩 11 个，
+        那些源永远不会被再试一次，稳定池自然 0 提升。现在分三桶：
+          fresh  未失败过的（主力，60%）
+          retry  失败 1 次的（30%，再给一次机会）
+          revive 失败 ≥2 次但已冷却够久的（10%，慢慢复活，不至于永久封印）
+        还没测过的排最前，避免新候选永远排不上队。
+        """
+        if not self._conn:
+            return []
+        limit = max(1, int(limit))
+        q_fresh = max(1, int(limit * float(config.get("candidate_quota_fresh", 0.6))))
+        q_retry = max(1, int(limit * float(config.get("candidate_quota_retry", 0.3))))
+        q_revive = max(0, limit - q_fresh - q_retry)
+        cooldown_h = float(config.get("candidate_revive_hours", 24))
+        revive_before = (datetime.now() - timedelta(hours=cooldown_h)).isoformat()
+
+        buckets = [
+            ("fresh", q_fresh, "COALESCE(fail_count,0)=0", ()),
+            ("retry", q_retry, "COALESCE(fail_count,0)=1", ()),
+            ("revive", q_revive, "COALESCE(fail_count,0)>=2 AND COALESCE(last_check, discovered_at) < ?",
+             (revive_before,)),
+        ]
+        out: List[Dict] = []
+        seen = set()
+        for _tag, quota, cond, params in buckets:
+            if quota <= 0:
+                continue
+            cursor = await self._conn.execute(
+                f'''SELECT channel_key, name, url FROM candidate_pool
+                    WHERE status = 'observing' AND {cond}
+                    ORDER BY COALESCE(last_check, discovered_at) ASC
+                    LIMIT ?''', params + (quota,))
+            rows = await cursor.fetchall()
+            await cursor.close()
+            for r in rows:
+                if r[0] in seen:
+                    continue
+                seen.add(r[0])
+                out.append({'key': r[0], 'name': r[1], 'url': r[2]})
+        return out
 
     async def get_frozen_set(self) -> set:
         """当前仍在冻结期的 URL 集合：一次查询代替逐条 is_frozen（1.7 万次串行查询）"""
@@ -567,6 +648,19 @@ class DatabaseCache:
         if not self._conn: return
         await self._conn.execute('DELETE FROM stable_sources WHERE channel_name = ?', (channel_name,))
         await self._conn.commit()
+
+    async def touch_stable_verified(self, urls: List[str]) -> int:
+        """把本轮真拉过流的地址，在稳定源表里记一次「刚刚验证过」。
+        以前 last_verified 只在提升时写一次，之后就永远停在提升那天，
+        谁也不知道这个"稳定源"到底是刚测过还是三个月前测过。
+        """
+        if not self._conn or not urls:
+            return 0
+        now = datetime.now().isoformat()
+        cur = await self._conn.executemany(
+            'UPDATE stable_sources SET last_verified = ? WHERE url = ?', [(now, u) for u in urls])
+        await self._conn.commit()
+        return cur.rowcount or 0
 
     async def get_all_stable_sources(self) -> Dict[str, Dict]:
         if not self._conn: return {}
