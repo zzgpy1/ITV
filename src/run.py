@@ -24,6 +24,18 @@ from src.fixed_sources import EXTRA_SOURCES
 from src.http_client import HttpClient
 
 
+def _is_local_or_multicast(url: str) -> bool:
+    """是否属于「只有本省运营商网络能播」的地址：组播协议，或带 $省运营商 标记的网关地址"""
+    if not isinstance(url, str):
+        return True
+    s = url.strip().lower()
+    if not s:
+        return True
+    if "$" in s:
+        return True
+    return s.startswith(("rtp://", "udp://", "igmp://", "rtsp://", "rtmp://"))
+
+
 async def main():
     logger.info("🚀 IPTV 智能整理平台启动")
     db = await get_db_cache()
@@ -168,6 +180,23 @@ async def main():
         merged = get_blacklist_filter().filter_channels(merged)
     if _before != len(merged):
         logger.info(f"🧽 补台后过滤非电视/黑名单: {_before} → {len(merged)}")
+
+    # 主列表只放「任何网络都该能播」的地址：
+    # 组播/内网投递地址（rtp/udp/igmp/rtsp，或带 `$河南联通11` 标记的网关地址）
+    # 在 GitHub 端根本验证不了、用户点开必然黑屏，它们已经按省分进 by-region 包了。
+    _before = len(merged)
+    clean_list = []
+    for ch in merged:
+        urls = ch.get("urls") or ([ch["url"]] if ch.get("url") else [])
+        keep = [u for u in urls if not _is_local_or_multicast(u)]
+        if not keep:
+            continue
+        ch["urls"] = keep
+        ch["url"] = keep[0]
+        clean_list.append(ch)
+    merged = clean_list
+    if _before != len(merged):
+        logger.info(f"🧽 主列表剔除组播/内网地址: {_before} → {len(merged)}（这些台只在分省包里）")
 
     # 注意：这里曾有「缺口台从 EXTRA_SOURCES 直接补入」的兜底，已移除。
     # 那些地址（运营商 tsfile，如 124.165.251.82:85）云端实测几乎全是 502，
