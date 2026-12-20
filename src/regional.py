@@ -164,7 +164,10 @@ def build_regional_playlists(raw_contents: Dict[str, str]) -> Dict[str, int]:
             continue
         for name, url in _iter_pairs(text):
             scanned += 1
-            if not url.lower().startswith(("http://", "https://")):
+            # 组播/内网地址（rtp:// udp:// igmp:// rtsp://）云端测不了，但它是按省分好的，
+            # 直接进对应省份包就行——本省用户接运营商网络就能播，不该因为"测不到"被丢掉。
+            if not url.lower().startswith(("http://", "https://",
+                                           "rtp://", "udp://", "igmp://", "rtsp://")):
                 continue
             url, marker = _split_marker(url)
             if not marker:
