@@ -551,7 +551,7 @@ def _write_logs(categorized: Dict[str, List[Dict]], s: dict) -> None:
     ]
     lines += [f"- {cat}: {n}" for cat, n in per_cat]
     lines += ["", "## 说明", "- 主列表只放云端实测通过的地址；运营商内网地址见 output/by-region/。",
-              "- 连续 8 次失败的地址判定永久失效，不再参与测速。"]
+              "- 地址连续失败到阈值会先冻结，冷却后自动复测；长期失效的也会定期重试，不会永久丢弃。"]
     body = "\n".join(lines) + "\n"
     # 同时写 .log 和 .txt：Pages 对 .log 会 404，.txt 才能直接被预览/下载
     for suffix in (".log", ".txt"):
@@ -569,7 +569,7 @@ def rebuild_from_outputs() -> None:
     """只重画首页，不重跑采集：拿 output 里已有的成品文件重算统计。
 
     用途：改了模板样式后，不必再等一整轮采集就能把页面刷新成新版。
-        docker run --rm -v .../output:/app/output ... python -m src.site
+        python -m src.site
     """
     import re as _re
     from src.constants import PROVINCES
@@ -617,7 +617,7 @@ def rebuild_from_outputs() -> None:
 
     s = {
         "updated": updated,
-        "channels": len(names),
+        "channels": len(set(names)),   # 同台多条地址只算一台，否则与 build_site 的数字对不上
         "entries": entries,
         "cctv": cctv_have,
         "satellite": sat_have,
