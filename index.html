@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IPTV 智能整理 · 更新结果</title>
 <style>
-:root{--ink:#0f172a;--sub:#64748b;--line:#e5e9f2;--blue:#1f45d4;--blue2:#2f6bf0;--bg:#f2f6fc;}
+:root{--ink:#0f172a;--sub:#64748b;--line:#e6ebf4;--blue:#1f45d4;--blue2:#2f6bf0;--card:#fff;}
 *{box-sizing:border-box}
 body{margin:0;background:
  radial-gradient(900px 480px at 8% -10%,#dfe9ff 0,rgba(223,233,255,0) 70%),
@@ -15,7 +15,7 @@ body{margin:0;background:
  color:var(--ink);
  font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
  -webkit-font-smoothing:antialiased;}
-.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 64px}
+.wrap{max-width:1080px;margin:0 auto;padding:32px 24px 72px}
 .hero{position:relative;overflow:hidden;border-radius:26px;padding:36px 38px 32px;
  background:
   radial-gradient(620px 300px at 88% 8%,rgba(45,212,191,.30),rgba(45,212,191,0) 62%),
@@ -38,36 +38,47 @@ body{margin:0;background:
  display:grid;place-items:center;font-size:16px;box-shadow:0 6px 16px rgba(56,189,248,.35)}
 .hero h1{margin:18px 0 8px;font-size:44px;line-height:1.12;letter-spacing:-.5px}
 .hero p{margin:0;opacity:.85;font-size:15px}
-.stats{display:flex;flex-wrap:wrap;gap:38px;margin-top:26px;position:relative;z-index:1}
-.stat b{display:block;font-size:26px;line-height:1.2}
-.stat span{font-size:13px;opacity:.78}
-.sec{margin-top:44px}
-.eyebrow{margin:0;color:var(--blue2);font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase}
-.sec h2{margin:6px 0 6px;font-size:30px;letter-spacing:-.4px}
-.lead{margin:0 0 18px;color:var(--sub)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px}
-.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 20px 18px;
- box-shadow:0 6px 18px rgba(15,23,42,.05);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
-.card:hover{transform:translateY(-3px);border-color:#d6e0f5;box-shadow:0 16px 34px rgba(20,26,70,.11)}
-.card-hd{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.card-hd h3{margin:0;font-size:18px}
-.badge{background:#eef2ff;color:#3b4fd8;font-size:12px;font-weight:700;
- padding:4px 10px;border-radius:999px;letter-spacing:.5px}
-.hint{margin:8px 0 12px;color:var(--sub);font-size:13px}
+/* 四个数字改成等宽栅格，中间用细线分隔，不再靠左挤成一串 */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:30px;
+ background:rgba(255,255,255,.16);border-radius:16px;overflow:hidden}
+.stat{padding:14px 18px;background:rgba(10,16,40,.42)}
+.stat b{display:block;font-size:22px;line-height:1.25;letter-spacing:-.4px;
+ font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat span{font-size:12.5px;letter-spacing:.6px;opacity:.72}
+.sec{margin-top:58px}
+.sec-hd{display:flex;align-items:baseline;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.eyebrow{margin:0;color:var(--blue2);font-size:12.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase}
+.sec h2{margin:8px 0 0;font-size:30px;letter-spacing:-.6px}
+.lead{margin:10px 0 22px;color:var(--sub);max-width:64ch}
+/* 列数写死，避免 auto-fit 在 2 张卡时只占左边两格、右边空一大片 */
+.grid{display:grid;gap:20px;align-items:stretch}
+.grid.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.card{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);
+ border-radius:18px;padding:22px 22px 20px;box-shadow:0 8px 22px rgba(15,23,42,.05);
+ transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.card:hover{transform:translateY(-3px);border-color:#d6e0f5;box-shadow:0 18px 36px rgba(20,26,70,.12)}
+.card-hd{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:30px}
+.card-hd h3{margin:0;font-size:18px;letter-spacing:-.2px}
+.badge{flex:none;background:#eef2ff;color:#3b4fd8;font-size:12px;font-weight:700;
+ padding:4px 10px;border-radius:999px;letter-spacing:.5px;white-space:nowrap}
+.hint{margin:8px 0 14px;color:var(--sub);font-size:13px;line-height:1.6}
 .addr{background:#f6f8fd;border:1px solid var(--line);border-radius:12px;padding:10px 12px;
  overflow:auto;white-space:nowrap}
 .addr code{font-size:13px;color:#334155}
-.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.detail{margin:12px 0 0;color:var(--sub);font-size:13px;line-height:1.55}
+.detail a{color:var(--blue);text-decoration:none}
+/* 按钮等宽铺满整行，且永远贴卡片底部：同一行卡片高度不同也对得齐 */
+.acts{display:flex;gap:10px;margin-top:auto;padding-top:18px}
+.acts .btn{flex:1 1 0;justify-content:center;min-width:0}
 .btn{appearance:none;border:1px solid var(--line);background:#fff;color:var(--ink);
- border-radius:11px;padding:9px 14px;font-size:13.5px;cursor:pointer;text-decoration:none;
- display:inline-flex;align-items:center;gap:6px}
+ border-radius:11px;padding:9px 12px;font-size:13.5px;cursor:pointer;text-decoration:none;
+ display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+ transition:background .16s ease,border-color .16s ease,color .16s ease}
 .btn:hover{border-color:#c7d3ee}
 .btn.ghost{background:#f6f8fd}
 .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
 .btn.primary:hover{background:#1a3cbb}
-.detail{margin:14px 0 0;color:var(--sub);font-size:13px}
-.detail a{color:var(--blue);text-decoration:none}
-footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
+footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
  color:var(--sub);font-size:13px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
 .modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;
  justify-content:center;padding:24px;z-index:9}
@@ -81,7 +92,20 @@ footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
 .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#0f172a;color:#fff;
  padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
-@media (max-width:640px){.hero h1{font-size:32px}.stats{gap:24px}.wrap{padding:16px 14px 48px}}
+@media (max-width:900px){
+ .grid.c2{grid-template-columns:minmax(0,1fr)}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stat b{font-size:21px}
+}
+@media (max-width:640px){
+ .hero h1{font-size:32px}
+ .wrap{padding:18px 16px 56px}
+ .hero{padding:26px 22px 24px;border-radius:20px}
+ .act, .acts{flex-wrap:wrap}
+ .acts .btn{flex:1 1 46%}
+ .sec{margin-top:42px}
+ .sec h2{font-size:24px}
+}
 </style>
 </head>
 <body>
@@ -91,18 +115,18 @@ footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
     <h1>更新结果</h1>
     <p>复制在线订阅地址，或预览并下载本次生成的文件。</p>
     <div class="stats">
-      <div class="stat"><b>1125</b><span>频道</span></div>
-      <div class="stat"><b>1600</b><span>可用源</span></div>
-      <div class="stat"><b>28</b><span>分省包</span></div>
-      <div class="stat"><b>2026-12-19 21:14:00</b><span>生成时间</span></div>
+      <div class="stat"><b>1086</b><span>频道</span></div>
+      <div class="stat"><b>1086</b><span>可用源</span></div>
+      <div class="stat"><b>27</b><span>分省包</span></div>
+      <div class="stat"><b>2026-12-20 10:14</b><span>生成时间</span></div>
     </div>
   </section>
 
   <section class="sec">
     <p class="eyebrow">结果</p>
     <h2>完整结果</h2>
-    <p class="lead">只包含云端实测通过的频道，每台可带多条备用源；央视 18/18、卫视 29/34。</p>
-    <div class="grid">
+    <p class="lead">本地实测结果 + 云端分省台单整合后的完整列表，本机测通的地址排在最前，每台可带多条备用源；央视 10/18、卫视 19/34。</p>
+    <div class="grid c2">
       
       <article class="card">
         <header class="card-hd">
@@ -111,8 +135,8 @@ footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
         </header>
         <p class="hint">通用订阅格式，VLC / 电视端播放器通用</p>
         <div class="addr"><code>output/tv.m3u</code></div>
-        <div class="acts"><button class="btn ghost" data-copy="output/tv.m3u">复制链接</button><button class="btn" data-preview="output/tv.m3u" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/tv.m3u" data-title="完整播放列表">预览内容</button><a class="btn primary" href="output/tv.m3u" download>下载文件</a></div>
         
+        <div class="acts"><button class="btn ghost" data-copy="output/tv.m3u">复制链接</button><button class="btn" data-preview="output/tv.m3u" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/tv.m3u" data-title="完整播放列表">预览内容</button><a class="btn primary" href="output/tv.m3u" download>下载文件</a></div>
       </article>
       
       <article class="card">
@@ -122,8 +146,8 @@ footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
         </header>
         <p class="hint">一行一台，兼容影视仓 / DIYP 等客户端</p>
         <div class="addr"><code>output/tv.txt</code></div>
-        <div class="acts"><button class="btn ghost" data-copy="output/tv.txt">复制链接</button><button class="btn" data-preview="output/tv.txt" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/tv.txt" data-title="完整文本列表">预览内容</button><a class="btn primary" href="output/tv.txt" download>下载文件</a></div>
         
+        <div class="acts"><button class="btn ghost" data-copy="output/tv.txt">复制链接</button><button class="btn" data-preview="output/tv.txt" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/tv.txt" data-title="完整文本列表">预览内容</button><a class="btn primary" href="output/tv.txt" download>下载文件</a></div>
       </article>
     </div>
   </section>
@@ -132,7 +156,7 @@ footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
     <p class="eyebrow">分流</p>
     <h2>IPv4 / IPv6 分开订阅</h2>
     <p class="lead">按地址协议拆成两份，只有 v4 网络的设备用 IPv4 表，纯 IPv6 环境用 IPv6 表，少走一层转换、命中率更高。</p>
-    <div class="grid">
+    <div class="grid c2">
       
       <article class="card">
         <header class="card-hd">
@@ -141,8 +165,8 @@ footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
         </header>
         <p class="hint">IPv4 地址专用，家用宽带 / 4G 通用</p>
         <div class="addr"><code>output/tv_ipv4.m3u</code></div>
+        <p class="detail">1117 台 / 1676 条源（本地 + 云端整合）</p>
         <div class="acts"><button class="btn ghost" data-copy="output/tv_ipv4.m3u">复制链接</button><button class="btn" data-preview="output/tv_ipv4.m3u" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/tv_ipv4.m3u" data-title="IPv4 播放列表">预览内容</button><a class="btn primary" href="output/tv_ipv4.m3u" download>下载文件</a></div>
-        <p class="detail">1125 台 / 1574 条源，均已云端实测</p>
       </article>
       
       <article class="card">
@@ -152,8 +176,8 @@ footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
         </header>
         <p class="hint">IPv4 地址文本列表，影视仓 / DIYP 用</p>
         <div class="addr"><code>output/tv_ipv4.txt</code></div>
+        <p class="detail">1117 台 / 1676 条源</p>
         <div class="acts"><button class="btn ghost" data-copy="output/tv_ipv4.txt">复制链接</button><button class="btn" data-preview="output/tv_ipv4.txt" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/tv_ipv4.txt" data-title="IPv4 文本列表">预览内容</button><a class="btn primary" href="output/tv_ipv4.txt" download>下载文件</a></div>
-        <p class="detail">1125 台 / 1574 条源</p>
       </article>
       
       <article class="card">
@@ -163,8 +187,8 @@ footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
         </header>
         <p class="hint">IPv6 地址专用，教育网 / 家宽 IPv6 更省带宽</p>
         <div class="addr"><code>output/tv_ipv6.m3u</code></div>
-        <div class="acts"><button class="btn ghost" data-copy="output/tv_ipv6.m3u">复制链接</button><button class="btn" data-preview="output/tv_ipv6.m3u" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/tv_ipv6.m3u" data-title="IPv6 播放列表">预览内容</button><a class="btn primary" href="output/tv_ipv6.m3u" download>下载文件</a></div>
         <p class="detail">96 台 / 96 条源 · 云端无 IPv6 网络，此表为未实测候选，客户端自行试播</p>
+        <div class="acts"><button class="btn ghost" data-copy="output/tv_ipv6.m3u">复制链接</button><button class="btn" data-preview="output/tv_ipv6.m3u" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/tv_ipv6.m3u" data-title="IPv6 播放列表">预览内容</button><a class="btn primary" href="output/tv_ipv6.m3u" download>下载文件</a></div>
       </article>
       
       <article class="card">
@@ -174,8 +198,27 @@ footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
         </header>
         <p class="hint">IPv6 地址文本列表，影视仓 / DIYP 用</p>
         <div class="addr"><code>output/tv_ipv6.txt</code></div>
-        <div class="acts"><button class="btn ghost" data-copy="output/tv_ipv6.txt">复制链接</button><button class="btn" data-preview="output/tv_ipv6.txt" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/tv_ipv6.txt" data-title="IPv6 文本列表">预览内容</button><a class="btn primary" href="output/tv_ipv6.txt" download>下载文件</a></div>
         <p class="detail">96 台 / 96 条源</p>
+        <div class="acts"><button class="btn ghost" data-copy="output/tv_ipv6.txt">复制链接</button><button class="btn" data-preview="output/tv_ipv6.txt" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/tv_ipv6.txt" data-title="IPv6 文本列表">预览内容</button><a class="btn primary" href="output/tv_ipv6.txt" download>下载文件</a></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="sec">
+    <p class="eyebrow">本地</p>
+    <h2>运营商组播</h2>
+    <p class="lead">走家里宽带的内网组播，由 rtp2httpd 转成 HTTP 单播。央视、卫视、山西本地台都在这里，画质最好也最稳，不参与公网测速。</p>
+    <div class="grid c2">
+      
+      <article class="card">
+        <header class="card-hd">
+          <h3>本地组播台单</h3>
+          <span class="badge">M3U</span>
+        </header>
+        <p class="hint">内网直连，播放设备需与 NAS 同一局域网</p>
+        <div class="addr"><code>./static/local.m3u</code></div>
+        
+        <div class="acts"><button class="btn ghost" data-copy="./static/local.m3u">复制链接</button><button class="btn" data-preview="./static/local.m3u" data-alt="" data-title="本地组播台单">预览内容</button><a class="btn primary" href="./static/local.m3u" download>下载文件</a></div>
       </article>
     </div>
   </section>
@@ -184,7 +227,7 @@ footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
     <p class="eyebrow">分省</p>
     <h2>分省订阅</h2>
     <p class="lead">运营商内网地址按「省份 + 宽带」分发：完整包 = 全部全网频道 + 本省专属频道，选自己那一省即可。</p>
-    <div class="grid">
+    <div class="grid c2">
       
       <article class="card">
         <header class="card-hd">
@@ -193,8 +236,8 @@ footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
         </header>
         <p class="hint">自动识别所在省份并高亮推荐</p>
         <div class="addr"><code>output/by-region/index.html</code></div>
+        <p class="detail">共 27 个省-运营商包，本地专属频道 1925 台。</p>
         <div class="acts"><button class="btn ghost" data-copy="output/by-region/index.html">复制链接</button><a class="btn" href="output/by-region/index.html" target="_blank" rel="noopener">打开页面</a><a class="btn primary" href="output/by-region/index.html" download>下载文件</a></div>
-        <p class="detail">共 28 个省-运营商包，本地专属频道 1988 台。</p>
       </article>
       
       <article class="card">
@@ -204,8 +247,8 @@ footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
         </header>
         <p class="hint">机器可读的包清单（省 / 运营商 / 台数）</p>
         <div class="addr"><code>output/by-region/index.json</code></div>
-        <div class="acts"><button class="btn ghost" data-copy="output/by-region/index.json">复制链接</button><button class="btn" data-preview="output/by-region/index.json" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/by-region/index.json" data-title="分省索引">预览内容</button><a class="btn primary" href="output/by-region/index.json" download>下载文件</a></div>
         
+        <div class="acts"><button class="btn ghost" data-copy="output/by-region/index.json">复制链接</button><button class="btn" data-preview="output/by-region/index.json" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/by-region/index.json" data-title="分省索引">预览内容</button><a class="btn primary" href="output/by-region/index.json" download>下载文件</a></div>
       </article>
     </div>
   </section>
@@ -214,7 +257,7 @@ footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
       <p class="eyebrow">日志</p>
       <h2>结果记录</h2>
       <p class="lead">本轮摘要与未归类频道清单。</p>
-      <div class="grid">
+      <div class="grid c2">
         
       <article class="card">
         <header class="card-hd">
@@ -223,8 +266,8 @@ footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
         </header>
         <p class="hint">本轮生成的频道数、覆盖缺口、源统计</p>
         <div class="addr"><code>output/result.txt</code></div>
-        <div class="acts"><button class="btn ghost" data-copy="output/result.txt">复制链接</button><button class="btn" data-preview="output/result.txt" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/result.txt" data-title="结果日志">预览内容</button><a class="btn primary" href="output/result.txt" download>下载文件</a></div>
         
+        <div class="acts"><button class="btn ghost" data-copy="output/result.txt">复制链接</button><button class="btn" data-preview="output/result.txt" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/result.txt" data-title="结果日志">预览内容</button><a class="btn primary" href="output/result.txt" download>下载文件</a></div>
       </article>
         
       <article class="card">
@@ -234,14 +277,14 @@ footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);
         </header>
         <p class="hint">未被 demo 收录 / 无法归类的频道名</p>
         <div class="addr"><code>output/unmatch.txt</code></div>
-        <div class="acts"><button class="btn ghost" data-copy="output/unmatch.txt">复制链接</button><button class="btn" data-preview="output/unmatch.txt" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/unmatch.txt" data-title="未匹配频道">预览内容</button><a class="btn primary" href="output/unmatch.txt" download>下载文件</a></div>
         
+        <div class="acts"><button class="btn ghost" data-copy="output/unmatch.txt">复制链接</button><button class="btn" data-preview="output/unmatch.txt" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/unmatch.txt" data-title="未匹配频道">预览内容</button><a class="btn primary" href="output/unmatch.txt" download>下载文件</a></div>
       </article>
       </div>
     </section>
 
   <footer>
-    <span>由 IPTV 智能整理 自动生成，北京时间 2026-12-19 21:14:00。</span>
+    <span>由 IPTV 智能整理 自动生成，北京时间 2026-12-20 10:14:15。</span>
     <span>频道与源每轮全量复测，连续 8 次失败的地址永久拉黑。</span>
   </footer>
 </div>
