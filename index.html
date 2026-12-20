@@ -125,7 +125,7 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
   <section class="sec">
     <p class="eyebrow">结果</p>
     <h2>完整结果</h2>
-    <p class="lead">本地实测结果 + 云端分省台单整合后的完整列表，本机测通的地址排在最前，每台可带多条备用源；央视 10/18、卫视 19/34。</p>
+    <p class="lead">云端逐条实测通过的完整列表，测通的地址排在最前，每台可带多条备用源；央视 10/18、卫视 19/34。</p>
     <div class="grid c2">
       
       <article class="card">
@@ -165,7 +165,7 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
         </header>
         <p class="hint">IPv4 地址专用，家用宽带 / 4G 通用</p>
         <div class="addr"><code>output/tv_ipv4.m3u</code></div>
-        <p class="detail">1117 台 / 1676 条源（本地 + 云端整合）</p>
+        <p class="detail">1117 台 / 1676 条源（云端整合）</p>
         <div class="acts"><button class="btn ghost" data-copy="output/tv_ipv4.m3u">复制链接</button><button class="btn" data-preview="output/tv_ipv4.m3u" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/tv_ipv4.m3u" data-title="IPv4 播放列表">预览内容</button><a class="btn primary" href="output/tv_ipv4.m3u" download>下载文件</a></div>
       </article>
       
@@ -200,25 +200,6 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
         <div class="addr"><code>output/tv_ipv6.txt</code></div>
         <p class="detail">96 台 / 96 条源</p>
         <div class="acts"><button class="btn ghost" data-copy="output/tv_ipv6.txt">复制链接</button><button class="btn" data-preview="output/tv_ipv6.txt" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/tv_ipv6.txt" data-title="IPv6 文本列表">预览内容</button><a class="btn primary" href="output/tv_ipv6.txt" download>下载文件</a></div>
-      </article>
-    </div>
-  </section>
-
-  <section class="sec">
-    <p class="eyebrow">本地</p>
-    <h2>运营商组播</h2>
-    <p class="lead">走家里宽带的内网组播，由 rtp2httpd 转成 HTTP 单播。央视、卫视、山西本地台都在这里，画质最好也最稳，不参与公网测速。</p>
-    <div class="grid c2">
-      
-      <article class="card">
-        <header class="card-hd">
-          <h3>本地组播台单</h3>
-          <span class="badge">M3U</span>
-        </header>
-        <p class="hint">内网直连，播放设备需与 NAS 同一局域网</p>
-        <div class="addr"><code>./static/local.m3u</code></div>
-        
-        <div class="acts"><button class="btn ghost" data-copy="./static/local.m3u">复制链接</button><button class="btn" data-preview="./static/local.m3u" data-alt="" data-title="本地组播台单">预览内容</button><a class="btn primary" href="./static/local.m3u" download>下载文件</a></div>
       </article>
     </div>
   </section>
