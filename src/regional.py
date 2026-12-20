@@ -96,6 +96,18 @@ def _group_title(name: str) -> str:
     return "地方频道"
 
 
+def _write_if_changed(path: Path, text: str) -> bool:
+    """内容没变就不落盘：28 个分省包 + 28 个完整包每轮全量重写，
+    会让仓库每 6 小时多出 5MB 的纯 diff（git 历史与 Pages 部署都被拖慢）。"""
+    try:
+        if path.exists() and path.read_text(encoding="utf-8") == text:
+            return False
+    except OSError:
+        pass
+    path.write_text(text, encoding="utf-8")
+    return True
+
+
 def _write_index_md(out_dir: Path, index: dict) -> None:
     """生成一页可直接在网页上看的清单"""
     rows = sorted(index["regions"], key=lambda r: (r["province"], r["isp"]))
@@ -188,7 +200,7 @@ def build_regional_playlists(raw_contents: Dict[str, str]) -> Dict[str, int]:
                 f'#EXTINF:-1 tvg-name="{r["name"]}" group-title="{_group_title(r["name"])}",{r["name"]}'
             )
             lines.append(r["url"])
-        (out_dir / filename).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        _write_if_changed(out_dir / filename, "\n".join(lines) + "\n")
         cctv = sum(1 for n in channel_map if CCTV_RE.search(n))
         sat = sum(1 for n in channel_map if "卫视" in n and not CCTV_RE.search(n))
         generated.append({
@@ -203,6 +215,8 @@ def build_regional_playlists(raw_contents: Dict[str, str]) -> Dict[str, int]:
 
     # 清掉上一轮遗留、这轮不再生成的分桶文件
     for old in out_dir.glob("*.m3u"):
+        if old.name.endswith("-full.m3u"):
+            continue   # 完整包由下一步重建；这里删掉会在重建失败时留下 404 死链
         if old.name not in keep_files:
             try:
                 old.unlink()
@@ -318,7 +332,8 @@ def build_full_regional_playlists(categorized: Dict[str, List[Dict]]) -> Dict[st
             index = {}
     by_file = {r["file"]: r for r in index.get("regions", [])}
 
-    main_max = int(config.get("max_sources_per_channel", 5))
+    # 完整包是给人日常用的：每台 1~2 条足够，5 条只会让 28 个包从 1.5MB 肥到 5MB
+    main_max = int(config.get("full_pack_max_main_sources", 2))
     local_max = int(config.get("regional_max_per_channel", 3))
     built = 0
     for f in region_files:
@@ -358,7 +373,7 @@ def build_full_regional_playlists(categorized: Dict[str, List[Dict]]) -> Dict[st
                 lines.append(f'#EXTINF:-1 group-title="{slot["group"]}",{name}')
                 lines.append(u)
                 entries += 1
-        (out_dir / full_name).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        _write_if_changed(out_dir / full_name, "\n".join(lines) + "\n")
         built += 1
 
         rec = by_file.get(f.name)
