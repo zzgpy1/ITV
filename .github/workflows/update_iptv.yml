@@ -33,6 +33,9 @@ jobs:
       - name: 检出仓库
         uses: actions/checkout@v4
         with:
+          # 显式取 main 最新，避免沿用「触发时记录的旧 sha」去检出，
+          # 那样一排队就会落后一整个 commit，产物基线与远端对不上
+          ref: main
           fetch-depth: 1
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -98,10 +101,31 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
-          if ! git diff --staged --quiet; then
-            git commit -m "Auto update IPTV list $(date '+%Y-%m-%d %H:%M:%S')"
-            git pull origin main --rebase || true
-            git push origin main
-          else
+          if git diff --staged --quiet; then
             echo "没有更改，跳过提交"
+            exit 0
           fi
+
+          # output/ 下的产物是每轮全量重写的文本，没有「行级合并」的语义。
+          # 原来的 `git pull --rebase` 会拿两个 run 的产物做三方合并，
+          # 必然在 tv.m3u / index.html 等文件上冲突，并且 rebase 停在冲突态、
+          # 后面那句 push 就成了 non-fast-forward 被拒（红叉、整轮白跑）。
+          # 正确做法：不合并，把本轮已生成的内容整体重放到远端最新 main 之上再推。
+          for attempt in 1 2 3; do
+            git fetch --depth=1 origin main
+            git reset --soft origin/main
+            if ! git diff --staged --quiet; then
+              git commit -m "Auto update IPTV list $(date '+%Y-%m-%d %H:%M:%S')"
+            else
+              echo "内容与远端一致，无需提交"
+              exit 0
+            fi
+            if git push origin main; then
+              echo "✅ 推送成功（第 ${attempt} 次尝试）"
+              exit 0
+            fi
+            echo "⚠️ 推送被拒，${attempt}/3，稍后重试"
+            sleep 5
+          done
+          echo "❌ 连续 3 次推送失败"
+          exit 1
