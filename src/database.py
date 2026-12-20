@@ -98,14 +98,6 @@ class DatabaseCache:
                 updated_at TIMESTAMP
             )
         ''')
-        # 失败计数单独存一张表：解冻会删 frozen_sources 行，计数不能跟着丢
-        await self._conn.execute('''
-            CREATE TABLE IF NOT EXISTS url_failures (
-                url TEXT PRIMARY KEY,
-                streak INTEGER DEFAULT 0,
-                last_fail_at TIMESTAMP
-            )
-        ''')
         # 沿用计数：一条地址连续多少轮「只被沿用、没被实测通过」。
         # 以前沿用不看次数也不看时间，死台可以一轮一轮跟着走下去，榜单越滚越假。
         await self._conn.execute('''
@@ -286,12 +278,10 @@ class DatabaseCache:
             row = await cursor.fetchone()
             await cursor.close()
             fail_streak = (row[0] if row else 0) + 1
-        # 冷却阶梯：默认 12h → 24h → 72h → 7天。
-        # 关键点是第一档必须比调度间隔（6 小时）长，否则「刚冻结的下一轮就全到期」，
-        # 冻结等于没冻 —— 之前 1h/6h 两档就是这个问题。
-        ladder = config.get("fail_cooldown_ladder_hours") or [12, 24, 72, 168]
-        idx = min(max(fail_streak, 1), len(ladder)) - 1
-        hours = float(ladder[idx])
+        base = int(config.freeze_retest_hours)
+        max_h = int(config.freeze_retest_max_hours)
+        # 指数退避：2h -> 4h -> 8h ... 封顶 max_h
+        hours = min(base * (2 ** max(0, fail_streak - 1)), max_h)
         # 多次实测都拉不起来的地址，进入「长期失效」：拉长冷却到 dead_source_retest_days 天，
         # 到期会重新排队复测。不写死五年——iptv-api 的做法是每轮全量重测，
         # 死地址只是暂时不用，而不是永久判死刑（永久拉黑会让结果一轮比一轮少）。
@@ -300,7 +290,7 @@ class DatabaseCache:
             days = float(config.get("dead_source_retest_days", 7))
             hours = 24 * days
             reason = "长期失效"
-            logger.info(f"⚰️ 源连续失败 {fail_streak} 次，转入长期失效（{days:.0f} 天后再测）: {url[:80]}")
+            logger.info(f"⚰️ 源连续失败 {fail_streak} 次，拉黑不再检测: {url[:80]}")
         retest_after = (now + timedelta(hours=hours)).isoformat()
         await self._conn.execute('''
             INSERT OR REPLACE INTO frozen_sources (url, reason, frozen_at, retest_after, fail_streak)
@@ -309,10 +299,8 @@ class DatabaseCache:
         await self._conn.commit()
 
     async def unfreeze_source(self, url: str):
-        """实测通过：解冻，并把连续失败计数一起清零（否则它会顶着旧计数继续被跳过）"""
         if not self._conn: return
         await self._conn.execute('DELETE FROM frozen_sources WHERE url = ?', (url,))
-        await self._conn.execute('DELETE FROM url_failures WHERE url = ?', (url,))
         await self._conn.commit()
 
     async def is_frozen(self, url: str) -> bool:
@@ -323,7 +311,7 @@ class DatabaseCache:
         await cursor.close()
         if not row: return False
         retest_after, fail_streak = row[0], (row[1] or 0)
-        if fail_streak < int(config.get("frozen_skip_min_streak", 2)):
+        if fail_streak < int(config.max_retry_before_blacklist):
             # 未达阈值，仅处于计数阶段，允许继续参与测速
             return False
         try:
@@ -343,44 +331,30 @@ class DatabaseCache:
         return [r[0] for r in rows]
 
     async def increment_fail_count(self, url: str) -> int:
-        """连续失败计数：存在 url_failures 表里，不跟着冻结行一起被删。
-
-        以前计数存在 frozen_sources.fail_streak 里，到期解冻是 DELETE 整行，
-        计数跟着归零 —— 死链永远凑不到 dead_source_threshold，也就永远进不了长冷却，
-        于是每轮都要把 1.3 万条重测一遍。
-        """
+        """兼容旧接口，返回当前连续失败次数（冻结表内）"""
         if not self._conn: return 0
         interval_min = int(config.get("fail_count_interval_minutes", 30))
         cursor = await self._conn.execute(
-            'SELECT streak, last_fail_at FROM url_failures WHERE url = ?', (url,))
+            'SELECT fail_streak, frozen_at FROM frozen_sources WHERE url = ?', (url,))
         row = await cursor.fetchone()
         await cursor.close()
-        streak = (row[0] or 0) if row else 0
-        last = row[1] if row else None
-        # 短时间内（默认 30 分钟内）重复失败不叠加计数：
-        # 否则连续几轮跑任务会把只是临时抽风的源迅速凑够 3 次、误冻结丢频道
-        if last and interval_min > 0:
-            try:
-                if (datetime.now() - datetime.fromisoformat(last)).total_seconds() < interval_min * 60:
-                    return streak
-            except Exception:
-                pass
-        streak += 1
-        await self._conn.execute(
-            '''INSERT INTO url_failures (url, streak, last_fail_at) VALUES (?,?,?)
-               ON CONFLICT(url) DO UPDATE SET streak = excluded.streak,
-                                              last_fail_at = excluded.last_fail_at''',
-            (url, streak, datetime.now().isoformat()))
-        await self._conn.commit()
-        await self.freeze_source(url, "连续失败" if streak > 1 else "首次失败", streak)
-        return streak
-
-    async def clear_fail_streak(self, urls: List[str]) -> None:
-        """实测通过 = 重新证明过自己，连续失败计数清零（冻结行由 unfreeze 处理）"""
-        if not self._conn or not urls:
-            return
-        await self._conn.executemany('DELETE FROM url_failures WHERE url = ?', [(u,) for u in urls])
-        await self._conn.commit()
+        if row:
+            streak = row[0] or 0
+            last = row[1]
+            # 短时间内（默认 30 分钟内）重复失败不叠加计数：
+            # 否则连续几轮跑任务会把只是临时抽风的源迅速凑够 3 次、误冻结丢频道
+            if last and interval_min > 0:
+                try:
+                    if (datetime.now() - datetime.fromisoformat(last)).total_seconds() < interval_min * 60:
+                        return streak
+                except Exception:
+                    pass
+            new = streak + 1
+            await self.freeze_source(url, "连续失败", new)
+            return new
+        # 首次失败也写入，用于计数
+        await self.freeze_source(url, "首次失败", 1)
+        return 1
 
     async def get_frozen_count(self) -> int:
         if not self._conn: return 0
@@ -405,31 +379,15 @@ class DatabaseCache:
         if legacy:
             logger.warning(f"🔓 解冻历史永久黑名单 {legacy} 条，改为按 {config.get('dead_source_retest_days', 7)} 天冷却复测")
 
-        # 到期的冻结源：按「每轮复活配额」放回来，超出的推迟到下一轮。
-        # 不配额的话，某一轮集体到期（比如阶梯刚从 6h 拉到 12h）就是一万条一起回流，
-        # 又变成全量重测 —— 冷却就白做了。
-        now = datetime.now()
-        quota = int(config.get("revive_quota_per_round", 600))
-        deferred = 0
+        # 到期的冻结源：删掉冻结记录，下一轮正常参与测速
+        now = datetime.now().isoformat()
         cursor = await self._conn.execute(
-            'SELECT url FROM frozen_sources WHERE retest_after IS NOT NULL AND retest_after <= ?'
-            ' ORDER BY retest_after ASC LIMIT ?', (now.isoformat(), quota))
-        due_urls = [r[0] for r in await cursor.fetchall()]
-        await cursor.close()
-        if due_urls:
-            await self._conn.executemany('DELETE FROM frozen_sources WHERE url = ?', [(u,) for u in due_urls])
-            # 其余到期的先推迟到下一轮（+6h），保证本轮队列不被死链撑爆
-            nxt = (now + timedelta(hours=float(config.get("freeze_defer_hours", 6)))).isoformat()
-            cur = await self._conn.execute(
-                'UPDATE frozen_sources SET retest_after = ? WHERE retest_after IS NOT NULL AND retest_after <= ?',
-                (nxt, now.isoformat()))
-            deferred = cur.rowcount or 0
-            await self._conn.commit()
-        due = len(due_urls)
+            'DELETE FROM frozen_sources WHERE retest_after IS NOT NULL AND retest_after <= ?', (now,))
+        due = cursor.rowcount or 0
+        await self._conn.commit()
         staying = await self.get_frozen_count()
         if due or staying:
-            logger.info(f"❄️ 冻结到期复活 {due} 条（每轮配额 {quota}），其余 {deferred} 条推迟到下一轮，"
-                        f"仍在冷却 {staying} 条（本轮不重测）")
+            logger.info(f"❄️ 冻结到期解冻 {due} 条，仍有 {staying} 条在冷却期（本轮直接跳过，不重测）")
         return due + legacy
 
     async def cleanup_frozen(self) -> int:
@@ -599,7 +557,7 @@ class DatabaseCache:
         """当前仍在冻结期的 URL 集合：一次查询代替逐条 is_frozen（1.7 万次串行查询）"""
         if not self._conn: return set()
         now = datetime.now()
-        min_streak = int(config.get("frozen_skip_min_streak", 2))
+        min_streak = int(config.max_retry_before_blacklist)
         cursor = await self._conn.execute('SELECT url, retest_after, fail_streak FROM frozen_sources')
         rows = await cursor.fetchall()
         await cursor.close()
@@ -795,4 +753,3 @@ async def get_db_cache() -> DatabaseCache:
 
 def channel_key(name: str, url: str) -> str:
     return hashlib.md5(f"{name}|{url}".encode()).hexdigest()
-

@@ -1,0 +1,124 @@
+{
+ "generated_at": "2026-12-20 22:29:56",
+ "stages": [
+  {
+   "stage": "采集",
+   "t": "22:29:57",
+   "subscribe_sources": 13,
+   "raw_rows": 13,
+   "channels": 13944
+  },
+  {
+   "stage": "预过滤",
+   "t": "22:29:57",
+   "extra_candidates": 103,
+   "before": 14047,
+   "after": 13380
+  },
+  {
+   "stage": "测速",
+   "t": "22:50:28",
+   "unique_urls": 12954,
+   "ok": 1090,
+   "fail": 12037,
+   "unaccounted": -173,
+   "frozen_skipped": 0,
+   "retest": 0,
+   "channels_in": 13380,
+   "channels_out": 1212
+  },
+  {
+   "stage": "ffmpeg",
+   "t": "22:51:03",
+   "before": 1212,
+   "after": 1209
+  },
+  {
+   "stage": "流畅度闸门",
+   "t": "22:55:17",
+   "candidates_probed": 1140,
+   "candidates_passed": 938,
+   "fallback": 0,
+   "channels_total": 720,
+   "channels_covered": 625,
+   "median_kbps": 689
+  },
+  {
+   "stage": "合并",
+   "t": "22:55:17",
+   "channels": 609
+  },
+  {
+   "stage": "黑名单",
+   "t": "22:55:17",
+   "before": 609,
+   "after": 453
+  },
+  {
+   "stage": "沿用上一轮",
+   "t": "22:55:17",
+   "before": 453,
+   "after": 654
+  },
+  {
+   "stage": "历史种子",
+   "t": "22:55:17",
+   "added": 8,
+   "channels": 662
+  },
+  {
+   "stage": "内网/组播过滤",
+   "t": "22:55:17",
+   "before": 662,
+   "after": 649
+  },
+  {
+   "stage": "源分级分流",
+   "t": "22:55:17",
+   "main": 554,
+   "maybe": 95,
+   "weak_backup_removed": 47
+  },
+  {
+   "stage": "测速",
+   "t": "22:55:36",
+   "unique_urls": 36,
+   "ok": 11,
+   "fail": 25,
+   "unaccounted": 0,
+   "frozen_skipped": 0,
+   "retest": 0,
+   "channels_in": 36,
+   "channels_out": 10
+  }
+ ],
+ "counters": {
+  "subscribe_sources": 13,
+  "main_channels": 554,
+  "maybe_channels": 91,
+  "updated": "2026-12-20 22:55:41",
+  "channels": 515,
+  "entries": 854,
+  "cctv": 13,
+  "satellite": 18,
+  "sat_total": 32,
+  "regions": 28,
+  "region_channels": 1985,
+  "ipv4_channels": 515,
+  "ipv4_entries": 839,
+  "ipv6_channels": 87,
+  "ipv6_entries": 87,
+  "ipv6_verified": false
+ },
+ "notes": [],
+ "probe_reasons": {
+  "exc_ClientConnectorError": 6,
+  "seg_no_data": 4,
+  "exc_ClientConnectorCertificateError": 1,
+  "seg_small": 14
+ },
+ "provenance": {
+  "live": 8,
+  "fresh": 3
+ }
+}

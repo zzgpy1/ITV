@@ -46,13 +46,8 @@ max_sources_per_channel: 5
 max_retry_before_blacklist: 3        # 连续失败 N 次触发冻结
 dead_source_threshold: 8             # 连续失败 N 次转为「长期失效」，冷却后仍会复测（不再永久拉黑）
 dead_source_retest_days: 7           # 长期失效地址多少天后重新排队复测，避免结果一轮比一轮少
-# 冷却阶梯（小时）：第一档必须比调度间隔（6 小时）长，否则刚冻结下一轮就全到期，等于没冻
-fail_cooldown_ladder_hours: [12, 24, 72, 168]
-frozen_skip_min_streak: 2            # 连续失败 2 次起进入冷却跳过（1 次算抖动，仍测）
-revive_quota_per_round: 600          # 每轮最多放回多少条到期死链，其余推迟到下一轮，避免一轮被撑爆
-freeze_defer_hours: 6                # 超出复活配额的到期死链推迟多少小时（≈下一轮）
-freeze_retest_hours: 1                # 旧参数，保留兼容（新逻辑走 fail_cooldown_ladder_hours）
-freeze_retest_max_hours: 6           # 旧参数，保留兼容
+freeze_retest_hours: 1                # 冻结后首次重测间隔（小时）
+freeze_retest_max_hours: 6           # 冻结重测最大间隔（小时）
 slow_speed_threshold: 3000
 
 # ===== 流畅度闸门（真播几段再放行）=====

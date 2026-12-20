@@ -209,7 +209,6 @@ async def main():
             # 实测通过 = 重新证明过自己：清掉沿用计数，稳定源表也记一次验证时间
             if live_urls:
                 await db.clear_carry(live_urls)
-                await db.clear_fail_streak(live_urls)
                 await db.touch_stable_verified(live_urls)
         except Exception as e:
             logger.warning(f"写入测速缓存失败: {e}")
