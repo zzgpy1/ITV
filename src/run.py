@@ -159,6 +159,16 @@ async def main():
         except Exception as e:
             logger.warning(f"历史种子补台失败: {e}")
 
+    # 沿用/种子补进来的台也要过一遍「非电视内容」与黑名单：
+    # 上一轮或种子文件里可能混着节目名、歌单、景区空镜之类，
+    # 补进来时不做过滤就会顶着台名出现在「其他频道」里。
+    _before = len(merged)
+    merged = [ch for ch in merged if not should_skip_channel(ch.get("name", ""))]
+    if config.enable_blacklist:
+        merged = get_blacklist_filter().filter_channels(merged)
+    if _before != len(merged):
+        logger.info(f"🧽 补台后过滤非电视/黑名单: {_before} → {len(merged)}")
+
     # 注意：这里曾有「缺口台从 EXTRA_SOURCES 直接补入」的兜底，已移除。
     # 那些地址（运营商 tsfile，如 124.165.251.82:85）云端实测几乎全是 502，
     # 补进去等于保证黑屏。EXTRA_SOURCES 仍作为普通候选参与测速与闸门（见上方 extra_added），
