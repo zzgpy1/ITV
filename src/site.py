@@ -455,6 +455,15 @@ def rebuild_from_outputs() -> None:
         "region_channels": region_channels,
     }
 
+    ip_stats = out / "ip_stats.json"
+    if ip_stats.exists():
+        try:
+            s.update(json.loads(ip_stats.read_text(encoding="utf-8")))
+        except Exception:
+            pass
+
+    # 必须放在 ip_stats 合并之后：那份 json 是采集阶段的本地口径，
+    # 会把我按整合后文件算出的台数覆盖回旧值
     for key in ("ipv4", "ipv6"):
         f = out / f"tv_{key}.txt"
         if not f.exists():
@@ -468,12 +477,6 @@ def rebuild_from_outputs() -> None:
             entries_k += 1
         s[f"{key}_channels"] = len(set(names_k))
         s[f"{key}_entries"] = entries_k
-    ip_stats = out / "ip_stats.json"
-    if ip_stats.exists():
-        try:
-            s.update(json.loads(ip_stats.read_text(encoding="utf-8")))
-        except Exception:
-            pass
 
     (out / "index.html").write_text(_render("../", s, has_logs=True), encoding="utf-8")
     try:
