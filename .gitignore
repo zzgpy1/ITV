@@ -33,3 +33,8 @@ data/*.db-shm
 !output/result.txt
 !output/unmatch.txt
 !output/ip_stats.json
+
+# 缓存初版自检产物（不发布、不入库）
+output/_dryrun/
+output/**/*.tmp
+
