@@ -73,7 +73,7 @@ class IPTVOrchestrator:
             return
 
         logger.info("="*50 + "\n阶段1.5: 测速候选源\n" + "="*50)
-        logger.info(f"📊 候选源测速: {len(rows)} 个（上限 {limit}，已跳过失败≥2次的死链）")
+        logger.info(f"📊 候选源测速: {len(rows)} 个（上限 {limit}，按 未失败/失败1次/冷却后复活 三桶配额轮转）")
 
         channels_dict = {}
         for row in rows:
@@ -145,7 +145,12 @@ class IPTVOrchestrator:
             # 没有现成的 stable 列表时，从候选池按「最久未检查」轮转取，避免只盯着前 50 条
             rows = await self.db.get_candidates_for_promotion(limit=limit)
             if not rows:
-                logger.info("📭 没有稳定的候选源需要提升")
+                min_s = int(config.get("candidate_min_success", 2))
+                min_r = float(config.get("candidate_min_success_rate", 0.5))
+                saved = await self.candidate_observer.get_statistics()
+                logger.info(f"📭 没有达到提升门槛的候选源：要求 success≥{min_s} 且成功率≥{min_r:.0%}"
+                            f"（候选池 total={saved.get('total', 0)}, observing={saved.get('observing', 0)},"
+                            f" stable={saved.get('stable', 0)}）")
                 return 0
             for row in rows:
                 name, url, latency = row['name'], row['url'], row['latency'] or 0
