@@ -3,7 +3,6 @@ from collections import defaultdict
 from src.config_loader import config
 from src.logo_matcher import get_logo_matcher
 from src.logger import logger
-from src.constants import CCTV_ORDER
 
 
 # 同一台的不同写法 -> 统一名（避免同一台在列表里冒出两三条）
@@ -92,7 +91,8 @@ def get_channel_quality_score(channel: dict) -> tuple:
     priority = int(channel.get("source_priority", 5))
     codec = channel.get("video_codec", "").lower()
     codec_priority = 1 if codec == "h264" else 2 if codec in ["hevc", "h265"] else 3
-    latency = channel.get("latency", 9999)
+    lat = channel.get("latency", 9999)
+    latency = int(lat) if isinstance(lat, (int, float)) else 9999   # DB/沿用来源可能给 None
     # 闸门测出来的吞吐优先于延迟：吞吐低就会卡，延迟高只是开头等一下
     kbps = float(channel.get("kbps") or 0)
     url = channel.get("url", "").lower()
@@ -148,7 +148,6 @@ def merge_channels_by_name(valid_channels: list, fixed_sources: dict = None,
     # 固定源应用
     fs_map = fixed_sources or {}
     if fs_map:
-        covered_names = {ch["name"] for ch in merged}
         for ch in merged:
             name = ch["name"]
             if name in fs_map:
@@ -181,33 +180,9 @@ def merge_channels_by_name(valid_channels: list, fixed_sources: dict = None,
                         if fs["url"] not in ch["urls"]:
                             ch["urls"] = [fs["url"]] + ch["urls"]
 
-    # === 缓存兜底：用稳定源补齐本轮缺失的频道 ===
-    if fs_map:
-        covered_names = {ch["name"] for ch in merged}
-        added_from_cache = 0
-        for name, fs in fs_map.items():
-            if name in covered_names:
-                continue
-            if not fs.get("url"):
-                continue
-            if fs.get("status") not in (None, "active"):
-                continue
-            merged.append({
-                "name": name,
-                "urls": [fs["url"]],
-                "url": fs["url"],
-                "latency": fs.get("latency", 0),
-                "video_codec": fs.get("video_codec", ""),
-                "group_title": "",
-                "id": "",
-                "logo": logo.get_logo_url(name),
-                "is_fixed": bool(fs.get("is_fixed", False)),
-                "source_state": "from_cache",
-            })
-            covered_names.add(name)
-            added_from_cache += 1
-        if added_from_cache:
-            logger.info(f"📦 缓存兜底：从稳定源补充 {added_from_cache} 个频道")
+    # 说明：这里曾有「缓存兜底：用 stable_sources 补齐缺失频道」的分支，已移除。
+    # 它只看 status=active、不看地址新鲜度，等于又开了一个死在库里的地址入口；
+    # 缺台兜底统一交给 carryover（补台前会探活），口径只有一个。
 
     for ch in merged:
         if isinstance(ch.get("url"), list):
