@@ -101,8 +101,12 @@ async def validate_batch(channels: list) -> list:
     if config.ffmpeg_mode == "quick":
         return cached_valid + need_validate  # 不深度验证，直接返回
 
-    # 深度模式
-    semaphore = asyncio.Semaphore(config.max_workers)
+    # 深度模式：ffprobe 是 CPU 密集的，并发数不能跟着测速的 max_workers 走。
+    # 4 核 ARM 上开 12~24 路 ffprobe 会互相抢 CPU，大批本来能播的流被判超时，
+    # 而这些"失败"一旦写进 7 天缓存，下一轮连测都不测——整台就凭空消失了。
+    ff_workers = min(int(config.max_workers), 8)
+    semaphore = asyncio.Semaphore(ff_workers)
+
     async def validate_one(ch):
         async with semaphore:
             result = await validate_with_ffprobe(ch["url"], int(config.get("probe_timeout", config.timeout)))
@@ -110,7 +114,8 @@ async def validate_batch(channels: list) -> list:
                 ch["video_codec"] = result.get("video_codec", "")
                 await db.save_probe_result(ch["url"], result)
                 return ch
-            await db.save_probe_result(ch["url"], result)
+            # 只缓存"通过"，不缓存"失败"：失败可能是这台机器此刻的负载/网络抖动，
+            # 不该在 7 天里把这个地址永久判死。代价是每轮多探几条，远比丢台划算。
             return None
 
     tasks = [validate_one(ch) for ch in need_validate]
