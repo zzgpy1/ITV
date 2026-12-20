@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 import asyncio
+import ipaddress
 import os
 import sys
 from pathlib import Path
+from urllib.parse import urlparse
 
 from src.config_loader import config
 from src.logger import logger
@@ -22,10 +24,32 @@ from src.carryover import carry_over_missing
 from src.orchestrator import run_autonomous_mode
 from src.fixed_sources import EXTRA_SOURCES
 from src.http_client import HttpClient
+from src import provenance
+from src.report import REPORT
+
+
+def _host_of(url: str) -> str:
+    try:
+        return (urlparse(url).hostname or "").lower()
+    except Exception:
+        return ""
+
+
+def _is_unroutable_ip(host: str) -> bool:
+    """地址本身就不可能被公网用户访问到：内网、回环、链路本地、CGNAT、组播（224-239）。"""
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved:
+        return True
+    if ip.version == 4 and ipaddress.ip_address("100.64.0.0") <= ip <= ipaddress.ip_address("100.127.255.255"):
+        return True   # 运营商 CGNAT 段：只有同一宽带内网能通
+    return False
 
 
 def _is_local_or_multicast(url: str) -> bool:
-    """是否属于「只有本省运营商网络能播」的地址：组播协议，或带 $省运营商 标记的网关地址"""
+    """是否属于「只有本省运营商网络能播」的地址：组播协议、内网/CGNAT 主机，或带 $省运营商 标记的网关地址"""
     if not isinstance(url, str):
         return True
     s = url.strip().lower()
@@ -33,11 +57,40 @@ def _is_local_or_multicast(url: str) -> bool:
         return True
     if "$" in s:
         return True
-    return s.startswith(("rtp://", "udp://", "igmp://", "rtsp://", "rtmp://"))
+    if s.startswith(("rtp://", "udp://", "igmp://", "rtsp://", "rtmp://")):
+        return True
+    if not s.startswith(("http://", "https://")):
+        return True
+    # 主机是内网/组播 IP 的，任何公网用户都打不开，留在主清单里等于保证黑屏
+    return _is_unroutable_ip(_host_of(s))
+
+
+def split_by_evidence(channels: list):
+    """按证据等级把频道拆成（主清单，待验证清单，被摘掉的弱备用数）
+
+    主清单只保留 live/fresh 地址；一条证据都没有的台整台挪进待验证清单，
+    既不判死（境内能播、境外探不到的源大量属于这类），也不冒充可用。
+    """
+    main_list, maybe_list, dropped = [], [], 0
+    for ch in channels:
+        urls = ch.get("urls") or ([ch["url"]] if ch.get("url") else [])
+        good = [u for u in urls if provenance.is_verified(u)]
+        rest = [u for u in urls if u not in good]
+        if good:
+            ch["urls"] = good
+            ch["url"] = good[0]
+            main_list.append(ch)
+            dropped += len(rest)
+        elif rest:
+            ch["urls"] = rest
+            ch["url"] = rest[0]
+            maybe_list.append(ch)
+    return main_list, maybe_list, dropped
 
 
 async def main():
     logger.info("🚀 IPTV 智能整理平台启动")
+    REPORT.reset()   # 每轮一份新报告：站点上的「本轮体检」就是从这里渲染的
     db = await get_db_cache()
 
     # 先留一份上一轮上线的 tv.m3u：缓存初版和本轮输出都会覆盖它，
@@ -73,12 +126,14 @@ async def main():
 
     demo_order = parse_demo_order_with_categories() if config.enable_demo_filter else []
 
-    # 阶段 1：缓存初版
+    # 阶段 1：缓存初版（只写 output/_dryrun/，不覆盖正式文件）
+    # 以前这里直接写 output/tv.m3u：缓存里只有几十个台，写下去之后若后半程失败，
+    # 仓库就留下一个「CI 成功、但只有 31 台」的残缺产物。现在它只是自检。
     try:
         stable_all = await stable_mgr.get_stable_sources()
         if stable_all:
-            n = quick_generate_from_stable(stable_all, demo_order)
-            logger.info(f"⚡ 缓存初版已生成: {n} 个频道")
+            n = quick_generate_from_stable(stable_all, demo_order, dryrun=True)
+            logger.info(f"⚡ 缓存初版已生成（自检，只写 _dryrun）: {n} 个频道")
     except Exception as e:
         logger.warning(f"缓存初版失败: {e}")
 
@@ -92,6 +147,9 @@ async def main():
 
     raw_contents = await fetch_all_sources_incremental(sources, db)
     channels_dict = parse_and_dedupe(raw_contents)
+    REPORT.stage("采集", subscribe_sources=len(sources), raw_rows=len(raw_contents),
+                 channels=len(channels_dict))
+    REPORT.set("subscribe_sources", len(sources))
 
     # 分省订阅：把运营商内网地址按 省-运营商 单独出包（不进主列表，云端测不了，本省能播）
     try:
@@ -99,7 +157,7 @@ async def main():
     except Exception as e:
         logger.warning(f"分省订阅生成失败: {e}")
     if not channels_dict:
-        logger.warning("⚠️ 未获取到任何频道，保留缓存初版输出")
+        logger.warning("⚠️ 未获取到任何频道，正式产物保持上一轮不动（自检产物在 output/_dryrun/）")
         await db.close()
         await HttpClient.close()
         return 0
@@ -122,41 +180,61 @@ async def main():
     channels_dict = {k: v for k, v in channels_dict.items() if not should_skip_channel(v.get("name", ""))}
     if _before != len(channels_dict):
         logger.info(f"🧽 预过滤非电视/境外内容: {_before} → {len(channels_dict)}")
+    REPORT.stage("预过滤", extra_candidates=extra_added,
+                 before=_before, after=len(channels_dict))
 
     valid_channels = await test_channels_concurrent(channels_dict)
     logger.info(f"📊 通过测速: {len(valid_channels)}")
 
     if config.ffmpeg_enable and valid_channels:
+        n_before_ff = len(valid_channels)
         valid_channels = await validate_batch(valid_channels)
         logger.info(f"📊 通过ffmpeg: {len(valid_channels)}")
+        REPORT.stage("ffmpeg", before=n_before_ff, after=len(valid_channels))
 
     # 流畅度闸门：真播几段，首字节慢 / 吞吐低的直接剔除，保证点开就能看
     valid_channels = await apply_playback_gate(valid_channels)
     logger.info(f"📊 通过流畅度: {len(valid_channels)}")
 
-    # 把本轮结果（含编码信息）写回测速缓存，下一轮可直接复用
+    # 把本轮结果（含编码信息）写回测速缓存，下一轮可直接复用。
+    # 只写「本轮真拉过流」的：以前把 fresh 命中也一起写回，等于每轮都给它续一次命，
+    # 缓存时间永远停留在「刚刚」，那些源就再也不会被真测一次了。
     if valid_channels:
         try:
-            await db.save_speed_results(valid_channels)
+            live_chs = [c for c in valid_channels if provenance.tier(c.get("url", "")) == "live"]
+            await db.save_speed_results(live_chs)
+            if len(live_chs) != len(valid_channels):
+                logger.info(f"🎖️ 测速缓存续期: {len(live_chs)}/{len(valid_channels)} 条（只给本轮真拉过流的地址续期）")
+            live_urls = sorted({u for c in live_chs for u in (c.get("urls") or [c.get("url")]) if u})
+            # 实测通过 = 重新证明过自己：清掉沿用计数，稳定源表也记一次验证时间
+            if live_urls:
+                await db.clear_carry(live_urls)
+                await db.touch_stable_verified(live_urls)
         except Exception as e:
             logger.warning(f"写入测速缓存失败: {e}")
 
     # 不设固定源：同名频道只在「本轮实测通过」的候选里按延迟挑最好的那个
     merged = merge_channels_by_name(valid_channels, {}, None)
     logger.info(f"📊 合并: {len(merged)}")
+    REPORT.stage("合并", channels=len(merged))
 
     if config.enable_blacklist:
+        n_before_bl = len(merged)
         merged = get_blacklist_filter().filter_channels(merged)
         logger.info(f"📊 黑名单过滤后: {len(merged)}")
+        REPORT.stage("黑名单", before=n_before_bl, after=len(merged))
 
     # 兜底：本轮没测到的台，沿用上一轮已上线的地址（所有频道，不只央视/卫视）。
     # 不这么做的话，榜单会一轮比一轮短——云端 runner 在境外，省级源抖一下就掉，
     # 一轮掉一批、几轮下来地方台就没了。补入前会先探活，连不上的不补。
+    _before_carry = len(merged)
     try:
-        carry_over_missing(merged, prev_path=prev_tv, limit=2,
-                           focus_only=False, append_backup=True, probe=False)
+        await carry_over_missing(merged, prev_path=prev_tv, limit=2,
+                                 focus_only=False, append_backup=True, probe=False,
+                                 db=db, kind="prev")
     except Exception as e:
         logger.warning(f"沿用上一轮地址失败: {e}")
+    REPORT.stage("沿用上一轮", before=_before_carry, after=len(merged))
 
     # 历史种子：仓库里带一份「早前实测通过」的完整列表（config/seed.m3u）。
     # 境外 runner 探不到的省级源，在境内往往是能播的，探活会把它们全筛掉，
@@ -164,10 +242,12 @@ async def main():
     seed_path = Path(__file__).resolve().parent.parent / "config" / "seed.m3u"
     if seed_path.exists():
         try:
-            seeded = carry_over_missing(merged, prev_path=seed_path, limit=1,
-                                        focus_only=False, append_backup=True, probe=False)
+            seeded = await carry_over_missing(merged, prev_path=seed_path, limit=1,
+                                              focus_only=False, append_backup=True, probe=False,
+                                              db=db, kind="seed")
             if seeded:
                 logger.info(f"🌱 历史种子补台: {seeded} 个")
+            REPORT.stage("历史种子", added=seeded, channels=len(merged))
         except Exception as e:
             logger.warning(f"历史种子补台失败: {e}")
 
@@ -197,11 +277,24 @@ async def main():
     merged = clean_list
     if _before != len(merged):
         logger.info(f"🧽 主列表剔除组播/内网地址: {_before} → {len(merged)}（这些台只在分省包里）")
+    REPORT.stage("内网/组播过滤", before=_before, after=len(merged))
 
     # 注意：这里曾有「缺口台从 EXTRA_SOURCES 直接补入」的兜底，已移除。
     # 那些地址（运营商 tsfile，如 124.165.251.82:85）云端实测几乎全是 502，
     # 补进去等于保证黑屏。EXTRA_SOURCES 仍作为普通候选参与测速与闸门（见上方 extra_added），
     # 能过的一直在列表里，过不了的就不该出现。
+
+    # ===== 源分级：主清单只放「本轮有实测证据」的地址 =====
+    # 以前一份 tv.m3u 里混着三种东西：本轮真拉过流的、几小时前测过只回了个 200 的、
+    # 以及上一轮沿用/历史种子没测过的。全国用户看不出区别，点开才发现是死台。
+    # 现在按证据等级分开：live/fresh 进主清单，其余进 tv_maybe.m3u（不判死、不冒充可用）。
+    merged, maybe_list, dropped = split_by_evidence(merged)
+    REPORT.stage("源分级分流", main=len(merged), maybe=len(maybe_list), weak_backup_removed=dropped)
+    REPORT.set("main_channels", len(merged))
+    REPORT.set("maybe_channels", len(maybe_list))
+    logger.info(f"🎖️ 输出分层: 主清单 {len(merged)} 个频道（已验证）/ 待验证 {len(maybe_list)} 个频道"
+                f"（未进主清单），主清单内另有 {dropped} 条未验证备用地址被摘掉")
+    logger.info(f"🎖️ {provenance.describe()}")
 
     # ===== 关键：直接让 Generator 做分类，不再预先调用 filter_and_order_by_demo =====
     # 原始候选一并传进去：云端没有 IPv6 出路，IPv6 列表要用候选地址兜底生成
@@ -212,7 +305,8 @@ async def main():
         except Exception as e:
             logger.warning(f"自治模式执行失败（不影响本轮产物）: {e}")
 
-    generate_outputs_from_demo(merged, demo_order, raw_channels=list(channels_dict.values()))
+    generate_outputs_from_demo(merged, demo_order, raw_channels=list(channels_dict.values()),
+                               maybe_channels=maybe_list)
     logger.info("✅ 最终输出已生成")
 
     logger.info("🎉 全部完成！")
@@ -227,3 +321,4 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         logger.warning("⚠️ 用户中断")
         sys.exit(1)
+
