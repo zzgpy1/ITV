@@ -86,6 +86,11 @@ jobs:
           # 有国内出口代理就填仓库 Secret IPTV_PROXY（http://user:pass@host:port），
           # 采集、测速、流畅度闸门都会走它，测出来的结果才等于你家的实际观感
           IPTV_PROXY: ${{ secrets.IPTV_PROXY }}
+          # 配了 IPTV_PROXY 时，探活/测速/闸门仍走 runner 直连（拉源才走代理），
+          # 避免代理抖动把国内源成批判死。没配代理时保持 false 即可。
+          PROBE_DIRECT: ${{ vars.PROBE_DIRECT || 'false' }}
+          # 设为 "1" 才在每轮跑「新源发现」；发现阶段较慢，默认关
+          AUTO_DISCOVER: "0"
           TIMEOUT: 6
 
       - name: 提交并推送更新
