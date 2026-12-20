@@ -118,6 +118,15 @@ SKIP_PATTERNS = [
     re.compile(r'^韩国'),
     # 其他明显非电视内容
     re.compile(r'^China Travel$|^Discovering China$'),
+    # 节目名 / 歌单 / 合集冒充频道：源站常把「2021《精选5首酒吧DJ舞曲》」这类点播条目
+    # 混在直播列表里，它们没有频道属性，点开也是单曲循环
+    re.compile(r'\d{4}\s*《'),
+    re.compile(r'^《[^》]{1,40}》$'),
+    re.compile(r'精选\s*\d+\s*首|^\d+\s*首\s*(歌|曲)'),
+    re.compile(r'DJ|舞曲|串烧|慢摇|嗨曲|夜店|歌单', re.IGNORECASE),
+    re.compile(r'^(歌曲|音乐合集|无损音乐|发烧音乐|MV|KTV)[_\-\s·]?'),
+    # 单部影片/剧集循环（带年份或集数，如「2020 战狼Ⅱ」「庆余年 第2季」）
+    re.compile(r'《[^》]+》'),   # 名字里带书名号的基本都是节目/影片，不是台
 ]
 
 
