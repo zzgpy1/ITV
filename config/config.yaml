@@ -12,6 +12,8 @@ min_segment_kbps: 90         # 单分片吞吐初筛下限（KB/s，90 ≈ 0.7Mb
 host_dead_threshold: 30      # 同一主机连续失败多少次，本轮直接跳过该主机其余地址（原来 6 太激进，一台 CDN 挂了会把该主机上所有央视/卫视一起判死）
 fail_count_interval_minutes: 30   # 同一地址 30 分钟内重复失败不叠加计数，避免连续几轮误冻结
 fetch_timeout: 20            # 单源拉取超时（秒），新增
+probe_direct: false          # true = 探活/测速/闸门走直连，代理只用于拉源
+                             # 云端没配 IPTV_PROXY 时保持 false；配了代理又想测国内真机口径，就设 true
 
 # ========== ffmpeg ==========
 ffmpeg_enable: true
@@ -22,7 +24,7 @@ ffprobe_negative_cache_minutes: 60   # 探测失败的结果只缓存 1 小时�
 # ========== 缓存 ==========
 cache_hours: 24
 cache_raw_hours: 48
-cache_speed_hours: 24
+cache_speed_hours: 3            # 速度缓存有效期：6 小时一轮，3 小时能跨轮省探测，又不让死源混过一整轮
 speed_history_days: 7            # 测速历史保留天数，超期自动清理
 candidate_stale_days: 30         # 候选池长期未提升的回收天数
 candidate_test_limit: 1500       # 每轮最多测多少个候选源（按最久未检查轮转）
@@ -49,12 +51,13 @@ slow_speed_threshold: 3000
 # ===== 流畅度闸门（真播几段再放行）=====
 gate_enable: true
 gate_segments: 2            # 连着拉几个分片（2 段够判断，低码率台也能过）
-gate_min_kbps: 110          # 吞吐下限（KB/s，110 ≈ 0.9Mbps，够 720p 低码率）
+gate_min_kbps: 110          # 吞吐下限（KB/s，110 ≈ 0.86Mbps，够 720p 低码率；比初筛的 90 稍严）
 gate_max_ttfb_ms: 6000      # 首字节上限，超过就是点开转圈（放宽到 6s，慢源也给机会）
 gate_top_per_channel: 4     # 每个台最多真播几个候选
 gate_priority_top: 8         # 央视/卫视这类重点台，先播 8 个候选再判生死（原来是 3，好的排在后面根本没机会）
 gate_priority_extra: 12     # 央视/卫视前几个候选全播不动时，再往后补测几个
-gate_priority_fallback: true # 重点台所有候选都没过闸门时，保留排名最靠前的一条（标"备用"），保证台名不消失
+gate_priority_fallback: false # 重点台全候选都过不了闸门时是否强留一条。false = 宁可缺台，也不放黑屏台
+                            # （这个开关是「点开就播」的最后一道闸，建议保持 false）
 gate_read_bytes: 1048576    # 单段只读到 1MB 就够算吞吐了，省带宽
 
 # ========== 分省订阅（方案 A） ==========
@@ -83,7 +86,7 @@ fixed_optimization_threshold: 200
 
 # ========== 订阅源 ==========
 subscribe_file: config/subscribe.txt
-whitelist_file: config/whitelist.txt
+whitelist_file: config/whitelist.txt   # 说明：白名单机制暂未接入采集流程（get_whitelist 无人调用）
 blacklist_file: config/blacklist.txt
 alias_file: config/alias.txt
 demo_file: config/demo.txt
@@ -112,12 +115,12 @@ source_groups:
       - https://raw.githubusercontent.com/kakaxi-1/IPTV/main/iptv.txt
       - https://raw.githubusercontent.com/zzgpy1/iptv-pro/main/iptv.txt
   local:
-    enabled: true               # 默认关闭，需要地方台时改为 true
+    enabled: false              # 注意：config/subscribe.txt 非空时以它为准，这里设 true 也不会生效
     timeout: 20
     sources:
       - https://raw.githubusercontent.com/CCSH/IPTV/refs/heads/main/live.txt
   experimental:
-    enabled: true
+    enabled: false              # 自己站点的产物不要再当源（会自我回灌），默认关；同理 subscribe.txt 非空时本组不生效
     timeout: 20
     sources:
       - https://tv.19860519.xyz/xymm
