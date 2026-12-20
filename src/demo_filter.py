@@ -2,7 +2,7 @@
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import List, Tuple, Dict, Set
+from typing import List, Tuple, Dict
 from src.config_loader import config
 from src.constants import PROVINCES
 from src.logger import logger
