@@ -80,7 +80,8 @@ def _filter_alive(urls: List[str]) -> List[str]:
     return [u for u, ok in zip(urls, flags) if ok]
 
 
-def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int = 2,                       focus_only: bool = True, append_backup: bool = True) -> int:
+def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int = 2,
+                       focus_only: bool = True, append_backup: bool = True) -> int:
     """给缺失的频道补上上一轮地址，返回补了几个台
 
     focus_only=False 时对所有频道生效：这是「结果不衰减」的关键——
