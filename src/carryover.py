@@ -13,14 +13,16 @@
   不探就直接补，播放器里就会出现"台在、点开黑屏"——央视那几个共享服务器尤其如此。
 """
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from pathlib import Path
 from typing import Dict, List
-from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 from src.config_loader import config
 from src.logger import logger
+from src import provenance
 
 CARRY_PATTERNS = [
     re.compile(r"^CCTV[-－]?\s*(\d{1,2}|\dK|\d{1,2}\+|\dK\+)", re.IGNORECASE),
@@ -80,13 +82,17 @@ def _filter_alive(urls: List[str]) -> List[str]:
     return [u for u, ok in zip(urls, flags) if ok]
 
 
-def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int = 2,
-                       focus_only: bool = True, append_backup: bool = True,
-                       probe: bool = True) -> int:
+async def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int = 2,
+                             focus_only: bool = True, append_backup: bool = True,
+                             probe: bool = True, db=None, kind: str = "prev") -> int:
     """给缺失的频道补上上一轮地址，返回补了几个台
 
     focus_only=False 时对所有频道生效：这是「结果不衰减」的关键——
     iptv-api 每轮都拿上一轮的有效结果打底，本轮测不到不等于这台就没了。
+
+    3 期新增两道预算（以前只补不查，死台能一直跟着走）：
+    - 时间：上一轮产物/种子文件太老就不补（carry_max_age_hours / seed_max_age_days）
+    - 轮数：同一地址连续沿用 carry_max_rounds 轮还没实测通过，就停止沿用
     """
     if not channels and not prev_path:
         return 0
@@ -94,6 +100,27 @@ def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int 
     prev = _parse_m3u(prev_path)
     if not prev:
         return 0
+
+    # --- 时间预算：先看这份"上一轮"到底有多老 ---
+    age_h = _playlist_age_hours(prev_path, header_only=(kind == "seed"))
+    if kind == "seed":
+        max_age_h = float(config.get("seed_max_age_days", 10)) * 24
+        label = "历史种子"
+    else:
+        max_age_h = float(config.get("carry_max_age_hours", 24))
+        label = "上一轮结果"
+    if age_h is not None and age_h > max_age_h:
+        logger.warning(f"⏳ {label}已 {age_h:.1f} 小时（上限 {max_age_h:.0f}h），本轮不沿用：{prev_path.name}")
+        return 0
+
+    # --- 轮数预算：连续沿用太多轮、始终没被实测通过的地址不再补 ---
+    carry_rounds: Dict[str, int] = {}
+    max_rounds = int(config.get("carry_max_rounds", 4))
+    if db is not None:
+        try:
+            carry_rounds = await db.get_carry_rounds()
+        except Exception as e:
+            logger.warning(f"读取沿用计数失败（继续沿用）: {e}")
 
     # 补台前统一探活：上一轮的地址可能是几小时前判定的，先并发探一遍，
     # 已经连不上的直接不补——否则播放器里就是"台在、点开黑屏"。
@@ -108,9 +135,15 @@ def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int 
     else:
         alive = set(all_urls)
 
+    expired = sum(1 for u in alive if carry_rounds.get(u, 0) >= max_rounds)
+    if expired:
+        alive = {u for u in alive if carry_rounds.get(u, 0) < max_rounds}
+        logger.info(f"🧹 连续沿用已达 {max_rounds} 轮仍未实测通过，停止沿用 {expired} 条地址")
+
     have = {ch.get("name", "") for ch in channels}
     added = 0
     backed = 0
+    carried_urls: List[str] = []
     by_name = {ch.get("name", ""): ch for ch in channels}
     for name, urls in prev.items():
         urls = [u for u in urls if u in alive]
@@ -127,6 +160,9 @@ def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int 
                 if u not in cur and len(cur) < 4:
                     cur.append(u)
                     backed += 1
+                    carried_urls.append(u)
+                    # 沿用来的地址本轮没测过，只能算 carried：进主清单要降级成「待验证」
+                    provenance.mark(u, "carried")
             if cur:
                 ch["urls"] = cur
                 ch.setdefault("url", cur[0])
@@ -134,6 +170,9 @@ def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int 
         if focus_only and not _is_focus(name):
             continue
         use = urls[:limit]
+        for u in use:
+            provenance.mark(u, "carried")
+        carried_urls.extend(use)
         channels.append({
             "name": name,
             "url": use[0],
@@ -144,7 +183,37 @@ def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int 
         })
         added += 1
 
+    if db is not None and carried_urls:
+        try:
+            await db.bump_carry(sorted(set(carried_urls)))
+        except Exception as e:
+            logger.warning(f"记录沿用计数失败: {e}")
+
     if added or backed:
-        logger.info(f"♻️ 沿用上一轮结果: 补台 {added} 个 / 补备用源 {backed} 条"
-                    f"（本轮未测到，先保台不消失，下轮继续实测）")
+        logger.info(f"♻️ 沿用{label}: 补台 {added} 个 / 补备用源 {backed} 条"
+                    f"（本轮未测到，只进待验证清单，下轮继续实测）")
     return added
+
+
+def _playlist_age_hours(path: Path, header_only: bool = False):
+    """这份 m3u 有多老：优先读文件里的 # Generated 时间，读不到就用文件修改时间。
+
+    header_only=True 用于仓库里的种子文件：它是随代码 checkout 下来的，
+    mtime 永远是「刚刚」，拿它算年龄等于永远新鲜，所以种子的年龄只看文件头。
+    """
+    try:
+        text = path.read_text(encoding="utf-8", errors="ignore")[:4096]
+    except OSError:
+        return None
+    m = re.search(r"#\s*Generated:\s*(\d{4}-\d{2}-\d{2}T[\d:.]+)", text)
+    if m:
+        try:
+            return (datetime.now() - datetime.fromisoformat(m.group(1))).total_seconds() / 3600.0
+        except ValueError:
+            pass
+    if header_only:
+        return None
+    try:
+        return (time.time() - path.stat().st_mtime) / 3600.0
+    except OSError:
+        return None
