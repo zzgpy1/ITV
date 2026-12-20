@@ -97,7 +97,7 @@ def _render(base: str, s: dict, has_logs: bool) -> str:
     <p class="lead">按地址协议拆成两份，只有 v4 网络的设备用 IPv4 表，纯 IPv6 环境用 IPv6 表，少走一层转换、命中率更高。</p>
     <div class="grid c2">
       {_card("IPv4 地址专用，家用宽带 / 4G 通用", "IPv4 播放列表", "IPv4 M3U", f"{base}{P}tv_ipv4.m3u",
-             extra=f'<p class="detail">{s.get("ipv4_channels", 0)} 台 / {s.get("ipv4_entries", 0)} 条源（本地 + 云端整合）</p>')}
+             extra=f'<p class="detail">{s.get("ipv4_channels", 0)} 台 / {s.get("ipv4_entries", 0)} 条源（云端整合）</p>')}
       {_card("IPv4 地址文本列表，影视仓 / DIYP 用", "IPv4 文本列表", "IPv4 TXT", f"{base}{P}tv_ipv4.txt",
              extra=f'<p class="detail">{s.get("ipv4_channels", 0)} 台 / {s.get("ipv4_entries", 0)} 条源</p>')}
       {_card("IPv6 地址专用，教育网 / 家宽 IPv6 更省带宽", "IPv6 播放列表", "IPv6 M3U", f"{base}{P}tv_ipv6.m3u",
@@ -234,22 +234,13 @@ footer{{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
   <section class="sec">
     <p class="eyebrow">结果</p>
     <h2>完整结果</h2>
-    <p class="lead">本地实测结果 + 云端分省台单整合后的完整列表，本机测通的地址排在最前，每台可带多条备用源；央视 {s.get("cctv", 0)}/18、卫视 {s.get("satellite", 0)}/34。</p>
+    <p class="lead">云端逐条实测通过的完整列表，测通的地址排在最前，每台可带多条备用源；央视 {s.get("cctv", 0)}/18、卫视 {s.get("satellite", 0)}/34。</p>
     <div class="grid c2">
       {_card("通用订阅格式，VLC / 电视端播放器通用", "完整播放列表", "M3U", m3u)}
       {_card("一行一台，兼容影视仓 / DIYP 等客户端", "完整文本列表", "TXT", txt)}
     </div>
   </section>
 {ip_sec}
-
-  <section class="sec">
-    <p class="eyebrow">本地</p>
-    <h2>运营商组播</h2>
-    <p class="lead">走家里宽带的内网组播，由 rtp2httpd 转成 HTTP 单播。央视、卫视、山西本地台都在这里，画质最好也最稳，不参与公网测速。</p>
-    <div class="grid c2">
-      {_card("内网直连，播放设备需与 NAS 同一局域网", "本地组播台单", "M3U", "./static/local.m3u")}
-    </div>
-  </section>
 
   <section class="sec">
     <p class="eyebrow">分省</p>
