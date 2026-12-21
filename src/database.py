@@ -286,7 +286,14 @@ class DatabaseCache:
             row = await cursor.fetchone()
             await cursor.close()
             fail_streak = (row[0] if row else 0) + 1
-        # 冷却阶梯：默认 12h → 24h → 72h → 7天。
+        # 抖动宽限放在「写入侧」而不是「读取侧」：连续失败没到阈值就压根不写冻结行。
+        # 以前是把阈值放在 get_frozen_set/is_frozen 里过滤，结果历史一万多行
+        # （fail_streak 都停在 1）在阈值一抬到 2 之后集体失效，冷却整个失灵、
+        # 每轮又回到全量重测 1.3 万条（实测 25 分钟）。
+        min_streak = int(config.get("frozen_skip_min_streak", 2))
+        if fail_streak < min_streak:
+            return
+        # 冷却阶梯：默认 4h → 12h → 24h → 72h → 7天。
         # 关键点是第一档必须比调度间隔（6 小时）长，否则「刚冻结的下一轮就全到期」，
         # 冻结等于没冻 —— 之前 1h/6h 两档就是这个问题。
         ladder = config.get("fail_cooldown_ladder_hours") or [12, 24, 72, 168]
@@ -316,18 +323,18 @@ class DatabaseCache:
         await self._conn.commit()
 
     async def is_frozen(self, url: str) -> bool:
-        """是否处于冻结状态：需要同时满足「连续失败达到阈值」与「冷却期未结束」"""
+        """是否处于冻结状态：在冻结表里、且冷却期未结束。
+
+        进表即代表「连续失败已达 frozen_skip_min_streak」，所以这里不再看 fail_streak
+        （历史行那一列停在 1，用它做判断会让冷却整体失效）。
+        """
         if not self._conn: return False
-        cursor = await self._conn.execute('SELECT retest_after, fail_streak FROM frozen_sources WHERE url = ?', (url,))
+        cursor = await self._conn.execute('SELECT retest_after FROM frozen_sources WHERE url = ?', (url,))
         row = await cursor.fetchone()
         await cursor.close()
         if not row: return False
-        retest_after, fail_streak = row[0], (row[1] or 0)
-        if fail_streak < int(config.get("frozen_skip_min_streak", 1)):
-            # 未达阈值，仅处于计数阶段，允许继续参与测速
-            return False
         try:
-            return datetime.now() < datetime.fromisoformat(retest_after)
+            return datetime.now() < datetime.fromisoformat(row[0])
         except Exception:
             return False
 
@@ -596,17 +603,18 @@ class DatabaseCache:
         return out
 
     async def get_frozen_set(self) -> set:
-        """当前仍在冻结期的 URL 集合：一次查询代替逐条 is_frozen（1.7 万次串行查询）"""
+        """当前仍在冻结期的 URL 集合：一次查询代替逐条 is_frozen（1.7 万次串行查询）
+
+        注意不要再按 fail_streak 过滤：进表即已达标（阈值在 freeze_source 写入时判定），
+        历史上这一列长期停在 1，按它过滤会让整张表失效。
+        """
         if not self._conn: return set()
         now = datetime.now()
-        min_streak = int(config.get("frozen_skip_min_streak", 1))
-        cursor = await self._conn.execute('SELECT url, retest_after, fail_streak FROM frozen_sources')
+        cursor = await self._conn.execute('SELECT url, retest_after FROM frozen_sources')
         rows = await cursor.fetchall()
         await cursor.close()
         out = set()
-        for url, retest_after, streak in rows:
-            if (streak or 0) < min_streak:
-                continue
+        for url, retest_after in rows:
             try:
                 if retest_after and now < datetime.fromisoformat(retest_after):
                     out.add(url)
