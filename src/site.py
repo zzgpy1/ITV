@@ -14,6 +14,7 @@ from typing import Dict, List
 
 from src.config_loader import config
 from src.logger import logger
+from src.report import REPORT
 
 PAGE_TITLE = "IPTV 智能整理"
 
@@ -74,6 +75,13 @@ def _render(base: str, s: dict, has_logs: bool) -> str:
     result_log = f"{base}{P}result.txt"
     unmatch_log = f"{base}{P}unmatch.txt"
     updated = s.get("updated", "")
+    # 上轮验证：云端 runner 在境外，国内省级源常被探失败，但用户本机是能播的。
+    # 这类台按「上一轮实测记录」留在主清单，必须在页面上说清楚，不能让人以为是本轮测的。
+    recent_n = int(s.get("recent_channels") or 0)
+    recent_hint = ""
+    if recent_n:
+        recent_hint = (f" 其中 {recent_n} 台本轮云端未探通，凭上一轮实测记录保留"
+                       f"（标注「上轮验证」），下一次调度会重新实测。")
     log_cards = ""
     if has_logs:
         log_cards = f"""
@@ -114,7 +122,7 @@ def _render(base: str, s: dict, has_logs: bool) -> str:
   <section class="sec">
     <p class="eyebrow">待验证</p>
     <h2>本轮没测到证据的频道</h2>
-    <p class="lead">这些台本轮没拿到实测结果（缓存已过期，或来自上一轮沿用/历史种子），也可能是境外节点探不到、但在国内能播的省级源。
+    <p class="lead">这些台本轮既没测到、也没有上一轮记录托底（地址刚出现、或上一轮就没上线）。也可能是境外节点探不到、但在国内能播的省级源。
     所以既不判死，也不冒充可用：单独成表，能播才算，播不了请回主列表。</p>
     <div class="grid c2">
       {_card("未实测，请自行试播；客户端不支持时忽略即可", "待验证播放列表", "待验证 M3U", f"{base}{P}tv_maybe.m3u",
@@ -251,7 +259,7 @@ footer{{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
   <section class="sec">
     <p class="eyebrow">结果</p>
     <h2>完整结果</h2>
-    <p class="lead">云端逐条实测通过的完整列表，测通的地址排在最前，每台可带多条备用源；央视 {s.get("cctv", 0)}/18、卫视 {s.get("satellite", 0)}/{s.get("sat_total", 32)}。</p>
+    <p class="lead">云端实测通过的完整列表，测通的地址排在最前，每台可带多条备用源；央视 {s.get("cctv", 0)}/18、卫视 {s.get("satellite", 0)}/{s.get("sat_total", 32)}。{recent_hint}</p>
     <div class="grid c2">
       {_card("通用订阅格式，VLC / 电视端播放器通用", "完整播放列表", "M3U", m3u)}
       {_card("一行一台，兼容影视仓 / DIYP 等客户端", "完整文本列表", "TXT", txt)}
@@ -727,6 +735,7 @@ def build_site(categorized: Dict[str, List[Dict]], maybe_cat: Dict[str, List[Dic
         "satellite": sat_have,
         "sat_total": sat_total,
         "maybe_channels": sum(len(v) for v in (maybe_cat or {}).values()),
+        "recent_channels": int(REPORT.data.get("counters", {}).get("recent_channels") or 0),
         "regions": regions,
         "region_channels": region_channels,
     }
@@ -786,6 +795,7 @@ def build_report_page(data: dict) -> None:
     counter_pairs = [
         ("订阅源", counters.get("subscribe_sources")),
         ("主清单频道", counters.get("main_channels")),
+        ("其中上轮验证", counters.get("recent_channels")),
         ("待验证频道", counters.get("maybe_channels")),
         ("最终频道", counters.get("channels")),
         ("可用源条数", counters.get("entries")),
