@@ -44,8 +44,8 @@ max_sources_per_channel: 5
 
 # ========== 测速与黑名单（冻结机制） ==========
 max_retry_before_blacklist: 3        # 连续失败 N 次触发冻结
-dead_source_threshold: 8             # 连续失败 N 次转为「长期失效」，冷却后仍会复测（不再永久拉黑）
-dead_source_retest_days: 7           # 长期失效地址多少天后重新排队复测，避免结果一轮比一轮少
+dead_source_threshold: 8             # 连续失败 N 次转为「长期失效」，不再回流复测（确认为死链）
+dead_source_retest_days: 0           # 0 = 长期失效永久停用、不再回流；改成 >0 的天数可恢复定期复测
 # 冷却阶梯（小时）：第一档必须比调度间隔（6 小时）长，否则刚冻结下一轮就全到期，等于没冻
 fail_cooldown_ladder_hours: [3, 12, 24, 72, 168]
 frozen_skip_min_streak: 2            # 失败 1 次按抖动处理（下一轮照测），连续 2 次才进冷却
@@ -147,6 +147,7 @@ site_path_prefix: "output/"
 
 # 分省页本省高亮；留空则不做特殊标注（自建服务可在本地 config 里填自己省份）
 local_province: ""
+
 
 
 
