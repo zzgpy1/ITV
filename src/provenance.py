@@ -8,17 +8,20 @@
 等级（由弱到强）：
   unknown    来源不明（正常不该出现）
   carried    沿用上一轮 / 历史种子，本轮没测到
+  probe_only 本轮探测通过，但闸门真播没过（重点台兜底保留的那类）
+  recent     上一轮实测通过、本轮没测到（云端 runner 在境外，省级源常被探失败）
   fresh      速度缓存 ≤ probe_fresh_cache_hours 且本轮轻验通过
   live       本轮真的拉到数据/分片（含闸门真播）
-  probe_only 本轮探测通过，但闸门真播没过（重点台兜底保留的那类）
 
-只有 live / fresh 算「已验证」，可以进主清单 tv.m3u；
+只有 live / fresh / recent 算「已验证」，可以进主清单 tv.m3u；
 其余进 tv_maybe.m3u（不判死，标明未验证，客户端自行试播）。
+recent 的定义很窄：上一轮上线过、且本轮没有被冻结（连续失败 ≥2），
+所以真死链不会靠它赖在主清单里，最多再挂一个调度周期。
 """
 from typing import Dict
 
-TIER_RANK = {"unknown": 0, "carried": 1, "probe_only": 2, "fresh": 3, "live": 4}
-VERIFIED_TIERS = ("live", "fresh")
+TIER_RANK = {"unknown": 0, "carried": 1, "probe_only": 2, "recent": 3, "fresh": 4, "live": 5}
+VERIFIED_TIERS = ("live", "fresh", "recent")
 
 _TIERS: Dict[str, str] = {}
 
