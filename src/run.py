@@ -295,13 +295,19 @@ async def main():
     try:
         prev_urls = {u for urls in _parse_m3u(prev_tv).values() for u in urls} if prev_tv else set()
         if prev_urls:
-            frozen_now = await db.get_frozen_set()
-            recent_urls = prev_urls - frozen_now
+            # 判定用 url_failures 的真实计数，不用冻结表：
+            # 冻结表里躺着一万多条历史行（fail_streak 停在 1、冷却还没到期），
+            # 拿「在不在冻结表」当判据，等于把上一轮刚验证过的源也一起否掉
+            # ——实测只救回 5 台，台数反而掉到 362。
+            streaks = await db.get_fail_streaks()
+            min_streak = int(config.get("frozen_skip_min_streak", 2))
+            recent_urls = {u for u in prev_urls if streaks.get(u, 0) < min_streak}
             for u in recent_urls:
                 provenance.mark(u, "recent")
             if recent_urls:
                 logger.info(f"🕘 上轮验证证据: {len(recent_urls)} 条地址"
-                            f"（上一轮上线、本轮未进冻结表）")
+                            f"（上一轮上线、累计失败未达 {min_streak} 次），"
+                            f"另有 {len(prev_urls) - len(recent_urls)} 条已连续失败被剔除")
     except Exception as e:
         logger.warning(f"登记上轮验证证据失败: {e}")
     REPORT.set("recent_urls", len(recent_urls))
