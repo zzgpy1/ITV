@@ -605,12 +605,21 @@ class Generator:
             if not group:
                 continue
             suffix = "" if (tag == "ipv4" or verified) else "_unverified"
-            note = "" if suffix == "" else "IPv6 地址均未在云端实测，仅供有 IPv6 出路的客户端自行试播"
+            note = "" if suffix == "" else self._ipv6_note(group)
             self._generate_m3u(group, output_dir / f"tv_{tag}{suffix}.m3u", note=note)
             self._generate_txt(group, output_dir / f"tv_{tag}{suffix}.txt")
             stats[f"{tag}_channels"] = sum(len(v) for v in group.values())
             stats[f"{tag}_entries"] = sum(len(self._url_list(ch)) for v in group.values() for ch in v)
         stats["ipv6_verified"] = verified
+        if v6:
+            isps: Dict[str, int] = {}
+            for v in v6.values():
+                for ch in v:
+                    urls = self._url_list(ch)
+                    if urls:
+                        k = self._v6_isp(urls[0])
+                        isps[k] = isps.get(k, 0) + 1
+            stats["ipv6_isp"] = max(isps, key=isps.get) if isps else ""
         try:
             self._atomic_write_text(output_dir / "ip_stats.json",
                                     json.dumps(stats, ensure_ascii=False))
@@ -641,6 +650,37 @@ class Generator:
             buckets[cat].append({"name": name, "url": urls[0], "urls": urls[:3]})
         buckets["🧩其他频道"] = buckets["🧩其他频道"][:400]
         return {k: v for k, v in buckets.items() if v}
+
+    # IPv6 前缀 → 运营商。国内 IPTV 的 v6 源几乎都是「某家运营商的专网地址」，
+    # 跨运营商请求会被对端直接 400/403，跟你家网络有没有 v6 没关系。
+    _V6_ISP = (("2409", "中国移动"), ("240e", "中国电信"), ("2408", "中国联通"),
+               ("2401", "中国电信"), ("2001:da8", "教育网"))
+
+    @classmethod
+    def _v6_isp(cls, url: str) -> str:
+        m = re.search(r'\[([0-9a-fA-F:]+)\]', url)
+        addr = (m.group(1) if m else "").lower()
+        for pref, name in cls._V6_ISP:
+            if addr.startswith(pref):
+                return name
+        return "未知"
+
+    def _ipv6_note(self, group) -> str:
+        """给未实测的 v6 清单写清楚：来源是哪家运营商、谁能播、谁播不了"""
+        urls = [u for v in group.values() for ch in v for u in self._url_list(ch)[:1]]
+        counter: Dict[str, int] = {}
+        for u in urls:
+            isp = self._v6_isp(u)
+            counter[isp] = counter.get(isp, 0) + 1
+        top = max(counter, key=counter.get) if counter else "未知"
+        share = counter.get(top, 0)
+        if len(counter) == 1 and top != "未知":
+            return (f"IPv6 地址全部来自{top}专网（共 {share} 条），只有{top}宽带（多数还限本省）能播；"
+                    f"其他运营商实测会被对端直接拒绝，不是你的网络问题。")
+        parts = "、".join(f"{k} {v} 条" for k, v in sorted(counter.items(), key=lambda x: -x[1]))
+        return (f"IPv6 地址来源：{parts}；国内 IPTV 的 v6 源多为运营商专网地址，"
+                f"只有同一家运营商的宽带能播，跨网会被对端直接拒绝。")
+
 
     @staticmethod
     def _url_list(ch: Dict) -> List[str]:
