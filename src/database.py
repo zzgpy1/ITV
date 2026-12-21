@@ -322,6 +322,21 @@ class DatabaseCache:
         await self._conn.execute('DELETE FROM url_failures WHERE url = ?', (url,))
         await self._conn.commit()
 
+    async def unfreeze_urls(self, urls) -> int:
+        """批量解冻（含连计数一起清）。用于「上一轮的线上地址」这种有通过证据的批量复活。"""
+        if not self._conn or not urls:
+            return 0
+        lst = [u for u in dict.fromkeys(urls) if u]
+        total = 0
+        for i in range(0, len(lst), 400):
+            chunk = lst[i:i + 400]
+            ph = ",".join("?" * len(chunk))
+            cur = await self._conn.execute(f'DELETE FROM frozen_sources WHERE url IN ({ph})', chunk)
+            total += cur.rowcount or 0
+            await self._conn.execute(f'DELETE FROM url_failures WHERE url IN ({ph})', chunk)
+        await self._conn.commit()
+        return total
+
     async def is_frozen(self, url: str) -> bool:
         """是否处于冻结状态：在冻结表里、且冷却期未结束。
 
