@@ -382,6 +382,18 @@ class DatabaseCache:
         await self.freeze_source(url, "连续失败" if streak > 1 else "首次失败", streak)
         return streak
 
+    async def get_fail_streaks(self) -> Dict[str, int]:
+        """当前所有地址的连续失败计数（真实口径，存在 url_failures 表）。
+
+        「上轮验证」判定要用它而不是 frozen_sources.fail_streak：后者是历史遗留列，
+        老行全都停在 1，拿它当「失败次数」会得出完全错误的结论。
+        """
+        if not self._conn: return {}
+        cursor = await self._conn.execute('SELECT url, streak FROM url_failures')
+        rows = await cursor.fetchall()
+        await cursor.close()
+        return {r[0]: int(r[1] or 0) for r in rows}
+
     async def clear_fail_streak(self, urls: List[str]) -> None:
         """实测通过 = 重新证明过自己，连续失败计数清零（冻结行由 unfreeze 处理）"""
         if not self._conn or not urls:
