@@ -338,6 +338,16 @@ class DatabaseCache:
         except Exception:
             return False
 
+    async def take_revived_urls(self) -> List[str]:
+        """取走本轮 reset_toxic_frozen 刚放回的地址（取一次就清空）。
+
+        这批行已经被删掉了，用 get_sources_to_retest 再查必然是空 ——
+        以前就是这个原因，复活额度每轮都白费（复活 1200 条、实际测 0 条）。
+        """
+        out = list(getattr(self, "_revived_urls", []) or [])
+        self._revived_urls = []
+        return out
+
     async def get_sources_to_retest(self, limit: int = 2000) -> List[str]:
         """获取到期可重测的冻结源 URL 列表"""
         if not self._conn: return []
@@ -437,6 +447,9 @@ class DatabaseCache:
         await cursor.close()
         if due_urls:
             await self._conn.executemany('DELETE FROM frozen_sources WHERE url = ?', [(u,) for u in due_urls])
+            # 记下来给测速阶段用：这一批刚被删行，再去查 get_sources_to_retest 查不到，
+            # 以前就是这么白丢了一整轮复活额度（复活 1200 条、实际 retest=0、一条没测）。
+            self._revived_urls = list(due_urls)
             # 其余到期的先推迟到下一轮（+6h），保证本轮队列不被死链撑爆
             nxt = (now + timedelta(hours=float(config.get("freeze_defer_hours", 6)))).isoformat()
             cur = await self._conn.execute(
