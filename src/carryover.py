@@ -84,7 +84,8 @@ def _filter_alive(urls: List[str]) -> List[str]:
 
 async def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit: int = 2,
                              focus_only: bool = True, append_backup: bool = True,
-                             probe: bool = True, db=None, kind: str = "prev") -> int:
+                             probe: bool = True, db=None, kind: str = "prev",
+                             recent_urls: set = None) -> int:
     """给缺失的频道补上上一轮地址，返回补了几个台
 
     focus_only=False 时对所有频道生效：这是「结果不衰减」的关键——
@@ -137,8 +138,16 @@ async def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit
 
     expired = sum(1 for u in alive if carry_rounds.get(u, 0) >= max_rounds)
     if expired:
-        alive = {u for u in alive if carry_rounds.get(u, 0) < max_rounds}
-        logger.info(f"🧹 连续沿用已达 {max_rounds} 轮仍未实测通过，停止沿用 {expired} 条地址")
+        # 上一轮刚上线过的地址（recent_urls）不受「连续沿用 N 轮」限制：
+        # 它上一轮是凭本轮 evidence 进的主清单，这一轮 runner 探不到不等于源坏了。
+        # 没有这条豁免，省级源在境外 runner 长期探不通 → 沿用 4 轮后被永久停用，
+        # 榜单几轮之后一路缩水（实测掉到 362 台）。
+        kept = sum(1 for u in alive
+                   if carry_rounds.get(u, 0) >= max_rounds and u in (recent_urls or set()))
+        alive = {u for u in alive
+                 if carry_rounds.get(u, 0) < max_rounds or u in (recent_urls or set())}
+        logger.info(f"🧹 连续沿用已达 {max_rounds} 轮仍未实测通过，停止沿用 {expired - kept} 条地址"
+                    f"（{kept} 条因上轮验证保留）")
 
     have = {ch.get("name", "") for ch in channels}
     added = 0
@@ -161,8 +170,9 @@ async def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit
                     cur.append(u)
                     backed += 1
                     carried_urls.append(u)
-                    # 沿用来的地址本轮没测过，只能算 carried：进主清单要降级成「待验证」
-                    provenance.mark(u, "carried")
+                    # 上一轮刚验证过的地址算 recent（可留在主清单、页面标「上轮验证」）；
+                    # 只有真正没证据的老地址才降级成 carried（进待验证）
+                    provenance.mark(u, "recent" if u in (recent_urls or set()) else "carried")
             if cur:
                 ch["urls"] = cur
                 ch.setdefault("url", cur[0])
@@ -171,7 +181,7 @@ async def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit
             continue
         use = urls[:limit]
         for u in use:
-            provenance.mark(u, "carried")
+            provenance.mark(u, "recent" if u in (recent_urls or set()) else "carried")
         carried_urls.extend(use)
         channels.append({
             "name": name,
