@@ -19,10 +19,13 @@ on:
 permissions:
   contents: write
 
-# 同一时间只跑一个：两个 run 同时 push 会互相打断，提交上出现红叉
+# 同一时间只跑一个：两个 run 同时 push 会互相打断，提交上出现红叉。
+# cancel-in-progress 必须为 true：原来设 false 时，一条「还在排队就被取消」的 run
+# 会把并发锁一直占着不释放（实测卡了 49 分钟才轮到下一个 job 启动），
+# 表现就是运行页面上一条「1 小时还没结束」。改成 true 后新 run 直接顶掉排队/在跑的老 run。
 concurrency:
   group: iptv-update
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   update-iptv:
