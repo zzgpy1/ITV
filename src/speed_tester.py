@@ -426,7 +426,8 @@ async def _final_verify_batch(session: aiohttp.ClientSession, channels: list, se
     return kept
 
 
-async def test_channels_concurrent(channels_dict: dict) -> list:
+async def test_channels_concurrent(channels_dict: dict, revive_names: dict = None,
+                                   revived_urls: list = None) -> list:
     db = await get_db_cache()
     channels = list(channels_dict.values())
     valid = []
@@ -445,13 +446,28 @@ async def test_channels_concurrent(channels_dict: dict) -> list:
         else:
             normal_channels.append(ch)
 
-    # --- 到期解冻：额外取一批可重测的冻结源加入测速队列 ---
-    retest_urls = await db.get_sources_to_retest(limit=int(config.get("revive_quota_per_round", 600)))
+    # --- 到期解冻：把 reset_toxic_frozen 刚放回的地址加入测速队列 ---
+    # 这些地址必须带「真实台名」才值得测：名字只有 retest 的话，测通了也补不出台。
+    # 台名从上一轮 tv.m3u / 历史种子里按 URL 反查。
+    if revived_urls is not None:
+        retest_urls = list(revived_urls)
+    else:
+        retest_urls = await db.get_sources_to_retest(limit=int(config.get("revive_quota_per_round", 600)))
+    unnamed_skip = 0
     if retest_urls:
+        names = revive_names or {}
         existing_urls = {ch.get("url") for ch in normal_channels}
         for u in retest_urls:
-            if u and u not in existing_urls:
-                normal_channels.append({"name": "retest", "url": u, "source_key": u})
+            if not u or u in existing_urls:
+                continue
+            name = names.get(u)
+            if not name:
+                unnamed_skip += 1
+                continue
+            normal_channels.append({"name": name, "url": u, "source_key": u, "_revived": True})
+            existing_urls.add(u)
+        if unnamed_skip:
+            logger.info(f"❔ 复活地址里 {unnamed_skip} 条查不到台名，跳过（测通了也补不出台）")
 
     frozen_total = await db.get_frozen_count()
     unique_to_test = len({ch.get("url") for ch in normal_channels if ch.get("url")})
