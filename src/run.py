@@ -104,6 +104,20 @@ async def main():
     except Exception as e:
         logger.warning(f"快照上一轮 tv.m3u 失败: {e}")
 
+    # 上一轮上线的地址一律解冻并重新排队：它们手上有「上一轮通过」的证据，
+    # 不该继续躺在死链冷却池里。冷却是给连续失败的地址用的，而这批地址 6 小时前
+    # 刚发出去过。不做这一步，冻结池会一直把它们压在 1.2 万条里，
+    # 每轮只剩 900 多条可测，台数就卡在 380 上下（实测三轮都是这个数）。
+    prev_live_urls = []
+    try:
+        if prev_tv and Path(prev_tv).exists():
+            prev_live_urls = [u for urls in _parse_m3u(Path(prev_tv)).values() for u in urls]
+            n_unfz = await db.unfreeze_urls(prev_live_urls)
+            if n_unfz or prev_live_urls:
+                logger.info(f"♻️ 上一轮线上地址解冻 {n_unfz} 条，{len(set(prev_live_urls))} 条本轮重新排队实测")
+    except Exception as e:
+        logger.warning(f"解冻上一轮线上地址失败: {e}")
+
     try:
         await db.cleanup_frozen()
         await db.reset_toxic_frozen(int(config.get("frozen_reset_threshold", 5000)))
@@ -198,7 +212,8 @@ async def main():
         logger.warning(f"构造复活地址台名索引失败: {e}")
 
     valid_channels = await test_channels_concurrent(
-        channels_dict, revive_names=revive_names, revived_urls=await db.take_revived_urls())
+        channels_dict, revive_names=revive_names,
+        revived_urls=list(dict.fromkeys(prev_live_urls + await db.take_revived_urls())))
     logger.info(f"📊 通过测速: {len(valid_channels)}")
 
     if config.ffmpeg_enable and valid_channels:
