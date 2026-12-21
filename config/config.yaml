@@ -47,10 +47,10 @@ max_retry_before_blacklist: 3        # 连续失败 N 次触发冻结
 dead_source_threshold: 8             # 连续失败 N 次转为「长期失效」，冷却后仍会复测（不再永久拉黑）
 dead_source_retest_days: 7           # 长期失效地址多少天后重新排队复测，避免结果一轮比一轮少
 # 冷却阶梯（小时）：第一档必须比调度间隔（6 小时）长，否则刚冻结下一轮就全到期，等于没冻
-fail_cooldown_ladder_hours: [4, 12, 24, 72, 168]
+fail_cooldown_ladder_hours: [3, 12, 24, 72, 168]
 frozen_skip_min_streak: 2            # 失败 1 次按抖动处理（下一轮照测），连续 2 次才进冷却
-revive_quota_per_round: 1200         # 每轮最多放回多少条到期死链，其余推迟到下一轮，避免一轮被撑爆
-freeze_defer_hours: 6                # 超出复活配额的到期死链推迟多少小时（≈下一轮）
+revive_quota_per_round: 3000         # 每轮最多放回多少条到期死链，其余推迟到下一轮，避免一轮被撑爆
+freeze_defer_hours: 3                # 超出复活配额的到期死链推迟多少小时（≈下一轮）
 freeze_retest_hours: 1                # 旧参数，保留兼容（新逻辑走 fail_cooldown_ladder_hours）
 freeze_retest_max_hours: 6           # 旧参数，保留兼容
 slow_speed_threshold: 3000
@@ -147,6 +147,7 @@ site_path_prefix: "output/"
 
 # 分省页本省高亮；留空则不做特殊标注（自建服务可在本地 config 里填自己省份）
 local_province: ""
+
 
 
 
