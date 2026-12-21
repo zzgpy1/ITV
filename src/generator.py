@@ -215,7 +215,7 @@ class Generator:
     # ---------- 对外入口 ----------
     def generate_all(self, channels: List[Dict], demo_order: List[Tuple[str, str]] = None,
                      raw_channels: List[Dict] = None, dryrun: bool = False,
-                     maybe_channels: List[Dict] = None) -> None:
+                     maybe_channels: List[Dict] = None, quiet: bool = False) -> None:
         """dryrun=True：只写 output/_dryrun/，绝不碰正式文件。
 
         maybe_channels：本轮没有任何「已验证」地址的频道（只有缓存/沿用/未实测的）。
@@ -234,10 +234,13 @@ class Generator:
         channels = self._normalize_with_alias(channels)
 
         # 2) 分类
-        categorized = self._categorize_by_demo(channels, demo_order)
+        categorized = self._categorize_by_demo(channels, demo_order, verbose=not quiet)
 
         # 3) 输出：只保留 tv.m3u 与 tv.txt
-        self._log_coverage(categorized)
+        # 覆盖检查只对「本轮真正要发布的清单」有意义：自检初版拿的是上一轮缓存数据，
+        # 打一份 卫视 2/32 只会误导（那 30 个台不是没了，是本轮还没采）。
+        if not quiet:
+            self._log_coverage(categorized)
         if dryrun:
             logger.info(f"🧪 自检产物只写 {output_dir}（不发布，正式文件保持上一轮）")
         self._generate_m3u(categorized, output_dir / "tv.m3u")
@@ -416,7 +419,7 @@ class Generator:
         # 5. 认不出省份：兜到「其他频道」，也不丢
         return OTHER_CATEGORY
 
-    def _categorize_by_demo(self, channels, demo_order):
+    def _categorize_by_demo(self, channels, demo_order, verbose: bool = True):
         existing = self._get_existing_categories(demo_order)
         result = {cat: [] for cat in existing["all"]}
 
@@ -531,6 +534,8 @@ class Generator:
                     logger.debug(f"⏭️ 跳过无法归类: {ch['name']}")
 
         total_out = sum(len(v) for v in result.values())
+        if not verbose:
+            return result
         logger.info(
             f"📊 Demo 匹配: {total_matched}，未匹配: {len(unmatched)}"
             f"（其中跳过 {skipped_count}），最终输出: {total_out}"
@@ -724,6 +729,7 @@ def quick_generate_from_stable(stable_sources: Dict[str, Dict], demo_order=None,
         return 0
     if demo_order is None:
         demo_order = parse_demo_order_with_categories()
-    Generator().generate_all(channels, demo_order, dryrun=dryrun)
+    Generator().generate_all(channels, demo_order, dryrun=dryrun, quiet=True)
     return len(channels)
+
 
