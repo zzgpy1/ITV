@@ -427,7 +427,7 @@ async def _final_verify_batch(session: aiohttp.ClientSession, channels: list, se
 
 
 async def test_channels_concurrent(channels_dict: dict, revive_names: dict = None,
-                                   revived_urls: list = None) -> list:
+                                   revived_urls: list = None, report: bool = True) -> list:
     db = await get_db_cache()
     channels = list(channels_dict.values())
     valid = []
@@ -474,8 +474,11 @@ async def test_channels_concurrent(channels_dict: dict, revive_names: dict = Non
     if frozen_in_batch or retest_urls or frozen_total:
         logger.info(f"❄️ 冷却跳过 {frozen_in_batch} 条（连续失败≥2 且在冷却期）；到期复测 {len(retest_urls)} 条；"
                     f"冻结表共 {frozen_total} 条；本轮实际待测 {unique_to_test} 条")
-        REPORT.update(frozen_skipped=frozen_in_batch, revived=len(retest_urls),
-                   frozen_total=frozen_total, probe_pool=unique_to_test)
+        if report:
+            # 只让主测速写报表：自治模式/IPv6 那几轮小测速会把 counters 覆盖成 0，
+            # 体检页上就变成「冷却跳过 0 条」，看起来像冷却没生效
+            REPORT.update(frozen_skipped=frozen_in_batch, revived=len(retest_urls),
+                          frozen_total=frozen_total, probe_pool=unique_to_test)
 
     if not normal_channels:
         logger.warning("⚠️ 无可用源测速")
@@ -531,7 +534,7 @@ async def test_channels_concurrent(channels_dict: dict, revive_names: dict = Non
     if by_reason:
         logger.info("🧪 探测失败原因（按唯一地址，全量）: "
                     + ", ".join(f"{k}={v}" for k, v in by_reason.most_common()))
-    accounted = len(PROBE_OK) + len(PROBE_OUTCOME)
+    accounted = len((set(PROBE_OK) | set(PROBE_OUTCOME)) & set(by_url))
     unaccounted = len(by_url) - accounted
     logger.info(f"🧾 口径核对: 唯一地址 {len(by_url)} = 通过 {len(PROBE_OK)} + 失败 {len(PROBE_OUTCOME)}"
                 f" + 未归类 {unaccounted}")
@@ -542,11 +545,12 @@ async def test_channels_concurrent(channels_dict: dict, revive_names: dict = Non
                 f"（唯一地址 {len(by_url)}，冻结跳过 {frozen_in_batch}，解冻重测 {len(retest_urls)}）")
     logger.info(f"🎖️ {provenance.describe()}")
     # 落盘：以后核对「这轮到底测了多少、为什么失败」不用再翻 Actions 日志
-    REPORT.stage("测速", unique_urls=len(by_url), ok=len(PROBE_OK), fail=len(PROBE_OUTCOME),
-                 unaccounted=unaccounted, frozen_skipped=frozen_in_batch,
-                 retest=len(retest_urls), channels_in=len(normal_channels), channels_out=len(verified))
-    REPORT.section("probe_reasons", dict(by_reason))
-    REPORT.section("provenance", provenance.stats())
+    if report:
+        REPORT.stage("测速", unique_urls=len(by_url), ok=len(PROBE_OK), fail=len(PROBE_OUTCOME),
+                     unaccounted=unaccounted, frozen_skipped=frozen_in_batch,
+                     retest=len(retest_urls), channels_in=len(normal_channels), channels_out=len(verified))
+        REPORT.section("probe_reasons", dict(by_reason))
+        REPORT.section("provenance", provenance.stats())
     return verified
 
 # ===== 流畅度闸门 =====
