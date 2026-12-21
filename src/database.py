@@ -450,9 +450,23 @@ class DatabaseCache:
             logger.warning(f"🔓 解冻历史永久黑名单 {legacy} 条，改为按 {config.get('dead_source_retest_days', 7)} 天冷却复测")
 
         # 到期的冻结源：按「每轮复活配额」放回来，超出的推迟到下一轮。
-        # 不配额的话，某一轮集体到期（比如阶梯刚从 6h 拉到 12h）就是一万条一起回流，
-        # 又变成全量重测 —— 冷却就白做了。
+        # 又不变成全量重测 —— 冷却就白做了。
         now = datetime.now()
+        # 一次性迁移：旧逻辑把阈值当 1 用，冻结行越攒越多、fail_streak 全停在 1，
+        # 这些地址大多只是抖了一下，却被冷藏到 12h/24h/72h 之后。把它们提前到期，
+        # 交给下面的复活配额分批放回。新逻辑只写 streak≥2 的行，不会再命中这里，所以幂等。
+        try:
+            cur = await self._conn.execute(
+                'UPDATE frozen_sources SET retest_after = ? '
+                'WHERE COALESCE(fail_streak, 0) <= 1 AND retest_after > ?',
+                (now.isoformat(), now.isoformat()))
+            hist = cur.rowcount or 0
+            if hist:
+                logger.info(f"🩹 历史抖动行提前到期 {hist} 条（fail_streak≤1，交给本轮复活配额分批放回）")
+            await self._conn.commit()
+        except Exception as e:
+            logger.warning(f"历史抖动行迁移失败: {e}")
+
         quota = int(config.get("revive_quota_per_round", 600))
         deferred = 0
         cursor = await self._conn.execute(
