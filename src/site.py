@@ -96,7 +96,18 @@ def _render(base: str, s: dict, has_logs: bool) -> str:
         # 未实测的 v6 候选单独用 _unverified 文件名发布，卡片地址必须跟着换，否则点开 404
         v6suf = "" if v6_ok else "_unverified"
         v6title = "IPv6 播放列表" if v6_ok else "IPv6 播放列表（未实测）"
-        v6note = "" if v6_ok else " · 云端无 IPv6 网络，此表为未实测候选，客户端自行试播"
+        v6_isp = s.get("ipv6_isp") or ""
+        # 国内 IPTV 的 v6 源基本都是某家运营商专网地址，跨网会被对端直接拒绝（实测电信播移动源返回 400）。
+        # 卡面上必须写清楚「只有哪家宽带能用」，否则用户会以为是自己网络的问题。
+        if v6_ok:
+            v6note = f" · 来源：{v6_isp}" if v6_isp else ""
+            v6lead = "IPv6 地址专用，教育网 / 家宽 IPv6 更省带宽"
+        elif v6_isp:
+            v6note = f" · 全部来自{v6_isp}专网，只有{v6_isp}宽带（多数限本省）能播，其他运营商会被对端拒绝"
+            v6lead = f"{v6_isp}专网地址，仅{v6_isp}宽带可用"
+        else:
+            v6note = " · 云端无 IPv6 网络，此表为未实测候选，客户端自行试播"
+            v6lead = "IPv6 地址专用，教育网 / 家宽 IPv6 更省带宽"
         ip_sec = f"""
   <section class="sec">
     <p class="eyebrow">分流</p>
@@ -107,7 +118,7 @@ def _render(base: str, s: dict, has_logs: bool) -> str:
              extra=f'<p class="detail">{s.get("ipv4_channels", 0)} 台 / {s.get("ipv4_entries", 0)} 条源（云端整合）</p>')}
       {_card("IPv4 地址文本列表，影视仓 / DIYP 用", "IPv4 文本列表", "IPv4 TXT", f"{base}{P}tv_ipv4.txt",
              extra=f'<p class="detail">{s.get("ipv4_channels", 0)} 台 / {s.get("ipv4_entries", 0)} 条源</p>')}
-      {_card("IPv6 地址专用，教育网 / 家宽 IPv6 更省带宽", v6title, "IPv6 M3U", f"{base}{P}tv_ipv6{v6suf}.m3u",
+      {_card(v6lead, v6title, "IPv6 M3U", f"{base}{P}tv_ipv6{v6suf}.m3u",
              extra=f'<p class="detail">{s.get("ipv6_channels", 0)} 台 / {s.get("ipv6_entries", 0)} 条源{v6note}</p>')}
       {_card("IPv6 地址文本列表，影视仓 / DIYP 用", v6title.replace("播放列表", "文本列表"), "IPv6 TXT",
              f"{base}{P}tv_ipv6{v6suf}.txt",
