@@ -20,7 +20,7 @@ from src.demo_filter import parse_demo_order_with_categories
 from src.database import get_db_cache
 from src.stable.manager import StableManager
 from src.generator import generate_outputs_from_demo, quick_generate_from_stable, should_skip_channel
-from src.carryover import carry_over_missing
+from src.carryover import carry_over_missing, _parse_m3u
 from src.orchestrator import run_autonomous_mode
 from src.fixed_sources import EXTRA_SOURCES
 from src.http_client import HttpClient
@@ -285,16 +285,45 @@ async def main():
     # 补进去等于保证黑屏。EXTRA_SOURCES 仍作为普通候选参与测速与闸门（见上方 extra_added），
     # 能过的一直在列表里，过不了的就不该出现。
 
-    # ===== 源分级：主清单只放「本轮有实测证据」的地址 =====
+    # ===== 上轮验证也算证据：抖动不再掉台 =====
+    # runner 在海外，国内省级源经常这一轮探不到、下一轮又通，用户本机却是能播的。
+    # 以前只认本轮 live/fresh，于是「上轮刚通过、本轮探失败一次」的台整台掉进待验证，
+    # 一轮抖一批，台数就一路往下走（405 台那次的主因之一）。
+    # 这里给上一轮 tv.m3u 里上过线、且本轮没有进冻结表的地址记一档 recent：
+    # 进主清单、旁边标注「上轮验证」；连续失败 ≥2 的地址不在其列，真死链赖不住。
+    recent_urls = set()
+    try:
+        prev_urls = {u for urls in _parse_m3u(prev_tv).values() for u in urls} if prev_tv else set()
+        if prev_urls:
+            frozen_now = await db.get_frozen_set()
+            recent_urls = prev_urls - frozen_now
+            for u in recent_urls:
+                provenance.mark(u, "recent")
+            if recent_urls:
+                logger.info(f"🕘 上轮验证证据: {len(recent_urls)} 条地址"
+                            f"（上一轮上线、本轮未进冻结表）")
+    except Exception as e:
+        logger.warning(f"登记上轮验证证据失败: {e}")
+    REPORT.set("recent_urls", len(recent_urls))
+
+    # ===== 源分级：主清单只放「有实测证据」的地址 =====
     # 以前一份 tv.m3u 里混着三种东西：本轮真拉过流的、几小时前测过只回了个 200 的、
     # 以及上一轮沿用/历史种子没测过的。全国用户看不出区别，点开才发现是死台。
-    # 现在按证据等级分开：live/fresh 进主清单，其余进 tv_maybe.m3u（不判死、不冒充可用）。
+    # 现在按证据等级分开：live/fresh/recent 进主清单，其余进 tv_maybe.m3u。
     merged, maybe_list, dropped = split_by_evidence(merged)
-    REPORT.stage("源分级分流", main=len(merged), maybe=len(maybe_list), weak_backup_removed=dropped)
+    # 只统计「整台都没有本轮实测、纯靠上轮证据」的台，别把本轮真测过的算进去
+    recent_channels = sum(
+        1 for ch in merged
+        if not any(provenance.tier(u) in ("live", "fresh") for u in (ch.get("urls") or []))
+    )
+    REPORT.stage("源分级分流", main=len(merged), maybe=len(maybe_list),
+                 weak_backup_removed=dropped, recent=recent_channels)
     REPORT.set("main_channels", len(merged))
     REPORT.set("maybe_channels", len(maybe_list))
-    logger.info(f"🎖️ 输出分层: 主清单 {len(merged)} 个频道（已验证）/ 待验证 {len(maybe_list)} 个频道"
-                f"（未进主清单），主清单内另有 {dropped} 条未验证备用地址被摘掉")
+    REPORT.set("recent_channels", recent_channels)
+    logger.info(f"🎖️ 输出分层: 主清单 {len(merged)} 个频道（已验证，其中 {recent_channels} 台为上轮验证）"
+                f" / 待验证 {len(maybe_list)} 个频道（未进主清单），"
+                f"主清单内另有 {dropped} 条未验证备用地址被摘掉")
     logger.info(f"🎖️ {provenance.describe()}")
 
     # ===== 关键：直接让 Generator 做分类，不再预先调用 filter_and_order_by_demo =====
