@@ -183,7 +183,22 @@ async def main():
     REPORT.stage("预过滤", extra_candidates=extra_added,
                  before=_before, after=len(channels_dict))
 
-    valid_channels = await test_channels_concurrent(channels_dict)
+    # 复活地址（冷却到期放回的那批）只有 URL、没有台名，测速前按 URL 反查一下：
+    # 台名来自上一轮 tv.m3u 与仓库里的历史种子，查不到的就不测（测通也补不出台）。
+    revive_names: dict = {}
+    try:
+        _name_sources = [prev_tv, Path(__file__).resolve().parent.parent / "config" / "seed.m3u"]
+        for _p in _name_sources:
+            if _p and Path(_p).exists():
+                for _nm, _us in _parse_m3u(Path(_p)).items():
+                    for _u in _us:
+                        revive_names.setdefault(_u, _nm)
+        logger.info(f"🏷️ 复活地址台名索引: {len(revive_names)} 条")
+    except Exception as e:
+        logger.warning(f"构造复活地址台名索引失败: {e}")
+
+    valid_channels = await test_channels_concurrent(
+        channels_dict, revive_names=revive_names, revived_urls=await db.take_revived_urls())
     logger.info(f"📊 通过测速: {len(valid_channels)}")
 
     if config.ffmpeg_enable and valid_channels:
