@@ -85,7 +85,7 @@ class IPTVOrchestrator:
 
         logger.info(f"🔍 开始测速 {len(channels_dict)} 个候选源...")
         try:
-            valid_channels = await test_channels_concurrent(channels_dict)
+            valid_channels = await test_channels_concurrent(channels_dict, report=False)
         except Exception as e:
             logger.warning(f"⚠️ 候选源测速失败，跳过本阶段: {e}")
             return
@@ -204,3 +204,4 @@ async def run_autonomous_mode(skip_discover: bool = False):
     if _orchestrator is None:
         _orchestrator = IPTVOrchestrator()
     return await _orchestrator.run_once(skip_discover=skip_discover)
+
