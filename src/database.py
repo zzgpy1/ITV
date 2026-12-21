@@ -299,15 +299,20 @@ class DatabaseCache:
         ladder = config.get("fail_cooldown_ladder_hours") or [12, 24, 72, 168]
         idx = min(max(fail_streak, 1), len(ladder)) - 1
         hours = float(ladder[idx])
-        # 多次实测都拉不起来的地址，进入「长期失效」：拉长冷却到 dead_source_retest_days 天，
-        # 到期会重新排队复测。不写死五年——iptv-api 的做法是每轮全量重测，
-        # 死地址只是暂时不用，而不是永久判死刑（永久拉黑会让结果一轮比一轮少）。
+        # 多次实测都拉不起来的地址，进入「长期失效」，默认永久不再回流（dead_source_retest_days: 0）。
+        # 每轮回测几百上千条已确认死链纯属白烧 runner 时间，最后都会以 timeout/403 结束。
+        # 想让它再测就把 dead_source_retest_days 改成 >0 的天数，复活逻辑会自动恢复。
         dead_threshold = int(config.get("dead_source_threshold", 8))
         if fail_streak >= dead_threshold:
-            days = float(config.get("dead_source_retest_days", 7))
-            hours = 24 * days
-            reason = "长期失效"
-            logger.info(f"⚰️ 源连续失败 {fail_streak} 次，转入长期失效（{days:.0f} 天后再测）: {url[:80]}")
+            days = float(config.get("dead_source_retest_days", 0) or 0)
+            if days <= 0:
+                hours = 24 * 365 * 20      # 视作永不回流，但仍可人工解冻
+                reason = "长期失效"
+                logger.debug(f"⚰️ 源连续失败 {fail_streak} 次，永久停用: {url[:80]}")
+            else:
+                hours = 24 * days
+                reason = "长期失效"
+                logger.info(f"⚰️ 源连续失败 {fail_streak} 次，转入长期失效（{days:.0f} 天后再测）: {url[:80]}")
         retest_after = (now + timedelta(hours=hours)).isoformat()
         await self._conn.execute('''
             INSERT OR REPLACE INTO frozen_sources (url, reason, frozen_at, retest_after, fail_streak)
@@ -367,8 +372,10 @@ class DatabaseCache:
         """获取到期可重测的冻结源 URL 列表"""
         if not self._conn: return []
         now = datetime.now().isoformat()
+        dead_days = float(config.get("dead_source_retest_days", 0) or 0)
+        skip_dead = " AND COALESCE(reason, '') <> '长期失效'" if dead_days <= 0 else ""
         cursor = await self._conn.execute(
-            'SELECT url FROM frozen_sources WHERE retest_after <= ? LIMIT ?', (now, limit)
+            'SELECT url FROM frozen_sources WHERE retest_after <= ?' + skip_dead + ' LIMIT ?', (now, limit)
         )
         rows = await cursor.fetchall()
         await cursor.close()
@@ -447,7 +454,7 @@ class DatabaseCache:
         legacy = cursor.rowcount or 0
         await self._conn.commit()
         if legacy:
-            logger.warning(f"🔓 解冻历史永久黑名单 {legacy} 条，改为按 {config.get('dead_source_retest_days', 7)} 天冷却复测")
+            logger.warning(f"🔓 解冻历史永久黑名单 {legacy} 条（重新纳入失败计数体系）")
 
         # 到期的冻结源：按「每轮复活配额」放回来，超出的推迟到下一轮。
         # 又不变成全量重测 —— 冷却就白做了。
@@ -467,10 +474,33 @@ class DatabaseCache:
         except Exception as e:
             logger.warning(f"历史抖动行迁移失败: {e}")
 
+        dead_days = float(config.get("dead_source_retest_days", 0) or 0)
+        # 一次性迁移：已连续失败到阈值的历史行，直接打上「长期失效」并推到远期。
+        # 以前它们是 7 天冷却一次，每轮复活队列里塞满这些永远不会通的地址（实测一轮里
+        # 1945 条中 907 条失败，大半是这批），白烧 runner 时间。dead_source_retest_days
+        # 设成 >0 时可以关掉这个行为（那就按天数正常回流）。
+        if dead_days <= 0:
+            try:
+                far = (now + timedelta(days=365 * 20)).isoformat()
+                dead_th = int(config.get("dead_source_threshold", 8))
+                cur = await self._conn.execute(
+                    "UPDATE frozen_sources SET reason = ?, retest_after = ? "
+                    "WHERE COALESCE(fail_streak, 0) >= ? AND COALESCE(reason, '') <> ?",
+                    ("长期失效", far, dead_th, "长期失效"))
+                n_dead = cur.rowcount or 0
+                if n_dead:
+                    logger.info(f"⚰️ 历史死链一次性停用 {n_dead} 条（连续失败≥{dead_th} 次，不再回流复测）")
+                await self._conn.commit()
+            except Exception as e:
+                logger.warning(f"历史死链停用失败: {e}")
+
         quota = int(config.get("revive_quota_per_round", 600))
         deferred = 0
+        # 长期失效的地址不再进入复活队列（dead_source_retest_days > 0 时照旧按天数回流）
+        skip_dead = " AND COALESCE(reason, '') <> '长期失效'" if dead_days <= 0 else ""
         cursor = await self._conn.execute(
             'SELECT url FROM frozen_sources WHERE retest_after IS NOT NULL AND retest_after <= ?'
+            + skip_dead +
             ' ORDER BY retest_after ASC LIMIT ?', (now.isoformat(), quota))
         due_urls = [r[0] for r in await cursor.fetchall()]
         await cursor.close()
@@ -482,7 +512,8 @@ class DatabaseCache:
             # 其余到期的先推迟到下一轮（+6h），保证本轮队列不被死链撑爆
             nxt = (now + timedelta(hours=float(config.get("freeze_defer_hours", 6)))).isoformat()
             cur = await self._conn.execute(
-                'UPDATE frozen_sources SET retest_after = ? WHERE retest_after IS NOT NULL AND retest_after <= ?',
+                'UPDATE frozen_sources SET retest_after = ? WHERE retest_after IS NOT NULL AND retest_after <= ?'
+                + skip_dead,
                 (nxt, now.isoformat()))
             deferred = cur.rowcount or 0
             await self._conn.commit()
