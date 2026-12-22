@@ -1,106 +1,106 @@
 {
- "generated_at": "2026-12-22 05:30:44",
+ "generated_at": "2026-12-22 13:16:13",
  "stages": [
   {
    "stage": "采集",
-   "t": "05:30:45",
+   "t": "13:16:30",
    "subscribe_sources": 13,
    "raw_rows": 13,
-   "channels": 13944
+   "channels": 11732
   },
   {
    "stage": "预过滤",
-   "t": "05:30:45",
+   "t": "13:16:30",
    "extra_candidates": 103,
-   "before": 14047,
-   "after": 13380
+   "before": 11835,
+   "after": 11238
   },
   {
    "stage": "测速",
-   "t": "05:39:05",
-   "unique_urls": 3893,
-   "ok": 287,
-   "fail": 3607,
+   "t": "13:25:47",
+   "unique_urls": 5456,
+   "ok": 274,
+   "fail": 5183,
    "unaccounted": 0,
-   "frozen_skipped": 9295,
-   "retest": 3634,
-   "channels_in": 4085,
-   "channels_out": 297
+   "frozen_skipped": 5595,
+   "retest": 3628,
+   "channels_in": 5646,
+   "channels_out": 273
   },
   {
    "stage": "ffmpeg",
-   "t": "05:39:25",
-   "before": 297,
-   "after": 294
+   "t": "13:26:01",
+   "before": 273,
+   "after": 273
   },
   {
    "stage": "流畅度闸门",
-   "t": "05:40:02",
-   "candidates_probed": 293,
-   "candidates_passed": 282,
+   "t": "13:26:45",
+   "candidates_probed": 271,
+   "candidates_passed": 264,
    "fallback": 0,
-   "channels_total": 241,
-   "channels_covered": 235,
-   "median_kbps": 1125
+   "channels_total": 224,
+   "channels_covered": 219,
+   "median_kbps": 1371
   },
   {
    "stage": "合并",
-   "t": "05:40:02",
-   "channels": 231
+   "t": "13:26:45",
+   "channels": 215
   },
   {
    "stage": "黑名单",
-   "t": "05:40:02",
-   "before": 231,
-   "after": 109
+   "t": "13:26:45",
+   "before": 215,
+   "after": 88
   },
   {
    "stage": "沿用上一轮",
-   "t": "05:40:02",
-   "before": 109,
-   "after": 487
+   "t": "13:26:45",
+   "before": 88,
+   "after": 483
   },
   {
    "stage": "历史种子",
-   "t": "05:40:02",
+   "t": "13:26:45",
    "added": 12,
-   "channels": 499
+   "channels": 495
   },
   {
    "stage": "内网/组播过滤",
-   "t": "05:40:02",
-   "before": 499,
-   "after": 494
+   "t": "13:26:45",
+   "before": 494,
+   "after": 492
   },
   {
    "stage": "源分级分流",
-   "t": "05:40:02",
+   "t": "13:26:45",
    "main": 484,
-   "maybe": 10,
-   "weak_backup_removed": 21,
-   "recent": 370
+   "maybe": 8,
+   "weak_backup_removed": 51,
+   "recent": 382
   }
  ],
  "counters": {
   "subscribe_sources": 13,
-  "frozen_skipped": 9295,
-  "revived": 3634,
-  "frozen_total": 9061,
-  "probe_pool": 3893,
-  "recent_urls": 634,
+  "frozen_skipped": 5595,
+  "revived": 3628,
+  "frozen_total": 9095,
+  "probe_pool": 5456,
+  "recent_urls": 628,
   "main_channels": 484,
   "maybe_channels": 0,
-  "recent_channels": 370,
-  "updated": "2026-12-22 05:40:15",
-  "channels": 477,
-  "entries": 697,
+  "recent_channels": 382,
+  "updated": "2026-12-22 13:26:53",
+  "channels": 479,
+  "entries": 698,
   "cctv": 13,
   "satellite": 17,
   "sat_total": 32,
-  "regions": 28,
-  "region_channels": 1985,
-  "ipv4_channels": 477,
-  "ipv4_entries": 694,
+  "regions": 19,
+  "region_channels": 1391,
+  "ipv4_channels": 479,
+  "ipv4_entries": 695,
   "ipv6_channels": 87,
   "ipv6_entries": 87,
   "ipv6_verified": false,
@@ -108,40 +108,37 @@
  },
  "notes": [],
  "probe_reasons": {
-  "seg_small": 495,
-  "hls_segment": 155,
-  "ctype_text/html": 229,
-  "not_stream": 740,
-  "http_403": 123,
-  "invalid_content": 74,
-  "empty_body": 246,
-  "seg_no_data": 240,
-  "seg_slow": 92,
-  "exc_ClientConnectorCertificateError": 19,
-  "exc_TimeoutError": 581,
-  "exc_ClientConnectorError": 138,
-  "http_404": 106,
-  "ctype_application/json": 10,
+  "ctype_text/html": 424,
+  "not_stream": 1717,
+  "http_403": 134,
+  "http_410": 10,
+  "seg_small": 501,
+  "seg_slow": 105,
+  "hls_segment": 181,
+  "http_503": 266,
+  "exc_TimeoutError": 397,
+  "empty_body": 541,
+  "skip_dead_host": 425,
+  "exc_ClientConnectorSSLError": 32,
+  "seg_no_data": 104,
   "ctype_application/x-shockw": 2,
-  "http_503": 75,
-  "exc_ClientConnectorDNSError": 131,
-  "exc_ClientConnectorSSLError": 5,
-  "http_500": 31,
-  "exc_NonHttpUrlClientError": 7,
-  "http_502": 4,
-  "http_567": 2,
-  "exc_ClientOSError": 1,
-  "http_660": 20,
-  "exc_ServerDisconnectedError": 5,
-  "skip_dead_host": 67,
-  "seg_no_ref": 3,
-  "http_504": 1,
-  "http_302": 1,
-  "http_304": 2,
-  "http_410": 1,
-  "http_400": 1
+  "invalid_content": 44,
+  "exc_NonHttpUrlClientError": 1,
+  "http_404": 52,
+  "http_660": 10,
+  "exc_ClientConnectorError": 35,
+  "exc_ClientConnectorDNSError": 117,
+  "exc_ClientConnectorCertificateError": 45,
+  "seg_no_ref": 1,
+  "ctype_application/json": 1,
+  "http_401": 19,
+  "http_406": 10,
+  "exc_ServerDisconnectedError": 2,
+  "http_400": 4,
+  "http_302": 2,
+  "http_502": 1
  },
  "provenance": {
-  "fresh": 3
+  "live": 7
  }
 }
