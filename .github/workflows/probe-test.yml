@@ -3,19 +3,43 @@ name: egress-probe-test
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: runner ip
-        run: curl -s -m 15 https://api.ipify.org; echo
-      - name: tcp ports
+      - name: probe all
         run: |
-          if timeout 12 bash -c 'cat < /dev/null > /dev/tcp/1.69.49.116/8899'; then echo "TCP_8899=OPEN"; else echo "TCP_8899=BLOCKED"; fi
-          if timeout 12 bash -c 'cat < /dev/null > /dev/tcp/1.69.49.116/47897'; then echo "TCP_47897=OPEN"; else echo "TCP_47897=BLOCKED"; fi
-      - name: http proxy without auth expect 407
-        run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' -m 25 -x http://1.69.49.116:8899 http://www.baidu.com || true)
-          echo "PROXY_NOAUTH_CODE=$code"
-      - name: dns
-        run: getent hosts arm.19860519.xyz || true
+          S="$GITHUB_STEP_SUMMARY"
+          {
+            echo "### 外部探测结果"
+            echo "| 项目 | 结果 |"
+            echo "| --- | --- |"
+          } >> $S
+          R=$(curl -s -m 15 https://api.ipify.org || echo err)
+          echo "| runner 出口 IP | $R |" >> $S
+
+          for P in 8899 47897; do
+            if timeout 12 bash -c "cat < /dev/null > /dev/tcp/1.69.49.116/$P"; then V="OPEN"; else V="BLOCKED"; fi
+            echo "| TCP 1.69.49.116:$P | $V |" >> $S
+          done
+
+          C1=$(curl -s -o /dev/null -w '%{http_code}' -m 25 -x http://1.69.49.116:8899 http://www.baidu.com || true)
+          echo "| 无认证走 8899 代理（期望 407） | $C1 |" >> $S
+
+          C2=$(curl -s -o /dev/null -w '%{http_code}' -m 30 -x http://itvrunner:itv07d73c7abe3aa1fd83935a4f@1.69.49.116:8899 https://api.ipify.org || true)
+          echo "| 带认证走 8899 代理（期望 200） | $C2 |" >> $S
+
+          E=$(curl -s -m 30 -x http://itvrunner:itv07d73c7abe3aa1fd83935a4f@1.69.49.116:8899 https://api.ipify.org || echo err)
+          echo "| 代理出口 IP | $E |" >> $S
+
+          C3=$(curl -s -o /dev/null -w '%{http_code}' -m 30 -x http://itvrunner:itv07d73c7abe3aa1fd83935a4f@1.69.49.116:47897 https://api.ipify.org || true)
+          echo "| 带认证走 47897 代理 | $C3 |" >> $S
+
+          D=$(getent hosts arm.19860519.xyz | tr '\n' ' ' || true)
+          echo "| DNS arm.19860519.xyz | $D |" >> $S
+
+          echo "---" >> $S
+          cat $S
