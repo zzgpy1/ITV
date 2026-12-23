@@ -1,0 +1,21 @@
+name: egress-probe-test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: runner ip
+        run: curl -s -m 15 https://api.ipify.org; echo
+      - name: tcp ports
+        run: |
+          if timeout 12 bash -c 'cat < /dev/null > /dev/tcp/1.69.49.116/8899'; then echo "TCP_8899=OPEN"; else echo "TCP_8899=BLOCKED"; fi
+          if timeout 12 bash -c 'cat < /dev/null > /dev/tcp/1.69.49.116/47897'; then echo "TCP_47897=OPEN"; else echo "TCP_47897=BLOCKED"; fi
+      - name: http proxy without auth expect 407
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -m 25 -x http://1.69.49.116:8899 http://www.baidu.com || true)
+          echo "PROXY_NOAUTH_CODE=$code"
+      - name: dns
+        run: getent hosts arm.19860519.xyz || true
