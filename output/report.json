@@ -1,97 +1,97 @@
 {
- "generated_at": "2026-12-23 14:14:23",
+ "generated_at": "2026-12-23 22:28:46",
  "stages": [
   {
    "stage": "采集",
-   "t": "14:14:25",
-   "subscribe_sources": 17,
-   "raw_rows": 17,
-   "channels": 12558
+   "t": "22:28:51",
+   "subscribe_sources": 18,
+   "raw_rows": 18,
+   "channels": 17222
   },
   {
    "stage": "预过滤",
-   "t": "14:14:25",
+   "t": "22:28:51",
    "extra_candidates": 103,
-   "before": 12661,
-   "after": 12022
+   "before": 17325,
+   "after": 16505
   },
   {
    "stage": "测速",
-   "t": "14:20:59",
-   "unique_urls": 1633,
-   "ok": 169,
-   "fail": 1465,
+   "t": "22:54:30",
+   "unique_urls": 6120,
+   "ok": 136,
+   "fail": 5985,
    "unaccounted": 0,
-   "frozen_skipped": 10264,
-   "retest": 607,
-   "channels_in": 1761,
-   "channels_out": 83
+   "frozen_skipped": 10248,
+   "retest": 744,
+   "channels_in": 6260,
+   "channels_out": 76
   },
   {
    "stage": "ffmpeg",
-   "t": "14:21:06",
-   "before": 83,
-   "after": 83
+   "t": "22:54:38",
+   "before": 76,
+   "after": 76
   },
   {
    "stage": "流畅度闸门",
-   "t": "14:21:42",
-   "candidates_probed": 83,
-   "candidates_passed": 72,
+   "t": "22:55:10",
+   "candidates_probed": 76,
+   "candidates_passed": 70,
    "fallback": 0,
-   "channels_total": 78,
-   "channels_covered": 68,
-   "median_kbps": 261
+   "channels_total": 75,
+   "channels_covered": 69,
+   "median_kbps": 289
   },
   {
    "stage": "合并",
-   "t": "14:21:42",
-   "channels": 68
+   "t": "22:55:10",
+   "channels": 67
   },
   {
    "stage": "黑名单",
-   "t": "14:21:42",
-   "before": 68,
-   "after": 36
+   "t": "22:55:10",
+   "before": 67,
+   "after": 13
   },
   {
    "stage": "沿用上一轮",
-   "t": "14:21:42",
-   "before": 36,
+   "t": "22:55:10",
+   "before": 13,
    "after": 482
   },
   {
    "stage": "历史种子",
-   "t": "14:21:42",
-   "added": 144,
-   "channels": 626
+   "t": "22:55:10",
+   "added": 21,
+   "channels": 503
   },
   {
    "stage": "内网/组播过滤",
-   "t": "14:21:42",
-   "before": 625,
-   "after": 625
+   "t": "22:55:10",
+   "before": 501,
+   "after": 501
   },
   {
    "stage": "源分级分流",
-   "t": "14:21:42",
+   "t": "22:55:10",
    "main": 482,
-   "maybe": 143,
-   "weak_backup_removed": 139,
-   "recent": 434
+   "maybe": 19,
+   "weak_backup_removed": 76,
+   "recent": 464
   }
  ],
  "counters": {
-  "subscribe_sources": 17,
-  "frozen_skipped": 10264,
-  "revived": 607,
-  "frozen_total": 9972,
-  "probe_pool": 1633,
-  "recent_urls": 607,
+  "subscribe_sources": 18,
+  "frozen_skipped": 10248,
+  "revived": 744,
+  "frozen_total": 9922,
+  "probe_pool": 6120,
+  "recent_urls": 608,
   "main_channels": 482,
-  "maybe_channels": 112,
-  "recent_channels": 434,
-  "updated": "2026-12-23 14:22:15",
+  "maybe_channels": 17,
+  "recent_channels": 464,
+  "updated": "2026-12-23 22:55:36",
   "channels": 480,
   "entries": 675,
   "cctv": 13,
@@ -108,34 +108,34 @@
  },
  "notes": [],
  "probe_reasons": {
-  "http_503": 451,
-  "http_404": 33,
-  "seg_small": 316,
-  "hls_segment": 89,
-  "exc_TimeoutError": 240,
+  "http_503": 4997,
+  "exc_ServerDisconnectedError": 6,
+  "exc_TimeoutError": 202,
+  "seg_small": 319,
+  "http_404": 31,
+  "skip_dead_host": 50,
+  "http_410": 58,
+  "http_403": 44,
+  "seg_slow": 38,
   "exc_ClientHttpProxyError": 20,
-  "seg_slow": 18,
-  "http_403": 37,
-  "exc_ClientConnectorError": 14,
-  "http_410": 52,
-  "seg_no_data": 10,
-  "http_408": 1,
-  "invalid_content": 12,
-  "exc_ClientConnectorSSLError": 18,
-  "skip_dead_host": 85,
-  "not_stream": 2,
-  "exc_NonHttpUrlClientError": 14,
+  "invalid_content": 21,
+  "exc_ClientConnectorError": 13,
+  "hls_segment": 90,
+  "seg_no_data": 9,
+  "not_stream": 5,
+  "exc_ClientConnectorSSLError": 14,
   "exc_ClientConnectorCertificateError": 6,
-  "http_302": 12,
-  "http_502": 20,
+  "http_502": 21,
   "http_400": 3,
   "http_523": 4,
   "http_409": 1,
-  "http_418": 6,
-  "http_429": 1
+  "exc_NonHttpUrlClientError": 14,
+  "ctype_text/html": 1,
+  "http_302": 12,
+  "http_418": 6
  },
  "provenance": {
-  "live": 81,
-  "fresh": 1
+  "live": 84,
+  "fresh": 2
  }
 }
