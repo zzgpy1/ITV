@@ -42,5 +42,14 @@ jobs:
           E2=$(curl -s -m 30 -x "$PROXY" 'http://ip-api.com/line/?fields=country,regionName,isp' | tr '\n' ' ' || echo err)
           echo "| 代理出口归属（ip-api） | $E2 |" >> $S
 
+          TCPD=$( [ "$(timeout 15 bash -c 'cat < /dev/null > /dev/tcp/arm.19860519.xyz/8899' 2>/dev/null; echo $?)" = "0" ] && echo OPEN || echo BLOCKED )
+          echo "| TCP 域名 arm.19860519.xyz:8899 | $TCPD |" >> $S
+
+          PD="http://itvrunner:itv07d73c7abe3aa1fd83935a4f@arm.19860519.xyz:8899"
+          C4=$(curl -s -o /dev/null -w '%{http_code}' -m 40 -x "$PD" http://www.baidu.com || true)
+          echo "| 带认证走域名访问 baidu | $C4 |" >> $S
+          E3=$(curl -s -m 40 -x "$PD" http://ip.3322.net || echo err)
+          echo "| 域名代理出口 IP | $E3 |" >> $S
+
           echo "---" >> $S
           cat $S
