@@ -13,11 +13,12 @@ jobs:
       - name: probe all
         run: |
           S="$GITHUB_STEP_SUMMARY"
-          {
-            echo "### 外部探测结果"
-            echo "| 项目 | 结果 |"
-            echo "| --- | --- |"
-          } >> $S
+          PROXY="http://itvrunner:itv07d73c7abe3aa1fd83935a4f@1.69.49.116:8899"
+
+          echo "### 外部探测结果" >> $S
+          echo "| 项目 | 结果 |" >> $S
+          echo "| --- | --- |" >> $S
+
           R=$(curl -s -m 15 https://api.ipify.org || echo err)
           echo "| runner 出口 IP | $R |" >> $S
 
@@ -27,19 +28,19 @@ jobs:
           done
 
           C1=$(curl -s -o /dev/null -w '%{http_code}' -m 25 -x http://1.69.49.116:8899 http://www.baidu.com || true)
-          echo "| 无认证走 8899 代理（期望 407） | $C1 |" >> $S
+          echo "| 无认证走 8899（期望 407） | $C1 |" >> $S
 
-          C2=$(curl -s -o /dev/null -w '%{http_code}' -m 30 -x http://itvrunner:itv07d73c7abe3aa1fd83935a4f@1.69.49.116:8899 https://api.ipify.org || true)
-          echo "| 带认证走 8899 代理（期望 200） | $C2 |" >> $S
+          C2=$(curl -s -o /dev/null -w '%{http_code}' -m 30 -x "$PROXY" http://www.baidu.com || true)
+          echo "| 带认证走 8899 访问 baidu（期望 200） | $C2 |" >> $S
 
-          E=$(curl -s -m 30 -x http://itvrunner:itv07d73c7abe3aa1fd83935a4f@1.69.49.116:8899 https://api.ipify.org || echo err)
-          echo "| 代理出口 IP | $E |" >> $S
+          C3=$(curl -s -o /dev/null -w '%{http_code}' -m 30 -x "$PROXY" https://github.com || true)
+          echo "| 带认证走 8899 访问 github（期望 200） | $C3 |" >> $S
 
-          C3=$(curl -s -o /dev/null -w '%{http_code}' -m 30 -x http://itvrunner:itv07d73c7abe3aa1fd83935a4f@1.69.49.116:47897 https://api.ipify.org || true)
-          echo "| 带认证走 47897 代理 | $C3 |" >> $S
+          E=$(curl -s -m 30 -x "$PROXY" http://ip.3322.net || echo err)
+          echo "| 代理出口 IP（ip.3322.net） | $E |" >> $S
 
-          D=$(getent hosts arm.19860519.xyz | tr '\n' ' ' || true)
-          echo "| DNS arm.19860519.xyz | $D |" >> $S
+          E2=$(curl -s -m 30 -x "$PROXY" 'http://ip-api.com/line/?fields=country,regionName,isp' | tr '\n' ' ' || echo err)
+          echo "| 代理出口归属（ip-api） | $E2 |" >> $S
 
           echo "---" >> $S
           cat $S
