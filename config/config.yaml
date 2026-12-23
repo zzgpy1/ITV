@@ -10,7 +10,7 @@ output_dir: output
 
 # ========== 性能配置 ==========
 
-max_workers: 40
+max_workers: 12
 
 timeout: 8
 
@@ -60,7 +60,7 @@ speed_history_days: 7            # 测速历史保留天数，超期自动清理
 
 candidate_stale_days: 30         # 候选池长期未提升的回收天数
 
-candidate_test_limit: 1500       # 每轮最多测多少个候选源（按最久未检查轮转）
+candidate_test_limit: 1000       # 每轮最多测多少个候选源（按最久未检查轮转）
 
 
 
@@ -100,7 +100,7 @@ fail_cooldown_ladder_hours: [7, 12, 24, 48, 96]   # 第一档 3→7h：调度 6 
 
 frozen_skip_min_streak: 3            # 连续失败 3 次才进冷却（原 2，抖动一次就被冷藏）
 
-revive_quota_per_round: 9000         # 每轮最多放回 9000 条（原 3000，而冻结池常驻 9000+，3 轮才轮一遍，等于半数地址永远测不到）
+revive_quota_per_round: 3000         # 每轮最多放回 9000 条（原 3000，而冻结池常驻 9000+，3 轮才轮一遍，等于半数地址永远测不到）
 
 freeze_defer_hours: 3                # 超出复活配额的到期死链推迟多少小时（≈下一轮）
 
