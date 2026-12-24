@@ -77,8 +77,19 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg
 
+      - name: 代理链路自检（只测 6 个国内源，约 20 秒）
+        run: python tools/proxy_selftest.py
+        env:
+          IPTV_PROXY: ${{ secrets.IPTV_PROXY }}
+
       - name: 运行 IPTV 采集
-        run: python -m src.run
+        run: |
+          if [ -f proxy_unusable ]; then
+            export PROBE_DIRECT=true
+            echo "⚠️ 自检判定代理链路异常，本探测阶段改走直连"
+          fi
+          rm -f proxy_unusable
+          python -m src.run
         env:
           AUTONOMOUS_MODE: true
           OPEN_RTMP: false
@@ -88,7 +99,7 @@ jobs:
           DATABASE_ENABLE: true
           FFMPEG_ENABLE: true
           FFMPEG_MODE: deep
-          MAX_WORKERS: 24
+          MAX_WORKERS: 12
           # 有国内出口代理就填仓库 Secret IPTV_PROXY（http://user:pass@host:port），
           # 采集、测速、流畅度闸门都会走它，测出来的结果才等于你家的实际观感
           IPTV_PROXY: ${{ secrets.IPTV_PROXY }}
