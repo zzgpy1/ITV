@@ -21,9 +21,26 @@ async def check_ffprobe():
         _ffprobe_available = False
         return False
 
+def _parse_fps(raw) -> float:
+    """ffprobe 的帧率是 '25/1' 这种分数形式，0/0 表示没探到"""
+    try:
+        s = str(raw or "").strip()
+        if "/" in s:
+            num, den = s.split("/", 1)
+            num_f, den_f = float(num), float(den)
+            if den_f <= 0 or num_f <= 0:
+                return 0.0
+            return round(num_f / den_f, 3)
+        v = float(s)
+        return round(v, 3) if v > 0 else 0.0
+    except Exception:
+        return 0.0
+
+
 async def validate_with_ffprobe(url: str, timeout: int) -> dict:
     cmd = ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_streams",
            "-analyzeduration", "5000000", "-probesize", "5000000", url]
+    empty = {"valid": False, "has_video": False, "video_codec": "", "width": 0, "height": 0, "fps": 0.0}
     try:
         proc = await asyncio.create_subprocess_exec(*cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         try:
@@ -35,21 +52,30 @@ async def validate_with_ffprobe(url: str, timeout: int) -> dict:
             except ProcessLookupError:
                 pass
             await proc.wait()
-            return {"valid": False, "has_video": False, "video_codec": ""}
+            return empty
         if proc.returncode != 0:
-            return {"valid": False, "has_video": False, "video_codec": ""}
+            return empty
         data = json.loads(stdout.decode())
         streams = data.get("streams", [])
         has_video = False
         video_codec = ""
+        width = height = 0
+        fps = 0.0
         for s in streams:
             if s.get("codec_type") == "video":
                 has_video = True
                 video_codec = s.get("codec_name", "").lower()
+                try:
+                    width = int(s.get("width") or 0)
+                    height = int(s.get("height") or 0)
+                except Exception:
+                    width = height = 0
+                fps = _parse_fps(s.get("avg_frame_rate") or s.get("r_frame_rate"))
                 break
-        return {"valid": has_video, "has_video": has_video, "video_codec": video_codec}
+        return {"valid": has_video, "has_video": has_video, "video_codec": video_codec,
+                "width": width, "height": height, "fps": fps}
     except Exception:
-        return {"valid": False, "has_video": False, "video_codec": ""}
+        return empty
 
 async def quick_http_check(url: str, timeout: int = 3) -> bool:
     try:
@@ -68,6 +94,21 @@ async def quick_http_check(url: str, timeout: int = 3) -> bool:
                 ])
     except Exception:
         return False
+
+def _apply_probe(ch: dict, d: dict) -> None:
+    """把探测结果（编码/分辨率/帧率）写回频道对象"""
+    if not d:
+        return
+    ch["video_codec"] = d.get("video_codec", "") or ch.get("video_codec", "")
+    w = int(d.get("width") or 0)
+    h = int(d.get("height") or 0)
+    if w > 0 and h > 0:
+        ch["width"] = w
+        ch["height"] = h
+    fps = d.get("fps") or 0
+    if fps:
+        ch["fps"] = float(fps)
+
 
 async def validate_batch(channels: list) -> list:
     if config.ffmpeg_mode == "off" or not config.ffmpeg_enable:
@@ -88,7 +129,7 @@ async def validate_batch(channels: list) -> list:
         cached = await db.get_cached_probe_result(ch["url"])
         if cached:
             if cached.get("valid"):
-                ch["video_codec"] = cached.get("video_codec", "")
+                _apply_probe(ch, cached)
                 return "cached", ch
             return "invalid", None
         # 快速HTTP检查（只作为本轮通过的临时标记，不写入 ffprobe 缓存，
@@ -123,7 +164,7 @@ async def validate_batch(channels: list) -> list:
         async with semaphore:
             result = await validate_with_ffprobe(ch["url"], int(config.get("probe_timeout", config.timeout)))
             if result.get("valid"):
-                ch["video_codec"] = result.get("video_codec", "")
+                _apply_probe(ch, result)
                 await db.save_probe_result(ch["url"], result)
                 return ch
             # 只缓存"通过"，不缓存"失败"：失败可能是这台机器此刻的负载/网络抖动，
