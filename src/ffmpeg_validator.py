@@ -143,8 +143,16 @@ async def validate_batch(channels: list) -> list:
 
     pairs = await asyncio.gather(*[precheck(ch) for ch in channels])
     for kind, ch in pairs:
-        if kind in ("cached", "http"):
+        if kind == "cached":
             cached_valid.append(ch)
+        elif kind == "http":
+            # 只回了 200 的地址（video_codec=http_ok）也送进去探一次：
+            # 否则它们永远没有 width/height/fps，tv.m3u 里就永远没有清晰度。
+            # 探到就补上；探不到也不丢台（见 validate_one 的兜底）。
+            if config.get("probe_http_ok", True):
+                need_validate.append(ch)
+            else:
+                cached_valid.append(ch)
         elif kind == "need":
             need_validate.append(ch)
 
@@ -162,10 +170,17 @@ async def validate_batch(channels: list) -> list:
 
     async def validate_one(ch):
         async with semaphore:
-            result = await validate_with_ffprobe(ch["url"], int(config.get("probe_timeout", config.timeout)))
+            timeout = int(config.get("probe_timeout", config.timeout))
+            if ch.get("video_codec") == "http_ok":
+                # 这类地址 HTTP 已经通了，探测只为拿清晰度，不需要那么长的耐心
+                timeout = min(timeout, int(config.get("probe_http_ok_timeout", 8)))
+            result = await validate_with_ffprobe(ch["url"], timeout)
             if result.get("valid"):
                 _apply_probe(ch, result)
                 await db.save_probe_result(ch["url"], result)
+                return ch
+            # 同一条地址若本来就是 http_ok，探测失败只是"没拿到分辨率"，不判死
+            if ch.get("video_codec") == "http_ok":
                 return ch
             # 只缓存"通过"，不缓存"失败"：失败可能是这台机器此刻的负载/网络抖动，
             # 不该在 7 天里把这个地址永久判死。代价是每轮多探几条，远比丢台划算。
@@ -175,5 +190,7 @@ async def validate_batch(channels: list) -> list:
     results = await asyncio.gather(*tasks)
     valid_need = [r for r in results if r is not None]
     valid = cached_valid + valid_need
-    logger.info(f"✅ ffmpeg 验证完成: 通过 {len(valid)}/{len(channels)} 个频道")
+    resolved = sum(1 for ch in valid if int(ch.get("height") or 0) > 0)
+    logger.info(f"✅ ffmpeg 验证完成: 通过 {len(valid)}/{len(channels)} 个频道"
+                f"（其中 {resolved} 条拿到分辨率/帧率）")
     return valid
