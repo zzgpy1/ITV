@@ -188,6 +188,9 @@ TRADITIONAL_TO_SIMPLIFIED = {
 class Generator:
     def __init__(self):
         self.alias_matcher = get_alias_matcher()
+        self.coverage = {}
+        self.entries = 0
+        self.tvg_url = ""
 
     # ---------- 名称规范化（仅用于分类判断，不改变输出名） ----------
     def _to_simplified(self, text: str) -> str:
@@ -243,6 +246,22 @@ class Generator:
             self._log_coverage(categorized)
         if dryrun:
             logger.info(f"🧪 自检产物只写 {output_dir}（不发布，正式文件保持上一轮）")
+        # 节目单：只给正式出包拉，自检产物不碰 EPG；失败不影响列表
+        if not dryrun:
+            try:
+                from src.epg import build_epg, site_base_url
+                names = [ch.get("name", "") for chs in categorized.values() for ch in chs]
+                mapping = build_epg(names, output_dir)
+                if mapping:
+                    for chs in categorized.values():
+                        for ch in chs:
+                            cid = mapping.get(ch.get("name", ""))
+                            if cid:
+                                ch["tvg_id"] = cid
+                    base = site_base_url()
+                    self.tvg_url = f"{base}/tv.xml.gz" if base else "tv.xml.gz"
+            except Exception as e:
+                logger.warning(f"节目单生成失败（不影响列表）: {e}")
         self._generate_m3u(categorized, output_dir / "tv.m3u")
         self._generate_txt(categorized, output_dir / "tv.txt")
 
@@ -337,6 +356,15 @@ class Generator:
             f"📋 覆盖检查: 卫视 {sat_have}/{len(SAT_COVERAGE)}"
             + (f"（缺 {', '.join(sat_missing)}）" if sat_missing else "")
         )
+        self.coverage = {
+            "total": len(names),
+            "cctv_have": cctv_have,
+            "cctv_total": len(cctv_targets),
+            "cctv_missing": cctv_missing,
+            "sat_have": sat_have,
+            "sat_total": len(SAT_COVERAGE),
+            "sat_missing": sat_missing,
+        }
 
     def _flatten(self, categorized) -> List[Dict]:
         """把分类结果摊平为频道列表，并补上 group_title"""
@@ -702,10 +730,32 @@ class Generator:
             f.write(text)
         os.replace(tmp, path)
 
+    @staticmethod
+    def _probe_attrs(ch: Dict) -> str:
+        """把探测到的分辨率/帧率写进 EXTINF 属性。播放器不认识的属性会自动忽略，
+        但这类信息对排查「为什么这条画质糊」很有用，也方便以后按清晰度筛选。"""
+        parts = []
+        try:
+            w = int(ch.get("width") or 0)
+            h = int(ch.get("height") or 0)
+        except Exception:
+            w = h = 0
+        if w > 0 and h > 0:
+            parts.append(f'res="{w}x{h}"')
+        try:
+            fps = float(ch.get("fps") or 0)
+        except Exception:
+            fps = 0.0
+        if fps > 0:
+            fps_txt = str(int(round(fps))) if abs(fps - round(fps)) < 0.05 else ("%.3f" % fps).rstrip('0').rstrip('.')
+            parts.append(f'fps="{fps_txt}"')
+        return (" " + " ".join(parts)) if parts else ""
+
     def _generate_m3u(self, categorized, path, note: str = ""):
         total = sum(len(v) for v in categorized.values())
         entries = 0
-        buf = ["#EXTM3U\n",
+        tvg_url = getattr(self, "tvg_url", "")
+        buf = [f'#EXTM3U x-tvg-url="{tvg_url}"\n' if tvg_url else "#EXTM3U\n",
                f"# Generated: {datetime.now().isoformat()}\n",
                f"# Total channels: {total}\n"]
         if note:
@@ -716,12 +766,16 @@ class Generator:
             buf.append(f"\n# ----- {cat} ({len(chs)}个频道) -----\n")
             for ch in chs:
                 name = ch.get("name", "未知频道")
+                attrs = self._probe_attrs(ch)
+                tvg_id = str(ch.get("tvg_id") or "").strip()
+                id_attr = f' tvg-id="{tvg_id}"' if tvg_id else ""
                 # 同一个台名把每条可用地址都写一遍（iptv-api 的做法）：
                 # 播放器会把它们当成同一频道的多个源，主源卡了自动切下一条，而不是换台
                 for u in self._url_list(ch):
-                    buf.append(f'#EXTINF:-1 group-title="{cat}",{name}\n{u}\n')
+                    buf.append(f'#EXTINF:-1{id_attr} group-title="{cat}"{attrs},{name}\n{u}\n')
                     entries += 1
         self._atomic_write_text(path, "".join(buf))
+        self.entries = max(self.entries, entries)
         logger.info(f"✅ M3U 已生成: {path}（{total} 个频道 / {entries} 条可用源）")
 
     def _generate_txt(self, categorized, path):
@@ -742,7 +796,9 @@ class Generator:
 
 
 def generate_outputs_from_demo(ordered_channels, demo_order, raw_channels=None, maybe_channels=None):
-    Generator().generate_all(ordered_channels, demo_order, raw_channels, maybe_channels=maybe_channels)
+    g = Generator()
+    g.generate_all(ordered_channels, demo_order, raw_channels, maybe_channels=maybe_channels)
+    return g
 
 
 def quick_generate_from_stable(stable_sources: Dict[str, Dict], demo_order=None,
