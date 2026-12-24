@@ -137,7 +137,15 @@ async def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit
         alive = set(all_urls)
 
     expired = sum(1 for u in alive if carry_rounds.get(u, 0) >= max_rounds)
-    if expired:
+    if kind == "seed":
+        # 历史种子不按轮数停用：种子里的省级源在境外 runner 上永远测不过，
+        # 每轮累计，8 轮后整个池子被清空。2026-12-24 实测：1053 台种子里
+        # 722 条地址被这条规则停用，最后只剩 8 台补得进来，榜单从 593 台一路缩到 232 台。
+        # 种子的时效交给 seed_max_age_days（10 天）管，不再叠一层轮数限制。
+        if expired:
+            logger.info(f"🌱 历史种子: {expired} 条地址沿用轮数已超上限，按种子规则继续沿用")
+        expired = 0
+    elif expired:
         # 上一轮刚上线过的地址（recent_urls）不受「连续沿用 N 轮」限制：
         # 它上一轮是凭本轮 evidence 进的主清单，这一轮 runner 探不到不等于源坏了。
         # 没有这条豁免，省级源在境外 runner 长期探不通 → 沿用 4 轮后被永久停用，
@@ -172,7 +180,9 @@ async def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit
                     carried_urls.append(u)
                     # 上一轮刚验证过的地址算 recent（可留在主清单、页面标「上轮验证」）；
                     # 只有真正没证据的老地址才降级成 carried（进待验证）
-                    provenance.mark(u, "recent" if u in (recent_urls or set()) else "carried")
+                    # 历史种子一律算 recent：它是早前在国内实测通过的清单，进主清单当兜底源，
+                    # 排序时会排在本轮实测源后面，不会被误当成首选。
+                    provenance.mark(u, "recent" if (kind == "seed" or u in (recent_urls or set())) else "carried")
             if cur:
                 ch["urls"] = cur
                 ch.setdefault("url", cur[0])
@@ -181,7 +191,7 @@ async def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit
             continue
         use = urls[:limit]
         for u in use:
-            provenance.mark(u, "recent" if u in (recent_urls or set()) else "carried")
+            provenance.mark(u, "recent" if (kind == "seed" or u in (recent_urls or set())) else "carried")
         carried_urls.extend(use)
         channels.append({
             "name": name,
