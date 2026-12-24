@@ -129,6 +129,9 @@ gate_enable: true
 gate_segments: 2            # 连着拉几个分片（2 段够判断，低码率台也能过）
 
 gate_min_kbps: 110          # 吞吐下限（KB/s，110 ≈ 0.86Mbps，够 720p 低码率；比初筛的 90 稍严）
+# 卫视单独一档吞吐下限：卫视基本都是 1080p，按地方台的档放过去就是「播几秒缓冲一次」
+gate_satellite_min_kbps: 240
+gate_local_fallback: true      # 地方台全候选都没过闸门时保留一条（标 slow），不让台数骤减
 
 gate_max_ttfb_ms: 6000      # 首字节上限，超过就是点开转圈（放宽到 6s，慢源也给机会）
 
