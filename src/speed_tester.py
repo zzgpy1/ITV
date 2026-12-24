@@ -42,6 +42,18 @@ SEGMENT_READ_BYTES = int(config.get("segment_read_bytes", 262144))
 MIN_SEGMENT_BYTES = int(config.get("min_segment_bytes", 16384))
 MIN_SEGMENT_KBPS = float(config.get("min_segment_kbps", 120))
 
+# 代理熔断：家宽出口被打爆（或代理自身限流）时，源站会整批返 503，
+# 一条 503 还会连带把整个主机判死。这里做两件事：
+#   ① 每条 503/429 立刻用直连补测一次，能过就按直连算；
+#   ② 503 占比过高时整轮切直连，并清空主机失败表，避免好源被连坐。
+PROXY_BAD_STATUS = (429, 502, 503, 504)
+PROXY_TRIP_MIN = int(config.get("proxy_trip_min_samples", 40))
+PROXY_TRIP_RATIO = float(config.get("proxy_trip_ratio", 0.6))
+_PROXY_PROBES = 0
+_PROXY_BAD = 0
+_FORCE_DIRECT = False
+_DIRECT_RESCUED = 0
+
 INVALID_CONTENT_PATTERNS = [r'<html', r'<!DOCTYPE', r'404 not found', r'access denied',
                             r'forbidden', r'请勿滥用', r'该资源暂不可用', r'live\.twitch\.tv/embed', r'youtube\.com']
 
@@ -57,6 +69,50 @@ PROBE_OUTCOME: dict = {}
 PROBE_OK: set = set()
 # 本轮内 host 连续失败计数，用于快速跳过整台死主机
 _HOST_FAILS: dict = {}
+
+
+def _probe_session(session):
+    """熔断后统一走直连；本来就是直连会话时原样返回"""
+    if _FORCE_DIRECT:
+        return HttpClient.get_direct_session()
+    return session
+
+
+def _is_proxy_session(session) -> bool:
+    """当前会话是否经代理（直连会话不参与熔断统计，否则会自己触发自己）"""
+    try:
+        return session is not HttpClient.get_direct_session()
+    except Exception:
+        return False
+
+
+def _note_proxy_status(status: int, session) -> None:
+    """统计代理链路健康度：503/429 占比过高就整轮切直连"""
+    global _PROXY_PROBES, _PROXY_BAD, _FORCE_DIRECT
+    if _FORCE_DIRECT or not _is_proxy_session(session):
+        return
+    _PROXY_PROBES += 1
+    if status not in PROXY_BAD_STATUS:
+        return
+    _PROXY_BAD += 1
+    if _PROXY_PROBES >= PROXY_TRIP_MIN and _PROXY_BAD / _PROXY_PROBES >= PROXY_TRIP_RATIO:
+        _FORCE_DIRECT = True
+        _HOST_FAILS.clear()
+        logger.warning(f"🔌 代理链路异常：{_PROXY_BAD}/{_PROXY_PROBES} 条探测返回 {status}，"
+                       f"本轮自动切直连；主机失败表已清空，避免好源被连坐判死")
+
+
+async def _range_probe(session, url: str, probe_bytes: int):
+    """一次 Range GET，返回 (status, content_type, data)；网络异常时 status=0"""
+    try:
+        async with session.get(url, timeout=HTTP_TIMEOUT,
+                               headers={**HEADERS, "Range": f"bytes=0-{probe_bytes-1}"},
+                               allow_redirects=True) as resp:
+            ctype = (resp.headers.get("content-type", "") or "").lower()
+            data = await resp.content.read(probe_bytes) if resp.status in (200, 206) else b""
+            return resp.status, ctype, data
+    except Exception as e:
+        return 0, "exc_" + type(e).__name__, b""
 
 
 def _mark_fail(url: str, reason: str) -> None:
@@ -144,6 +200,7 @@ class _Progress:
 
 async def _head_verify(session: aiohttp.ClientSession, url: str, timeout: int = 5) -> bool:
     """最终轻量校验（只 HEAD，不下载）"""
+    session = _probe_session(session)
     try:
         async with session.head(url, timeout=timeout, allow_redirects=True, headers=HEADERS) as resp:
             return resp.status == 200
@@ -156,6 +213,7 @@ async def _head_verify_maybe(session: aiohttp.ClientSession, url: str, timeout: 
 
     HEAD 在国内直播服务器上极不可靠（403/404/400/直接断连），拿它判活会把好源误杀。
     """
+    session = _probe_session(session)
     try:
         async with session.get(url, timeout=timeout, allow_redirects=True,
                                headers={**HEADERS, "Range": "bytes=0-2047"}) as resp:
@@ -184,6 +242,7 @@ async def _verify_hls_segment(session: aiohttp.ClientSession, url: str, playlist
     # 埋点一律用「频道原始地址」：子播放列表/分片的地址不能算进唯一地址口径里，
     # 否则「通过 + 失败」会比唯一地址数还多（上一轮口径核对出现 -173 就是这个原因）
     mark_url = root_url or url
+    session = _probe_session(session)
     try:
         text = playlist.decode('utf-8', 'replace')
         head_low = text.lstrip()[:200].lower()
@@ -304,15 +363,22 @@ async def probe_channel_advanced(session: aiohttp.ClientSession, channel: dict, 
         # 探测只判「这地址活着、吐的是流」：读 64KB 足够，不必拉满 256KB。
         # 拉满会把 20~40KB/s 的慢源拖成超时误杀，而质量本来就该由后面的闸门判。
         probe_bytes = min(DOWNLOAD_CHUNK_SIZE, 65536)
-        range_header = {"Range": f"bytes=0-{probe_bytes-1}"}
-        async with session.get(url, timeout=HTTP_TIMEOUT, headers={**HEADERS, **range_header},
-                               allow_redirects=True) as resp:
-            if resp.status not in (200, 206):
-                _mark_fail(url, f"http_{resp.status}")
-                await _record_failure(db, url, key, host)
-                return channel, 0, False, 0, False
-            content_type = (resp.headers.get("content-type", "") or "").lower()
-            data = await resp.content.read(probe_bytes)
+        status, content_type, data = await _range_probe(_probe_session(session), url, probe_bytes)
+        if status in PROXY_BAD_STATUS and _is_proxy_session(session):
+            # 代理返 503 不代表源死了：立刻用直连补测一次，能过就按直连算
+            global _DIRECT_RESCUED
+            _note_proxy_status(status, session)
+            if not _FORCE_DIRECT:
+                s2, c2, d2 = await _range_probe(HttpClient.get_direct_session(), url, probe_bytes)
+                if s2 in (200, 206) and d2:
+                    status, content_type, data = s2, c2, d2
+                    channel["_direct_rescue"] = True
+                    _DIRECT_RESCUED += 1
+        if status not in (200, 206):
+            _mark_fail(url, f"http_{status}" if status else "exc_probe")
+            # 链路层的 503/429 是限流，不该算源站死，否则整台主机被连坐
+            await _record_failure(db, url, key, host, count_host=status not in PROXY_BAD_STATUS)
+            return channel, 0, False, 0, False
         head_latency = int((time.time() - start_download) * 1000)
         if not data:
             _mark_fail(url, "empty_body")
@@ -544,11 +610,16 @@ async def test_channels_concurrent(channels_dict: dict, revive_names: dict = Non
     logger.info(f"📊 测速完成，有效频道: {len(verified)}/{len(normal_channels)}"
                 f"（唯一地址 {len(by_url)}，冻结跳过 {frozen_in_batch}，解冻重测 {len(retest_urls)}）")
     logger.info(f"🎖️ {provenance.describe()}")
+    if _DIRECT_RESCUED or _FORCE_DIRECT:
+        logger.info(f"🔌 代理链路：直连补测救回 {_DIRECT_RESCUED} 条，"
+                    f"熔断状态 {'已切直连' if _FORCE_DIRECT else '正常'}")
     # 落盘：以后核对「这轮到底测了多少、为什么失败」不用再翻 Actions 日志
     if report:
         REPORT.stage("测速", unique_urls=len(by_url), ok=len(PROBE_OK), fail=len(PROBE_OUTCOME),
                      unaccounted=unaccounted, frozen_skipped=frozen_in_batch,
-                     retest=len(retest_urls), channels_in=len(normal_channels), channels_out=len(verified))
+                     retest=len(retest_urls), channels_in=len(normal_channels),
+                     channels_out=len(verified), proxy_rescued=_DIRECT_RESCUED,
+                     force_direct=_FORCE_DIRECT)
         REPORT.section("probe_reasons", dict(by_reason))
         REPORT.section("provenance", provenance.stats())
     return verified
