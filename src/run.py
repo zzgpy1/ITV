@@ -220,6 +220,85 @@ def split_by_evidence(channels: list):
 
 
 
+def _load_priority_sources():
+
+    """读取 config/priority_sources.m3u：国内家宽实测捞出来的重点台保底源。
+
+    为什么要有这个文件：云端 runner 在境外，探国内主流源大面积失败
+    （#1275 一轮 skip_dead_host 就跳掉 4003 条），结果 tv.m3u 里连湖南卫视、
+    东方卫视、江苏卫视都没有。这些台的源本身在国内是可播的，只是境外探针探不到。
+    这里放的是「在国内家宽上真拉过流」的地址，每轮合并进主清单并置顶，
+    让重点台不再因为探针位置而被判死。
+
+    """
+    path = Path(__file__).resolve().parent.parent / "config" / "priority_sources.m3u"
+
+    if not path.exists():
+
+        return {}
+
+    items, order, name = {}, [], None
+
+    for raw in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+
+        s = raw.strip()
+
+        if not s or s.startswith("#EXTM3U"):
+
+            continue
+
+        if s.startswith("#EXTINF"):
+
+            name = s.split(",")[-1].strip()
+
+            if name and name not in items:
+
+                items[name] = {"urls": []}
+
+                order.append(name)
+
+        elif s.startswith(("http://", "https://")) and name:
+
+            if s not in items[name]["urls"]:
+
+                items[name]["urls"].append(s)
+
+    return {n: items[n] for n in order if items[n]["urls"]}
+
+
+def _merge_priority(channels: list, priority: dict) -> int:
+
+    """把保底源并进主清单：同名台把这批地址排到最前，缺台直接补进来。"""
+
+    idx = {ch.get("name"): ch for ch in channels}
+
+    added = 0
+
+    for name, item in priority.items():
+
+        urls = list(item["urls"])
+
+        ch = idx.get(name)
+
+        if ch:
+
+            cur = ch.get("urls") or ([ch["url"]] if ch.get("url") else [])
+
+            merged = urls + [u for u in cur if u not in urls]
+
+            ch["urls"] = merged
+
+            ch["url"] = merged[0]
+
+        else:
+
+            channels.append({"name": name, "url": urls[0], "urls": urls})
+
+            added += 1
+
+    return added
+
+
 async def main():
     started_at = time.time()
 
@@ -748,6 +827,20 @@ async def main():
     # 现在按证据等级分开：live/fresh/recent 进主清单，其余进 tv_maybe.m3u。
 
     merged, maybe_list, dropped = split_by_evidence(merged)
+
+    # 重点台保底：央视/卫视等主力台用国内实测源置顶，避免因境外探针探不到而缺台
+
+    try:
+
+        _prio = _load_priority_sources()
+
+        _added = _merge_priority(merged, _prio)
+
+        logger.info(f"🛡️ 重点台保底: {len(_prio)} 台国内实测源置顶（其中补回 {_added} 台）")
+
+    except Exception as e:
+
+        logger.warning(f"重点台保底合并失败（不影响列表）: {e}")
 
     # ===== 清晰度补盲：m3u8 主清单里的 RESOLUTION 是免费的清晰度信息 =====
     # ffprobe 一轮只够覆盖一百来条，剩下的地址在 tv.m3u 里没有 width/height/fps，
