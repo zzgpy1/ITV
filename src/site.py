@@ -264,8 +264,8 @@ footer{{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
     <h1>更新结果</h1>
     <p>复制在线订阅地址，或预览并下载本次生成的文件。</p>
     <div class="stats">
-      {_stat(s.get("channels", 0), "频道")}
-      {_stat(s.get("entries", 0), "可用源")}
+      {_stat(s.get("total_channels", s.get("channels", 0)), "总频道")}
+      {_stat(s.get("total_entries", s.get("entries", 0)), "可用源")}
       {_stat(s.get("regions", 0), "分省包")}
       {_stat(updated[:16], "生成时间")}
     </div>
@@ -274,7 +274,7 @@ footer{{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
   <section class="sec">
     <p class="eyebrow">结果</p>
     <h2>完整结果</h2>
-    <p class="lead">云端实测通过的完整列表，测通的地址排在最前，每台可带多条备用源；央视 {s.get("cctv", 0)}/18、卫视 {s.get("satellite", 0)}/{s.get("sat_total", 32)}。{recent_hint}</p>
+    <p class="lead">云端实测通过的完整列表，测通的地址排在最前，每台可带多条备用源；央视 {s.get("cctv", 0)}/18、卫视 {s.get("satellite", 0)}/{s.get("sat_total", 32)}，另含省市地方频道 {s.get("local_channels", 0)} 台（已在同一个订阅地址里）。{recent_hint}</p>
     <div class="grid c2">
       {_card("通用订阅格式，VLC / 电视端播放器通用", "完整播放列表", "M3U", m3u)}
       {_card("一行一台，兼容影视仓 / DIYP 等客户端", "完整文本列表", "TXT", txt)}
@@ -622,16 +622,29 @@ def rebuild_from_outputs() -> None:
         logger.warning("没有 tv.txt，跳过首页重建")
         return
 
+    # 台数/源数按 m3u 成品统计：tv.txt 是"一行一台"的精简版，不含地方频道细节，
+    # 拿它统计会和实际订阅到的台数对不上。m3u 里 #EXTINF 末尾是台名、地址行才是源。
     names, entries = [], 0
-    for line in tv.read_text(encoding="utf-8", errors="replace").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "#genre#" in line:
-            continue
-        parts = line.rsplit(",", 1)
-        if len(parts) != 2:
-            continue
-        names.append(parts[0])
-        entries += 1
+    _from_m3u = False
+    _m3u = out / "tv.m3u"
+    if _m3u.exists():
+        _from_m3u = True
+        for line in _m3u.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if line.startswith("#EXTINF"):
+                names.append(line.split(",")[-1].strip())
+            elif line and not line.startswith("#"):
+                entries += 1
+    else:
+        for line in tv.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "#genre#" in line:
+                continue
+            parts = line.rsplit(",", 1)
+            if len(parts) != 2:
+                continue
+            names.append(parts[0])
+            entries += 1
 
     blob = " | ".join(names)
     cctv_have = sum(1 for i in list(range(1, 18)) + ["5+"]
@@ -666,6 +679,31 @@ def rebuild_from_outputs() -> None:
         "regions": regions,
         "region_channels": region_channels,
     }
+
+    # 地方频道（省市台）单独维护在 config/local_channels.m3u，成片时追加到主清单末尾。
+    # 首页原来只报主流程的央视/卫视台数，看上去像"只剩几十个台"，这里一并统计进去。
+    local_channels, local_entries = 0, 0
+    _lm = Path(__file__).resolve().parent.parent / "config" / "local_channels.m3u"
+    if _lm.exists():
+        try:
+            _names = set()
+            for _l in _lm.read_text(encoding="utf-8").splitlines():
+                if _l.startswith("#EXTINF"):
+                    _names.add(_l.split(",")[-1].strip())
+                elif _l.startswith("http"):
+                    local_entries += 1
+            local_channels = len(_names)
+        except Exception:
+            pass
+    s["local_channels"] = local_channels
+    s["local_entries"] = local_entries
+    if _from_m3u:
+        # 从 m3u 统计时台数/源数已经包含地方频道，不能再加一遍
+        s["total_channels"] = s["channels"]
+        s["total_entries"] = s["entries"]
+    else:
+        s["total_channels"] = s["channels"] + local_channels
+        s["total_entries"] = s["entries"] + local_entries
 
     ip_stats = out / "ip_stats.json"
     if ip_stats.exists():
@@ -762,6 +800,24 @@ def build_site(categorized: Dict[str, List[Dict]], maybe_cat: Dict[str, List[Dic
                             if int(ch.get("height") or 0) >= 2160),
     }
 
+    local_channels, local_entries = 0, 0
+    _lm = Path(__file__).resolve().parent.parent / "config" / "local_channels.m3u"
+    if _lm.exists():
+        try:
+            _lnames = set()
+            for _l in _lm.read_text(encoding="utf-8").splitlines():
+                if _l.startswith("#EXTINF"):
+                    _lnames.add(_l.split(",")[-1].strip())
+                elif _l.startswith("http"):
+                    local_entries += 1
+            local_channels = len(_lnames)
+        except Exception:
+            pass
+    s["local_channels"] = local_channels
+    s["local_entries"] = local_entries
+    s["total_channels"] = channels + local_channels
+    s["total_entries"] = entries + local_entries
+
     ip_stats = out / "ip_stats.json"
     if ip_stats.exists():
         try:
@@ -779,7 +835,7 @@ def build_site(categorized: Dict[str, List[Dict]], maybe_cat: Dict[str, List[Dic
     except Exception as e:
         logger.warning(f"根目录首页写入失败: {e}")
     (out / "index.html").write_text(out_page, encoding="utf-8")
-    logger.info(f"🖥️ 站点首页已生成：{channels} 台 / {entries} 源 / {regions} 个分省包")
+    logger.info(f"🖥️ 站点首页已生成：央视卫视 {channels} 台 + 地方 {s['local_channels']} 台 / 合计 {s['total_entries']} 源 / {regions} 个分省包")
     return s
 
 
