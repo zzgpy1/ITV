@@ -30,6 +30,10 @@ probe_direct: false          # true = 探活/测速/闸门走直连，代理只�
 
                              # 云端没配 IPTV_PROXY 时保持 false；配了代理又想测国内真机口径，就设 true
 
+proxy_trip_min_samples: 40   # 代理链路熔断：至少统计这么多条探测后才可能触发
+
+proxy_trip_ratio: 0.6        # 503/429/502/504 占比超过它，本轮自动切直连并清空主机失败表
+
 
 
 # ========== ffmpeg ==========
@@ -275,13 +279,13 @@ source_groups:
 
       - https://raw.githubusercontent.com/vbskycn/iptv/master/tv/iptv4.txt
 
-      - https://raw.githubusercontent.com/zilong7728/Collect-IPTV/main/best_sorted.m3u
+      - https://raw.githubusercontent.com/zzgpy1/Collect-IPTV/main/best_sorted.m3u
 
-      - https://raw.githubusercontent.com/vbskycn/iptv/master/tv/iptv4.txt
-
-      - https://raw.githubusercontent.com/kakaxi-1/IPTV/main/iptv.txt
+      - https://raw.githubusercontent.com/zzgpy1/ipv6-iptv/master/tv/iptv4.txt
 
       - https://raw.githubusercontent.com/kakaxi-1/IPTV/main/iptv.txt
+
+      - https://raw.githubusercontent.com/zzgpy1/iptv-pro/main/iptv.txt
 
   local:
 
