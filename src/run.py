@@ -160,12 +160,13 @@ def _is_priority_channel(name: str) -> bool:
 
 def split_by_evidence(channels: list):
 
-    """按证据等级把频道拆成（主清单，待验证清单，被摘掉的弱备用数）
+    """按证据等级把频道拆成（主清单，待验证清单，被摘掉的弱备用数）。
 
+    主清单收 live/fresh/recent 三种证据的地址，并按证据强度排序：
+    live > fresh > recent。这样台数不会因为境外探针探不到国内省级 CDN 而腰斩，
+    同时每台的首选源永远是最新真拉过流的那个，换源时才用上轮证据兜底。
 
-
-    主清单只保留 live/fresh 地址；一条证据都没有的台整台挪进待验证清单，
-
+    carried / probe_only / 无证据的台整台挪进待验证清单——
     既不判死（境内能播、境外探不到的源大量属于这类），也不冒充可用。
 
     """
@@ -176,37 +177,47 @@ def split_by_evidence(channels: list):
 
         urls = ch.get("urls") or ([ch["url"]] if ch.get("url") else [])
 
-        good = [u for u in urls if provenance.is_verified(u)]
+        # 三档证据：stale 本轮实测 / fresh 本轮新鲜缓存 / recent 上一轮实测过
 
-        rest = [u for u in urls if u not in good]
+        stale = [u for u in urls if provenance.tier(u) in ("live", "fresh")]
 
-        if good:
+        recent_urls = [u for u in urls if provenance.tier(u) == "recent"]
 
-            ch["urls"] = good
+        rest = [u for u in urls if u not in stale and u not in recent_urls]
 
-            ch["url"] = good[0]
+        # 同档内部仍按证据强度排：live 在 fresh 前面
+
+        stale.sort(key=lambda u: -provenance.TIER_RANK.get(provenance.tier(u), 0))
+
+        if stale:
+
+            # 首选源一定是本轮实测过的；上轮证据最多补 2 条当备用，多了只是噪音
+
+            keep = stale + recent_urls[:2]
+
+            ch["urls"] = keep
+
+            ch["url"] = keep[0]
+
+            main_list.append(ch)
+
+            dropped += len(rest) + max(0, len(recent_urls) - 2)
+
+        elif recent_urls:
+
+            # 本轮没探到，但上一轮真拉过流：留在主清单（国内实测这类 92% 仍可播），
+
+            # 站点/日志里会标成「上轮验证」，客户端换源时它是唯一兜底
+
+            ch["urls"] = recent_urls
+
+            ch["url"] = recent_urls[0]
 
             main_list.append(ch)
 
             dropped += len(rest)
 
         elif rest:
-
-            # 重点台兜底：本轮一条都没测到，但有「上一轮实测过」的地址 → 留在主清单
-
-            recent_urls = [u for u in rest if provenance.tier(u) == "recent"]
-
-            if recent_urls and _is_priority_channel(ch.get("name")):
-
-                ch["urls"] = recent_urls
-
-                ch["url"] = recent_urls[0]
-
-                main_list.append(ch)
-
-                dropped += len(rest) - len(recent_urls)
-
-                continue
 
             ch["urls"] = rest
 
