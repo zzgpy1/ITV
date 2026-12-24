@@ -28,7 +28,8 @@
       "http://124.165.251.82:85/tsfile/live/0005_1.m3u8?key=txiptv&playlive=1"
     ],
     "CCTV-5+": [
-      "http://183.129.255.66:8480/hls/6/index.m3u8"
+      "http://183.129.255.66:8480/hls/6/index.m3u8",
+      "http://111.230.238.223:1905/u/hukQA3yBfGka2ir5SWppdiN0/relay/ysp-cctv5p.m3u8"
     ],
     "CCTV-6": [
       "http://218.104.239.114:9901/tsfile/live/0006_1.m3u8?key=txiptv&playlive=1&authid=0",
@@ -80,10 +81,12 @@
       "http://124.165.251.82:85/tsfile/live/0015_1.m3u8?key=txiptv&playlive=1"
     ],
     "CCTV-16": [
-      "http://183.129.255.66:8480/hls/17/index.m3u8"
+      "http://183.129.255.66:8480/hls/17/index.m3u8",
+      "http://111.230.238.223:1905/u/hukQA3yBfGka2ir5SWppdiN0/relay/ysp-cctv16.m3u8"
     ],
     "CCTV-17": [
-      "http://183.129.255.66:8480/hls/18/index.m3u8"
+      "http://183.129.255.66:8480/hls/18/index.m3u8",
+      "http://111.230.238.223:1905/u/hukQA3yBfGka2ir5SWppdiN0/relay/ysp-cctv17.m3u8"
     ],
     "浙江卫视": [
       "http://218.104.239.114:9901/tsfile/live/0124_1.m3u8?key=txiptv&playlive=1&authid=0",
@@ -177,6 +180,21 @@
     ],
     "康巴卫视": [
       "http://110.185.237.164:8888/hls/30/index.m3u8"
+    ],
+    "西藏卫视": [
+      "http://111.230.238.223:1905/u/hukQA3yBfGka2ir5SWppdiN0/relay/xizang-satellite.m3u8"
+    ],
+    "西藏藏语": [
+      "http://111.230.238.223:1905/u/hukQA3yBfGka2ir5SWppdiN0/relay/xizang-tibetan.m3u8"
+    ],
+    "兵团卫视": [
+      "http://111.230.238.223:1905/u/hukQA3yBfGka2ir5SWppdiN0/956923145"
+    ],
+    "延边卫视": [
+      "http://111.230.238.223:1905/u/hukQA3yBfGka2ir5SWppdiN0/proxy/jlntv-yanbian.m3u8"
+    ],
+    "南方卫视": [
+      "http://120.198.95.220:9901/tsfile/live/1012_1.m3u8?key=txiptv&playlive=1&down=1"
     ]
   }
 }
