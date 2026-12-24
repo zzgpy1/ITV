@@ -1009,6 +1009,24 @@ async def main():
 
                                maybe_channels=maybe_list)
 
+    # ===== 地方频道清单：省市台单独成文件，同时追加到主清单末尾 =====
+    # 白名单只管央视/卫视的"一个台一条准地址"；省市台数量大、只能做到
+    # "有视频流且不是测试页"，所以单独成文件，订阅一个地址也能看到。
+    try:
+        _local = Path(__file__).resolve().parent.parent / "config" / "local_channels.m3u"
+        if _local.exists():
+            _txt = _local.read_text(encoding="utf-8")
+            _od = Path(config.output_dir)
+            _od.mkdir(parents=True, exist_ok=True)
+            (_od / "tv_local.m3u").write_text(_txt, encoding="utf-8")
+            _main = _od / "tv.m3u"
+            if _main.exists():
+                with _main.open("a", encoding="utf-8") as _f:
+                    _f.write("".join(l + "\n" for l in _txt.splitlines() if not l.startswith("#EXTM3U")))
+            logger.info("📺 地方频道清单已生成并并入主清单")
+    except Exception as e:
+        logger.warning(f"地方频道清单生成失败（不影响主清单）: {e}")
+
     # ===== 分省包体检：删掉运营商已关停的确定性死链 =====
     # 分省包里的地址是省网/城域网地址，跨网访问本来就不通，所以只删「连接被拒、
     # DNS 失败、404/410」这类确定性失效；502 与超时按跨网访问保留，避免误删本省能播的台。
