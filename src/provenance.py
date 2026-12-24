@@ -13,15 +13,20 @@
   fresh      速度缓存 ≤ probe_fresh_cache_hours 且本轮轻验通过
   live       本轮真的拉到数据/分片（含闸门真播）
 
-只有 live / fresh / recent 算「已验证」，可以进主清单 tv.m3u；
+只有 live / fresh 算「已验证」，可以进主清单 tv.m3u；
 其余进 tv_maybe.m3u（不判死，标明未验证，客户端自行试播）。
-recent 的定义很窄：上一轮上线过、且本轮没有被冻结（连续失败 ≥2），
-所以真死链不会靠它赖在主清单里，最多再挂一个调度周期。
+
+recent 曾经也能进主清单（"上一轮实测过、本轮没探到"）。2026-12-24 按用户反馈收紧：
+主清单 596 台里有 470 台是 recent，用户打开播放器大面积播不出来——
+"上一轮的位置"不是"这一轮能播"的证据。现在 recent 一律进 tv_maybe.m3u，
+主清单只放本轮真拉过流/新鲜缓存验过的地址，宁可台数少，也要点开就能播。
+
+想回退成原来的口径（台数优先），把 "recent" 加回 VERIFIED_TIERS 即可。
 """
 from typing import Dict
 
 TIER_RANK = {"unknown": 0, "carried": 1, "probe_only": 2, "recent": 3, "fresh": 4, "live": 5}
-VERIFIED_TIERS = ("live", "fresh", "recent")
+VERIFIED_TIERS = ("live", "fresh")
 
 _TIERS: Dict[str, str] = {}
 
