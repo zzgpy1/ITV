@@ -708,6 +708,16 @@ async def main():
 
     merged, maybe_list, dropped = split_by_evidence(merged)
 
+    # ===== 清晰度补盲：m3u8 主清单里的 RESOLUTION 是免费的清晰度信息 =====
+    # ffprobe 一轮只够覆盖一百来条，剩下的地址在 tv.m3u 里没有 width/height/fps，
+    # 换源时分不清 1080 和标清。这里只读每条地址的前 64KB 主清单，
+    # 把分辨率/帧率补上，并让同一频道内高清源排前面（解析不到的一律保持原序垫后）。
+    try:
+        from src.res_probe import annotate_resolutions
+        await annotate_resolutions(merged + maybe_list)
+    except Exception as e:
+        logger.warning(f"清晰度解析失败（不影响列表）: {e}")
+
     # 只统计「整台都没有本轮实测、纯靠上轮证据」的台，别把本轮真测过的算进去
 
     recent_channels = sum(
