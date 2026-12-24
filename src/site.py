@@ -116,6 +116,21 @@ def _render(base: str, s: dict, has_logs: bool) -> str:
     </div>
   </section>"""
 
+    q_sec = ""
+    if s.get("res_known"):
+        q_sec = f"""
+  <section class="sec">
+    <p class="eyebrow">清晰度</p>
+    <h2>按清晰度分档</h2>
+    <p class="lead">主清单里同一个台常常挂着标清和 1080P 两条源。这两份只保留实测到对应清晰度的频道，
+    适合只想要高清的大屏和盒子。清晰度取自流内的 RESOLUTION 与 ffprobe 探测，没探到的一律不进，宁缺不虚标。
+    本轮主清单有 {s.get("res_known", 0)} 台拿到分辨率，其中 1080P 及以上 {s.get("q1080_channels", 0)} 台、4K {s.get("q4k_channels", 0)} 台。</p>
+    <div class="grid c2">
+      {_card("1080P 及以上的频道，标清源已剔除", "高清播放列表", "1080P M3U", f"{base}{P}tv_1080p.m3u")}
+      {_card("只含实测到 4K 的频道", "4K 播放列表", "4K M3U", f"{base}{P}tv_4k.m3u")}
+    </div>
+  </section>"""
+
     maybe_sec = ""
     if s.get("maybe_channels"):
         maybe_sec = f"""
@@ -266,6 +281,7 @@ footer{{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
     </div>
   </section>
 {ip_sec}
+{q_sec}
 {maybe_sec}
 
   <section class="sec">
@@ -738,6 +754,12 @@ def build_site(categorized: Dict[str, List[Dict]], maybe_cat: Dict[str, List[Dic
         "recent_channels": int(REPORT.data.get("counters", {}).get("recent_channels") or 0),
         "regions": regions,
         "region_channels": region_channels,
+        "res_known": sum(1 for chs in categorized.values() for ch in chs
+                         if int(ch.get("height") or 0) > 0),
+        "q1080_channels": sum(1 for chs in categorized.values() for ch in chs
+                              if int(ch.get("height") or 0) >= 1080),
+        "q4k_channels": sum(1 for chs in categorized.values() for ch in chs
+                            if int(ch.get("height") or 0) >= 2160),
     }
 
     ip_stats = out / "ip_stats.json"
