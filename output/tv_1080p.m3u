@@ -1,6 +1,6 @@
 #EXTM3U x-tvg-url="https://itv.19860519.xyz/output/tv.xml.gz"
-# Generated: 2026-12-24T03:24:50.049601
-# Total channels: 40
+# Generated: 2026-12-24T03:38:02.134524
+# Total channels: 37
 # NOTE: 只列实测到 1080P 及以上的频道，按清晰度排序
 
 # ----- 📺央视频道 (3个频道) -----
@@ -22,46 +22,42 @@ http://ali-xwl.cztv.com/live/channel011080Plxw.m3u8
 http://167.88.62.43:64011/0.ts
 #EXTINF:-1 group-title="📡卫视频道" res="1920x1080" fps="25",翡翠台
 http://128.14.206.166/pull-f5.flive.douyincdn.com/live/jade.flv
+#EXTINF:-1 group-title="📡卫视频道" res="1920x1080" fps="25",翡翠台
+https://cdn3.indevs.in/stream/live/hlt/
 
 # ----- ☘️江苏频道 (1个频道) -----
 #EXTINF:-1 group-title="☘️江苏频道" res="1920x1080" fps="25",苏州社会经济
 https://live-auth.51kandianshi.com/szgd/csztv2.m3u8
 
-# ----- ☘️浙江频道 (13个频道) -----
+# ----- ☘️浙江频道 (9个频道) -----
 #EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",浙江教科影院
 http://ali-m-l.cztv.com/channels/lantian/channel004/1080p.m3u8?zzhed
 #EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",浙江公共新闻
 http://ali-m-l.cztv.com/channels/lantian/channel007/1080p.m3u8
-#EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="50",诸暨新闻综合
-http://l.cztvcloud.com/channels/lantian/SXzhuji3/720p.m3u8
+#EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",上虞新闻综合
+http://l.cztvcloud.com/channels/lantian/SXshangyu1/720p.m3u8?zzhed
+#EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",上虞新闻综合
+http://l.cztvcloud.com/channels/lantian/SXshangyu1/720p.m3u8?cWlkPSZzPTg3OWMwYmMyZDMzYTFhZGY3NDQxMjgyYTg1MmUzNTY0JmVzPTE3MDY2Nzc4NzMmdXVpZD0yMjdiY2MzNGNiNGY0MThlYjRiY2IxYzcwNmZjODNkMS02NzQ3NDY2NyZ2PTImYXM9MCZjZG5leF9pZD10eF9waG9uZV9saXZl
+#EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",新昌生活
+http://l.cztvcloud.com/channels/lantian/SXxinchang2/720p.m3u8
 #EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",象山综合
 http://play-sh13.quklive.com/live/1702360350551252.m3u8?auth_key=2037107484-800189c57a5a44d3b823b60cf84f6756-0-a6f6828a62d5c167cff5e68735fa0d39
 #EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",象山综合
 http://l.cztvcloud.com/channels/lantian/SXxiangshan1/720p.m3u8
-#EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",余姚综合
-http://l.cztvcloud.com/channels/lantian/SXyuyao1/720p.m3u8?cWlkPSZzPTg3OWMwYmMyZDMzYTFhZGY3NDQxMjgyYTg1MmUzNTY0JmVzPTE3MDY2Nzc4NzMmdXVpZD0yMjdiY2MzNGNiNGY0MThlYjRiY2IxYzcwNmZjODNkMS02NzQ3NDY2NyZ2PTImYXM9MCZjZG5leF9pZD10eF9waG9uZV9saXZl
-#EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",余姚综合
-http://l.cztvcloud.com/channels/lantian/SXyuyao1/720p.m3u8?%E5%85%B3%E6%B3%A8%E5%BE%AE%E4%BF%A1%E5%85%AC%E4%BC%97%E5%8F%B7[%E6%99%B4%E5%9B%AD]
-#EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",余姚新闻综合
-http://l.cztvcloud.com/channels/lantian/SXyuyao1/720p.m3u8?cWlkPSZzPTg3OWMwYmMyZDMzYTFhZGY3NDQxMjgyYTg1MmUzNTY0JmVzPTE3MDY2Nzc4NzMmdXVpZD0yMjdiY2MzNGNiNGY0MThlYjRiY2IxYzcwNmZjODNkMS02NzQ3NDY2NyZ2PTImYXM9MCZjZG5leF9pZD10eF9waG9uZV9saXZl
-#EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",余姚新闻综合
-http://l.cztvcloud.com/channels/lantian/SXyuyao1/720p.m3u8
-#EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",苍南新闻综合
-http://l.cztvcloud.com/channels/lantian/SXcangnan1/720p.m3u8
 #EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",龙泉新闻综合
 http://l.cztvcloud.com/channels/lantian/SXlongquan1/720p.m3u8
 #EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",龙泉新闻综合
 http://l.cztvcloud.com/channels/lantian/SXlongquan1/720p.m3u8?zzhed"
-#EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",青田电视台
-http://l.cztvcloud.com/channels/lantian/SXqingtian1/720p.m3u8
-#EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",遂昌综合频道
-http://l.cztvcloud.com/channels/lantian/SXsuichang1/720p.m3u8
-#EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",松阳综合
-http://l.cztvcloud.com/channels/lantian/SXsongyang1/720p.m3u8?zzhed?
-#EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",浙江遂昌
-http://l.cztvcloud.com/channels/lantian/SXsuichang1/720p.m3u8
+#EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",庆元综合
+http://l.cztvcloud.com/channels/lantian/SXqingyuan1/720p.m3u8?fbl=
+#EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",庆元综合
+http://l.cztvcloud.com/channels/lantian/SXqingyuan1/720p.m3u8
+#EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",庆元综合
+http://l.cztvcloud.com/channels/lantian/SXqingyuan1/720p.m3u8?zzhed?
 #EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",浙江遂昌
 http://l.cztvcloud.com/channels/lantian/SXsuichang1/720p.m3u8?%E5%85%B3%E6%B3%A8%E5%BE%AE%E4%BF%A1%E5%85%AC%E4%BC%97%E5%8F%B7[%E6%99%B4%E5%9B%AD]
+#EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",浙江遂昌
+http://l.cztvcloud.com/channels/lantian/SXsuichang1/720p.m3u8
 #EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",象山新闻综合
 http://play-sh13.quklive.com/live/1702360350551252.m3u8?auth_key=2037107484-800189c57a5a44d3b823b60cf84f6756-0-a6f6828a62d5c167cff5e68735fa0d39
 #EXTINF:-1 group-title="☘️浙江频道" res="1920x1080" fps="25",象山新闻综合
@@ -104,10 +100,14 @@ http://play.kankanlive.com/live/1656487214793905.m3u8
 http://167.88.62.43:64013/0.ts
 
 # ----- ☘️吉林频道 (2个频道) -----
-#EXTINF:-1 group-title="☘️吉林频道" res="1920x1080" fps="25",延边朝鲜语综合
-http://srs.iyb983.cn/video/ybtv1/index.m3u8
 #EXTINF:-1 tvg-id="63" group-title="☘️吉林频道" res="1920x1080" fps="25",延边卫视
 http://l.cztvcloud.com/channels/lantian/SXxinchang2/720p.m3u8
+#EXTINF:-1 group-title="☘️吉林频道" res="1920x1080" fps="25",延边朝鲜语综合
+http://srs.iyb983.cn/video/ybtv1/index.m3u8
+
+# ----- ☘️河南频道 (1个频道) -----
+#EXTINF:-1 group-title="☘️河南频道" res="1920x1080" fps="25",河南都市
+http://123.207.224.130:123/henan/henan.php?id=hnds
 
 # ----- 🌊港·澳·台 (3个频道) -----
 #EXTINF:-1 group-title="🌊港·澳·台" res="1920x1080" fps="25",ViuTV
