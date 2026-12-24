@@ -133,6 +133,31 @@ def _is_local_or_multicast(url: str) -> bool:
 
 
 
+def _is_priority_channel(name: str) -> bool:
+
+    """重点台：央视 / 上星卫视 / 港澳台主力台。
+
+    这类台的源是各省运营商 IPTV 的固定地址，寿命长、死得慢；
+    而且云端 runner 在境外，探国内主流源经常直接超时探不到。
+    如果对它们也一刀切「只认本轮实测」，结果就是 TV 清单里连 CCTV-1、
+    湖南卫视都没有——台数少了是小事，主力台缺位用户根本不认。
+    所以只对重点台放宽到「上一轮实测过」的证据，地方台/其他台维持严格。
+
+    """
+    n = (name or "").strip()
+
+    if not n:
+
+        return False
+
+    if n.upper().startswith(("CCTV", "CGTN", "CETV")) or n.startswith("中国教育"):
+
+        return True
+
+    return any(w in n for w in ("卫视", "凤凰", "翡翠", "明珠", "TVB", "ViuTV",
+                                "HOY", "澳视", "莲花", "澳亚"))
+
+
 def split_by_evidence(channels: list):
 
     """按证据等级把频道拆成（主清单，待验证清单，被摘掉的弱备用数）
@@ -166,6 +191,22 @@ def split_by_evidence(channels: list):
             dropped += len(rest)
 
         elif rest:
+
+            # 重点台兜底：本轮一条都没测到，但有「上一轮实测过」的地址 → 留在主清单
+
+            recent_urls = [u for u in rest if provenance.tier(u) == "recent"]
+
+            if recent_urls and _is_priority_channel(ch.get("name")):
+
+                ch["urls"] = recent_urls
+
+                ch["url"] = recent_urls[0]
+
+                main_list.append(ch)
+
+                dropped += len(rest) - len(recent_urls)
+
+                continue
 
             ch["urls"] = rest
 
