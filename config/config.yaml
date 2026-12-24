@@ -202,6 +202,27 @@ fixed_optimization_threshold: 200
 
 
 
+# ========== 节目单 EPG ==========
+# 从公共 XMLTV 源聚合，只保留本列表里有的台、未来 48 小时的节目，
+# 生成 output/tv.xml.gz，并在 tv.m3u 头写 x-tvg-url，播放器订阅后就有节目单。
+# 源按顺序尝试，第一个能用的就用；全部失败只记日志，不影响出包。
+epg_enable: true
+epg_sources:
+  - https://epg.51zmt.top:8000/e.xml
+  - https://live.fanmingming.com/e.xml
+  - https://epg.pw/xmltv/epg_CN.xml
+epg_hours: 48                # 只保留未来多少小时的节目
+epg_timeout: 90              # 单源下载超时（秒）
+epg_reuse_minutes: 30        # 同一次运行里重复调用时直接复用，不重复下载
+epg_url_base: ""             # 留空自动按仓库 CNAME 推导；自建静态服务可填站点根地址
+
+# ========== 结果通知 ==========
+# 一轮跑完推一条摘要（台数 / 央视卫视覆盖缺口 / 较上轮变化 / 耗时）。
+# 支持飞书、企业微信、钉钉机器人 webhook，或 Bark；按域名自动识别，不用选类型。
+# 留空即完全静默，不产生任何通知请求。
+notify_enable: false
+notify_url: ""
+
 # ========== 订阅源 ==========
 
 subscribe_file: config/subscribe.txt
