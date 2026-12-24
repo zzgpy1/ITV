@@ -42,6 +42,23 @@ CONCURRENCY = 40
 MAX_PER_CHANNEL = 3
 MAX_CAND = 6
 
+# 短时效签名地址：streamid/livekey/jsbt 这类参数几小时就换一次，
+# 今天实测通、明天点开就是 503 unauthorized。实测里 live.264788.xyz 这种
+# 一批 36 条地址一小时内集体失效，把种子台数看着很多、点开一大半播不了。
+# 处理原则：稳定地址优先且占满名额；某台只有签名源时才留 1 条兜底。
+SIGNED_RE = re.compile(
+    r"(streamid=|livekey=|expires?=|expiretime=|token=|auth=|sign=|signature="
+    r"|wssecret|wstime|jsbt=|jsbk=|md5=|/status/|\?t=\d|&t=\d{9}|&e=\d{9})",
+    re.I,
+)
+
+
+def stable_first(urls):
+    """稳定性排序：不带时效签名的地址排前面，签名地址沉底。"""
+    stable = [u for u in urls if not SIGNED_RE.search(u)]
+    signed = [u for u in urls if SIGNED_RE.search(u)]
+    return stable + signed
+
 
 def find_token() -> str:
     tok = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
@@ -136,14 +153,26 @@ async def build(candidates):
     jobs = []
     async with aiohttp.ClientSession(connector=conn) as s:
         for name, urls in candidates.items():
-            for u in urls[:MAX_CAND]:
+            for u in stable_first(urls)[:MAX_CAND]:
                 jobs.append((name, asyncio.ensure_future(probe(s, sem, u))))
         good = {}
         for name, fut in jobs:
             r = await fut
             if r and r not in good.setdefault(name, []):
                 good[name].append(r)
-    return {k: v[:MAX_PER_CHANNEL] for k, v in good.items() if v}
+    picked, only_signed = {}, 0
+    for k, v in good.items():
+        stable = [u for u in v if not SIGNED_RE.search(u)]
+        signed = [u for u in v if SIGNED_RE.search(u)]
+        pick = stable[:MAX_PER_CHANNEL]
+        if not pick and signed:
+            pick = signed[:1]
+            only_signed += 1
+        if pick:
+            picked[k] = pick
+    if only_signed:
+        print(f"   其中 {only_signed} 台只剩短时效签名源，各留 1 条兜底（过几小时可能失效）")
+    return picked
 
 
 def main():
