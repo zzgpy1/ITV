@@ -1036,6 +1036,26 @@ async def main():
     except Exception as e:
         logger.warning(f"分省包体检失败（不影响主清单）: {e}")
 
+    # ===== 成品收敛：多源 → 一台一条，来源与顺序按用户实测口径钉死 =====
+    # 首页与订阅都指向 tv.m3u，所以收敛必须落在这一层，另发旁挂文件用户吃不到。
+    try:
+        from pathlib import Path as _Path
+        from src.finalize import finalize_single_source
+
+        _cfg = _Path(__file__).resolve().parent.parent / "config"
+        _fin = finalize_single_source(config.output_dir, str(_cfg))
+        logger.info(f"🎯 成品收敛: {_fin['total']} 台 / {_fin['entries']} 条"
+                    f"（央视 {_fin['cctv']} + 卫视 {_fin['satellite']} + 地方 {_fin['local']}）")
+        try:
+            from src.site import rebuild_from_outputs
+
+            rebuild_from_outputs()
+            logger.info("🏠 首页统计已按成品清单重算")
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"首页重算失败（不影响清单）: {e}")
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"成品收敛失败（保留多源清单）: {e}")
+
     logger.info("✅ 最终输出已生成")
 
     # 一轮跑完推一条摘要（没配 notify_url 就完全静默）
