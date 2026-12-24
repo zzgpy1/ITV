@@ -291,6 +291,11 @@ class Generator:
             self._generate_ip_split(categorized, output_dir, raw_channels)
         except Exception as e:
             logger.warning(f"IPv4/IPv6 拆分失败: {e}")
+        # 3c) 按清晰度再拆两份：1080P+ / 4K
+        try:
+            self._generate_quality_splits(categorized, output_dir)
+        except Exception as e:
+            logger.warning(f"清晰度分档失败: {e}")
         # 清理历史遗留的多余产物，避免旧文件一直被提交
         for legacy in ("tv_multi.m3u", "channels.json", "tv_lite.m3u", "tv_epg.m3u"):
             p = output_dir / legacy
@@ -777,6 +782,36 @@ class Generator:
         self._atomic_write_text(path, "".join(buf))
         self.entries = max(self.entries, entries)
         logger.info(f"✅ M3U 已生成: {path}（{total} 个频道 / {entries} 条可用源）")
+
+    def _generate_quality_splits(self, categorized, output_dir):
+        """按清晰度另出两份清单：1080P 及以上 / 4K。
+
+        主清单里一个台往往挂着标清和 1080 两条源，有人只想看高清。
+        清晰度来自 HLS 主清单的 RESOLUTION 与 ffprobe，没解析到的不进这两份，
+        宁可缺也不冒充。
+        """
+        def pick(min_h):
+            sub = {}
+            for cat, chs in categorized.items():
+                keep = [c for c in chs if int(c.get("height") or 0) >= min_h]
+                if keep:
+                    sub[cat] = keep
+            return sub
+
+        for fname, min_h, note in (
+            ("tv_1080p.m3u", 1080, "只列实测到 1080P 及以上的频道，按清晰度排序"),
+            ("tv_4k.m3u", 2160, "只列实测到 4K 的频道"),
+        ):
+            path = output_dir / fname
+            sub = pick(min_h)
+            if not sub:
+                try:
+                    if path.exists():
+                        path.unlink()
+                except Exception:
+                    pass
+                continue
+            self._generate_m3u(sub, path, note=note)
 
     def _generate_txt(self, categorized, path):
         total = sum(len(v) for v in categorized.values())
