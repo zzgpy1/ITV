@@ -36,6 +36,12 @@ except Exception:
 REPO = "zzgpy1/ITV"
 SITE = "https://itv.19860519.xyz/output/"
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from src.live_check import filter_live  # noqa: E402
+
+# 直播性复检：隔 6 秒再拉一次 playlist，比较 MEDIA-SEQUENCE / 分片列表
+LIVE_WAIT = 6.0
+LIVE_TIMEOUT = 10.0
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"}
 TIMEOUT = 8
 CONCURRENCY = 40
@@ -87,9 +93,22 @@ def http_get(url: str, timeout: int = 40, token: str = "") -> bytes:
 
 
 def via_cdn(u: str) -> str:
-    """raw.githubusercontent 本机常被重置，转 jsdelivr。"""
-    m = re.match(r"https://raw\.githubusercontent\.com/([^/]+)/([^/]+)/([^/]+)/(.+)", u)
-    return f"https://cdn.jsdelivr.net/gh/{m.group(1)}/{m.group(2)}@{m.group(3)}/{m.group(4)}" if m else u
+    """raw.githubusercontent 本机常被重置，转 jsdelivr。
+
+    subscribe.txt 里有三种写法，都要吃得住，否则分支名会被当成路径：
+        /user/repo/main/path
+        /user/repo/master/path
+        /user/repo/refs/heads/main/path
+    """
+    m = re.match(r"https?://raw\.githubusercontent\.com/([^/]+)/([^/]+)/(.+)", u)
+    if not m:
+        return u
+    user, repo, rest = m.groups()
+    rest = re.sub(r"^refs/heads/", "", rest)
+    if "/" not in rest:
+        return u
+    branch, path = rest.split("/", 1)
+    return f"https://cdn.jsdelivr.net/gh/{user}/{repo}@{branch}/{path}"
 
 
 def parse_playlist(text: str):
@@ -231,6 +250,27 @@ def main():
 
     if len(good) < 100:
         raise SystemExit(f"可用台数只有 {len(good)}，明显异常，放弃写入（避免把种子弄坏）")
+
+    # ④' 直播性复检：能拉到流 ≠ 是直播。
+    # 回放录像带 ENDLIST、聚合站的假活流序列十几秒不动，这两类都能骗过可达性探测，
+    # 进种子后表现就是"点开转圈 / 播到一半停了 / 内容是春晚录像"。
+    print(f"④' 直播性复检（每条隔 {LIVE_WAIT}s 复查序列，判定回放与假活流）")
+    all_urls = [u for v in good.values() for u in v]
+    live = set(asyncio.run(filter_live(all_urls, wait=LIVE_WAIT,
+                                       timeout=LIVE_TIMEOUT, concurrency=CONCURRENCY)))
+    dead_urls = total - len(live)
+    trimmed = {}
+    for k, v in good.items():
+        keep = [u for u in v if u in live]
+        if keep:
+            trimmed[k] = keep
+    gone = len(good) - len(trimmed)
+    good = trimmed
+    total = sum(len(v) for v in good.values())
+    print(f"   剔除非直播地址 {dead_urls} 条，整台剔除 {gone} 台 → 剩 {len(good)} 台 / {total} 条")
+
+    if len(good) < 100:
+        raise SystemExit(f"直播性复检后只剩 {len(good)} 台，明显异常，放弃写入")
 
     stamp = dt.datetime.now().astimezone().isoformat(timespec="seconds")
     lines = ["#EXTM3U", f"# Generated: {stamp}",
