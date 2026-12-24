@@ -1,123 +1,119 @@
 # 这是接口黑名单列表，符合关键字的接口将被拦截，一个关键字一行
 # This is the interface blacklist list, the interface matching the keyword will be blocked, one keyword line
-/audio/
-# ===== 广告与追踪域名 =====
-doubleclick
-googlead
-googlesyndication
-doubleclick.net
-googleadservices.com
-googlesyndication.com
-google-analytics.com
-googletagmanager.com
-googleads.g.doubleclick.net
-adservice.google.com
-pagead2.googlesyndication.com
-amazon-adsystem.com
-criteo.com
-taboola.com
-outbrain.com
-scorecardresearch.com
-moatads.com
-openx.net
-pubmatic.com
-adnxs.com
-adsrvr.org
-adzerk.net
-casalemedia.com
-contextweb.com
-mathtag.com
-rubiconproject.com
-rhythmone.com
-sharethrough.com
-spotx.tv
-lijit.com
-smartadserver.com
-tidaltv.com
-undertone.com
-yieldmo.com
-yieldmanager.com
-zync.com
-adform.net
-adyoulike.com
-appnexus.com
-bidswitch.net
-bluekai.com
-brightcove.com
-chartbeat.com
-comscore.com
-demdex.net
-everesttech.net
-exelator.com
-eyeota.net
-flashtalking.com
-gestalt.gg
-gravity.com
-indexexchange.com
-innovid.com
-intentiq.com
-krux.com
-lotame.com
-media.net
-neustar.biz
-optimizely.com
-owneriq.com
-quantummetric.com
-quantserve.com
-radiumone.com
-rambler.ru
-revcontent.com
-revjet.com
-rfihub.com
-saleforce.com
-sharpspring.com
-sizmek.com
-sojern.com
-specificmedia.com
-stackadapt.com
-steelhouse.com
-stickyadstv.com
-tapad.com
-thetrade desk.com
-tremorhub.com
-turn.com
-tynt.com
-vindicosuite.com
-voicefive.com
-waze.com
-webpower.com
-yieldlab.com
-zemanta.com
+#
+# 规则口径（与 src/blacklist_filter.py 一致）：
+#   · 含正则元字符（. * ? + [ ] ( ) { } \ ）的行按正则匹配
+#   · 其余按「不区分大小写的子串」匹配
+#   · 匹配对象是频道的「源地址」，不是频道名
+# 因此短串（test / demo / media.net / turn.com 之类）必须写成带 \. 的域名式或限定边界的
+# 正则，否则会把 latest、contest、xxmedia.net 这类正常地址一起封掉。
+
+# ===== 广告与追踪域名（全部限定域名后缀，杜绝子串误伤）=====
+(^|[./])doubleclick\.net([/:?]|$)
+(^|[./])googleadservices\.com([/:?]|$)
+(^|[./])googlesyndication\.com([/:?]|$)
+(^|[./])google-analytics\.com([/:?]|$)
+(^|[./])googletagmanager\.com([/:?]|$)
+(^|[./])adservice\.google\.com([/:?]|$)
+(^|[./])amazon-adsystem\.com([/:?]|$)
+(^|[./])criteo\.com([/:?]|$)
+(^|[./])taboola\.com([/:?]|$)
+(^|[./])outbrain\.com([/:?]|$)
+(^|[./])scorecardresearch\.com([/:?]|$)
+(^|[./])moatads\.com([/:?]|$)
+(^|[./])openx\.net([/:?]|$)
+(^|[./])pubmatic\.com([/:?]|$)
+(^|[./])adnxs\.com([/:?]|$)
+(^|[./])adsrvr\.org([/:?]|$)
+(^|[./])adzerk\.net([/:?]|$)
+(^|[./])casalemedia\.com([/:?]|$)
+(^|[./])contextweb\.com([/:?]|$)
+(^|[./])mathtag\.com([/:?]|$)
+(^|[./])rubiconproject\.com([/:?]|$)
+(^|[./])rhythmone\.com([/:?]|$)
+(^|[./])sharethrough\.com([/:?]|$)
+(^|[./])spotx\.tv([/:?]|$)
+(^|[./])lijit\.com([/:?]|$)
+(^|[./])smartadserver\.com([/:?]|$)
+(^|[./])tidaltv\.com([/:?]|$)
+(^|[./])undertone\.com([/:?]|$)
+(^|[./])yieldmo\.com([/:?]|$)
+(^|[./])yieldmanager\.com([/:?]|$)
+(^|[./])zync\.com([/:?]|$)
+(^|[./])adform\.net([/:?]|$)
+(^|[./])adyoulike\.com([/:?]|$)
+(^|[./])appnexus\.com([/:?]|$)
+(^|[./])bidswitch\.net([/:?]|$)
+(^|[./])bluekai\.com([/:?]|$)
+(^|[./])chartbeat\.com([/:?]|$)
+(^|[./])comscore\.com([/:?]|$)
+(^|[./])demdex\.net([/:?]|$)
+(^|[./])everesttech\.net([/:?]|$)
+(^|[./])exelator\.com([/:?]|$)
+(^|[./])eyeota\.net([/:?]|$)
+(^|[./])flashtalking\.com([/:?]|$)
+(^|[./])gravity\.com([/:?]|$)
+(^|[./])indexexchange\.com([/:?]|$)
+(^|[./])innovid\.com([/:?]|$)
+(^|[./])intentiq\.com([/:?]|$)
+(^|[./])krux\.com([/:?]|$)
+(^|[./])lotame\.com([/:?]|$)
+(^|[./])media\.net([/:?]|$)
+(^|[./])neustar\.biz([/:?]|$)
+(^|[./])optimizely\.com([/:?]|$)
+(^|[./])owneriq\.com([/:?]|$)
+(^|[./])quantummetric\.com([/:?]|$)
+(^|[./])quantserve\.com([/:?]|$)
+(^|[./])radiumone\.com([/:?]|$)
+(^|[./])revcontent\.com([/:?]|$)
+(^|[./])revjet\.com([/:?]|$)
+(^|[./])rfihub\.com([/:?]|$)
+(^|[./])salesforce\.com([/:?]|$)
+(^|[./])sharpspring\.com([/:?]|$)
+(^|[./])sizmek\.com([/:?]|$)
+(^|[./])sojern\.com([/:?]|$)
+(^|[./])specificmedia\.com([/:?]|$)
+(^|[./])stackadapt\.com([/:?]|$)
+(^|[./])steelhouse\.com([/:?]|$)
+(^|[./])stickyadstv\.com([/:?]|$)
+(^|[./])tapad\.com([/:?]|$)
+(^|[./])thetradedesk\.com([/:?]|$)
+(^|[./])tremorhub\.com([/:?]|$)
+(^|[./])turn\.com([/:?]|$)
+(^|[./])tynt\.com([/:?]|$)
+(^|[./])vindicosuite\.com([/:?]|$)
+(^|[./])voicefive\.com([/:?]|$)
+(^|[./])webpower\.com([/:?]|$)
+(^|[./])yieldlab\.com([/:?]|$)
+(^|[./])zemanta\.com([/:?]|$)
 
 # ===== 已知含广告/不可靠的代理源 =====
-bxtv.3a.ink
-freetv.fun
-freetv.top
-epg.pw
-php.jdshipin.com
-cdn9.163189.xyz
-cdn6.163189.xyz
-cdn3.163189.xyz
+(^|[./])bxtv\.3a\.ink([/:?]|$)
+(^|[./])freetv\.fun([/:?]|$)
+(^|[./])freetv\.top([/:?]|$)
 adserver
-ad.m3u8
+(^|[./])ad\.m3u8([/:?]|$)
+# 已移除（误杀正常台，体检日期 2026-12-24）：
+#   php.jdshipin.com — 该站承载凤凰卫视/凤凰资讯/澳门卫视等正常台
+#   epg.pw          — 会封掉托管在 epg.pw 上的正常直播流（如 Bloomberg Asia）
+#   cdn3/cdn6/cdn9.163189.xyz — 同站 cdn5 正在成品里播 CCTV，只封部分子域自相矛盾
+# 若确认要整站封禁 163189，请改成：163189\.xyz
 
-# ===== 内网/本地/测试地址 =====
-localhost
-127\.0\.0\.1
-192\.168\.
-10\.0\.
-172\.16\.
-test
-example
-demo
-example.com/ad/
+# ===== 内网/本地/测试地址（只匹配主机起始位，避免路径里恰好出现 10.0. 之类）=====
+://localhost
+://127\.0\.0\.1
+://192\.168\.
+://10\.0\.
+://172\.16\.
+(^|[/.])test([/.]|$)
+(^|[/.])demo([/.]|$)
+://example\.com
 
 # ===== URL 路径关键词 =====
 /audio/
 /blackout/
 /blank/
 /static/
-/noise/
 /ad/
 /ads/
 /sponsor/
@@ -130,21 +126,12 @@ example.com/ad/
 /track/
 
 # ===== 无效文件扩展名 =====
-.mp3$
-.ogg$
-.wav$
-.swf$
-.jpg$
-.jpeg$
-.png$
-.gif$
-.html$
-.htm$
-.php$
-.css$
-.js$
+# 只封真正的静态文件。以前写成 .php$ / .js$，中间的点没转义，等于「任意字符 + php 结尾」，
+# 把 8.138.7.223/tv/jsws4k.php、shtv.php?id=xjs 这类正常源一起封了。
+# php / js 是后端直出流的常用后缀，不能封；flv 是有效流格式，也不能封。
+\.(jpe?g|png|gif|bmp|webp|ico|css|html?|swf)(\?|$)
 
-# ===== 无效内容关键词（检测到即丢弃） =====
+# ===== 无效内容关键词（匹配对象是 URL，不是返回内容；中文短语实际不会命中，留作人工排查参照）=====
 请勿滥用
 该资源暂不可用
 access denied
@@ -156,11 +143,13 @@ forbidden
 正在维护
 noise
 
-# ===== 点播/歌曲库接口：整站是单曲点播，不是直播频道 =====
-45.192.97.170
+# ===== 点播/歌曲库接口 =====
+# 已移除 45.192.97.170：体检发现该 IP 同时承载「华视新闻」「民视综艺台」等正常台，
+# 整站封禁会把正常频道一起砍掉。若确认点播库占比更高，请按具体路径细化后再加，
+# 例如 45\.192\.97\.170:8880/vod/
 
-# ===== 直播平台转播（虎牙/斗鱼直播间的剧集循环，不是电视频道） =====
-ottiptv.cc
-metshop.top
+# ===== 直播平台转播（虎牙/斗鱼直播间的剧集循环，不是电视频道）=====
+(^|[./])ottiptv\.cc([/:?]|$)
+(^|[./])metshop\.top([/:?]|$)
 /huya/
 /douyu/
