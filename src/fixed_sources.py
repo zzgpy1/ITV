@@ -32,7 +32,6 @@ for _i in (1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17):
     _merge(f"CCTV-{_i}", [
         f"http://173.208.212.130:8181/720p/cctv{_i}.m3u8",
         f"http://173.208.234.146/live/cctv{_i}.m3u8",
-        f"http://cdn5.163189.xyz/163189/cctv{_i}",
     ])
 
 # 2026-12-19 再补：107.150.60.122 的 hd 档（与已在用的 cctv6hd / cctv8hd 同源），
@@ -45,13 +44,10 @@ _merge("CCTV-8K", ["http://107.150.60.122/live/cctv8k.m3u8"])
 # CCTV-5+ / 4K / 8K：同一 CDN 上另有清晰度档位
 _merge("CCTV-5+", [
     "http://173.208.212.130:8181/720p/cctv5p.m3u8",
-    "http://cdn5.163189.xyz/163189/cctv5p",
 ])
 _merge("CCTV-4K", [
     "http://173.208.212.130:8181/1080p/cctv4k.m3u8",
-    "http://cdn5.163189.xyz/163189/cctv4k",
 ])
 _merge("CCTV-8K", [
     "http://173.208.212.130:8181/1080p/cctv8k.m3u8",
-    "http://cdn5.163189.xyz/163189/cctv8k",
 ])
