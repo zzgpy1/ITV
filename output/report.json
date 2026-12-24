@@ -1,111 +1,111 @@
 {
- "generated_at": "2026-12-24 11:14:59",
+ "generated_at": "2026-12-24 11:29:35",
  "stages": [
   {
    "stage": "采集",
-   "t": "11:15:01",
+   "t": "11:29:38",
    "subscribe_sources": 16,
    "raw_rows": 16,
    "channels": 12557
   },
   {
    "stage": "预过滤",
-   "t": "11:15:01",
+   "t": "11:29:39",
    "extra_candidates": 103,
    "before": 12660,
    "after": 12021
   },
   {
    "stage": "测速",
-   "t": "11:21:20",
+   "t": "11:36:17",
    "unique_urls": 1456,
-   "ok": 232,
-   "fail": 1225,
+   "ok": 239,
+   "fail": 1218,
    "unaccounted": 0,
    "frozen_skipped": 10401,
-   "retest": 1147,
+   "retest": 1143,
    "channels_in": 1635,
-   "channels_out": 241,
+   "channels_out": 248,
    "proxy_rescued": 0,
    "force_direct": false
   },
   {
    "stage": "ffmpeg",
-   "t": "11:21:28",
-   "before": 241,
-   "after": 241
+   "t": "11:36:30",
+   "before": 248,
+   "after": 248
   },
   {
    "stage": "流畅度闸门",
-   "t": "11:22:37",
-   "candidates_probed": 241,
-   "candidates_passed": 221,
+   "t": "11:37:25",
+   "candidates_probed": 248,
+   "candidates_passed": 242,
    "fallback": 0,
-   "channels_total": 217,
-   "channels_covered": 204,
-   "median_kbps": 1376
+   "channels_total": 220,
+   "channels_covered": 217,
+   "median_kbps": 1552
   },
   {
    "stage": "合并",
-   "t": "11:22:37",
-   "channels": 199
+   "t": "11:37:25",
+   "channels": 215
   },
   {
    "stage": "黑名单",
-   "t": "11:22:37",
-   "before": 199,
-   "after": 88
+   "t": "11:37:25",
+   "before": 215,
+   "after": 99
   },
   {
    "stage": "沿用上一轮",
-   "t": "11:22:37",
-   "before": 88,
-   "after": 959
+   "t": "11:37:25",
+   "before": 99,
+   "after": 960
   },
   {
    "stage": "历史种子",
-   "t": "11:22:37",
-   "added": 139,
+   "t": "11:37:25",
+   "added": 138,
    "channels": 1098
   },
   {
    "stage": "内网/组播过滤",
-   "t": "11:22:37",
+   "t": "11:37:25",
    "before": 1057,
    "after": 1047
   },
   {
    "stage": "源分级分流",
-   "t": "11:23:45",
-   "main": 1057,
+   "t": "11:38:55",
+   "main": 966,
    "maybe": 0,
    "weak_backup_removed": 2,
-   "recent": 955
+   "recent": 874
   }
  ],
  "counters": {
   "subscribe_sources": 16,
   "frozen_skipped": 10401,
-  "revived": 1147,
+  "revived": 1143,
   "frozen_total": 10476,
   "probe_pool": 1456,
-  "recent_urls": 1047,
-  "main_channels": 1057,
+  "recent_urls": 1046,
+  "main_channels": 966,
   "maybe_channels": 0,
-  "recent_channels": 955,
-  "updated": "2026-12-24 11:24:03",
-  "channels": 957,
-  "entries": 1168,
-  "cctv": 18,
-  "satellite": 31,
+  "recent_channels": 874,
+  "updated": "2026-12-24 11:39:17",
+  "channels": 914,
+  "entries": 1066,
+  "cctv": 8,
+  "satellite": 26,
   "sat_total": 32,
   "regions": 28,
   "region_channels": 1985,
-  "res_known": 89,
-  "q1080_channels": 44,
+  "res_known": 92,
+  "q1080_channels": 43,
   "q4k_channels": 1,
-  "ipv4_channels": 957,
-  "ipv4_entries": 1166,
+  "ipv4_channels": 914,
+  "ipv4_entries": 1065,
   "ipv6_channels": 113,
   "ipv6_entries": 113,
   "ipv6_verified": false,
@@ -113,26 +113,25 @@
  },
  "notes": [],
  "probe_reasons": {
-  "seg_no_data": 261,
-  "not_stream": 72,
-  "seg_exc_TypeError": 1,
-  "hls_segment": 164,
-  "ctype_application/x-shockw": 5,
-  "exc_probe": 151,
-  "seg_small": 438,
-  "seg_slow": 76,
-  "seg_no_ref": 5,
+  "seg_small": 410,
+  "hls_segment": 154,
+  "seg_no_data": 258,
   "http_403": 23,
-  "http_502": 5,
-  "http_404": 3,
-  "ctype_text/html": 4,
-  "skip_dead_host": 6,
+  "not_stream": 72,
+  "exc_probe": 158,
+  "seg_slow": 104,
   "invalid_content": 8,
-  "http_504": 1,
+  "ctype_text/html": 4,
+  "http_502": 8,
+  "seg_no_ref": 5,
+  "empty_body": 1,
+  "http_404": 3,
+  "skip_dead_host": 3,
+  "ctype_application/x-shockw": 5,
   "http_400": 2
  },
  "provenance": {
-  "fresh": 8,
-  "live": 3
+  "live": 2,
+  "fresh": 10
  }
 }
