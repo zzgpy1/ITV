@@ -641,17 +641,6 @@ GATE_PRIORITY_FALLBACK = bool(config.get("gate_priority_fallback", True))
 # 只认真正的重点台：以前带「电视」会把大量地方台算进来，闸门补测与兜底都多花钱
 PRIORITY_CHANNEL_RE = re.compile(r'cctv|央视|cgtn|cetv|卫视', re.IGNORECASE)
 GATE_READ_LIMIT = int(config.get("gate_read_bytes", 1572864))   # 单段最多读多少，够量吞吐就停
-# 卫视频道单独一套吞吐下限：卫视基本都是 1080p，按地方台的低阈值放过去，
-# 表现就是「能出画面、隔几秒缓冲一次」。央视已经实测流畅，不跟着抬阈值。
-GATE_SAT_MIN_KBPS = float(config.get("gate_satellite_min_kbps", 260))
-# 地方频道全候选都没过闸门时是否保留最优一条（排在最后，标 slow），
-# 避免云端探不到运营商城域网就把台整台砍掉
-GATE_LOCAL_FALLBACK = bool(config.get("gate_local_fallback", True))
-
-
-def _min_kbps_for(name: str) -> float:
-    """这台用哪档吞吐下限：卫视单独一档，其余用全局档。"""
-    return GATE_SAT_MIN_KBPS if "卫视" in (name or "") else GATE_MIN_KBPS
 
 
 def _pick_variant(text: str, base_url: str) -> str:
@@ -778,11 +767,6 @@ async def apply_playback_gate(channels: list) -> list:
     async def run(ch, sess):
         async with sem:
             r = await _probe_playback(sess, ch["url"])
-        if r:
-            # 闸门阈值按台别取：卫视要求更高吞吐，地方台沿用全局档
-            r = dict(r)
-            r["ok"] = (r["kbps"] >= _min_kbps_for(ch.get("name"))
-                       and r["ttfb_ms"] <= GATE_MAX_TTFB_MS)
         if r and r["ok"]:
             ch["kbps"] = r["kbps"]
             ch["ttfb_ms"] = r["ttfb_ms"]
@@ -840,39 +824,13 @@ async def apply_playback_gate(channels: list) -> list:
         if rescued:
             logger.info(f"🎬 重点台兜底: {rescued} 个央视/卫视无源过闸门，保留排名第一的地址作备用")
 
-    # 地方频道兜底：云端探不到运营商城域网，不等于用户家里拉不动。
-    # 整台一条都没过闸门时保留一条（优先历史吞吐最高的），标 slow，
-    # 既不丢台（台数骤减用户明确不接受），也不让它冒充流畅源。
-    if GATE_LOCAL_FALLBACK:
-        winners = {c.get("name") for c in passed}
-        local_rescued = 0
-        for name, items in groups.items():
-            if name in winners or PRIORITY_CHANNEL_RE.search(name or ""):
-                continue
-            ordered = [c for c in _rank(items) if (c.get("kbps") or c.get("segment_kbps"))]
-            if not ordered:
-                ordered = _rank(items)
-            if not ordered:
-                continue
-            ch = ordered[0]
-            ch["fallback"] = True
-            ch["smooth"] = False
-            ch["slow"] = True
-            passed.append(ch)
-            local_rescued += 1
-        if local_rescued:
-            logger.info(f"🎬 地方频道兜底: {local_rescued} 个台无源过闸门，各保留一条（标 slow，排最后）")
-
-    # 同台有多条时按实测吞吐降序：第一条决定用户点开后会不会立刻转圈
-    passed.sort(key=lambda c: (1 if c.get("fallback") else 0, -(c.get("kbps") or 0)))
-
     smooth_n = sum(1 for c in passed if not c.get("fallback"))
     probed_candidates = len(picked) + len(retry)
     smooth_names = {c.get("name") for c in passed if not c.get("fallback")}
     all_names = set(groups.keys())
     # 分母分开写：候选通过率 ≠ 频道覆盖率。以前只报一个 965/2036，会被误读成「频道只过了 47%」
     logger.info(f"🎬 流畅度闸门: 候选 {smooth_n}/{probed_candidates} 通过"
-                f"（卫视≥{GATE_SAT_MIN_KBPS:.0f}KB/s、其他≥{GATE_MIN_KBPS:.0f}KB/s，首字节≤{GATE_MAX_TTFB_MS}ms，连拉{GATE_SEGMENTS}段）"
+                f"（≥{GATE_MIN_KBPS:.0f}KB/s，首字节≤{GATE_MAX_TTFB_MS}ms，连拉{GATE_SEGMENTS}段）"
                 f"，备用兜底 {len(passed) - smooth_n} 个")
     logger.info(f"🎬 频道覆盖: {len(smooth_names)}/{len(all_names)} 个频道至少有一条源过闸门")
     kbps = sorted((c.get("kbps") or 0) for c in passed if not c.get("fallback"))
