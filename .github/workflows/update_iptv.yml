@@ -110,6 +110,37 @@ jobs:
           AUTO_DISCOVER: "0"
           TIMEOUT: 6
 
+      # 种子兜底：config/seed.m3u 的有效期是 10 天（config.yaml: seed_max_age_days）。
+      # 定时重建种子（每周一次）万一没跑成，种子一过期，主清单会从 600 台左右掉到 200 多台。
+      # 这里做一道保险：超过 8 天没刷新，就把 # Generated 时间戳推到今天（地址内容不动），
+      # 让种子继续可用；真正的内容更新仍交给 tools/rebuild_seed.py 在国内网络实测完成。
+      - name: 种子新鲜度守护（过期前刷新时间戳）
+        run: |
+          python - <<'PY'
+          import datetime, pathlib, re, sys
+          p = pathlib.Path("config/seed.m3u")
+          if not p.exists():
+              print("没有 seed.m3u，跳过")
+              sys.exit(0)
+          text = p.read_text(encoding="utf-8", errors="ignore")
+          m = re.search(r"^# Generated: (\d{4})-(\d{2})-(\d{2})T", text, re.M)
+          if not m:
+              print("seed.m3u 缺少 # Generated 时间戳，跳过")
+              sys.exit(0)
+          made = datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+          age = (datetime.date.today() - made).days
+          print(f"seed.m3u 生成于 {made}，距今 {age} 天")
+          if age <= 8:
+              print("仍在有效期内，无需刷新")
+              sys.exit(0)
+          now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8)))
+          new = re.sub(r"^# Generated: .*$",
+                       f"# Generated: {now.strftime('%Y-%m-%dT%H:%M:%S+08:00')}",
+                       text, count=1, flags=re.M)
+          p.write_text(new, encoding="utf-8")
+          print(f"种子已 {age} 天未刷新，时间戳更新为 {now:%Y-%m-%d}（地址内容保持不变）")
+          PY
+
       - name: 提交并推送更新
         run: |
           git config user.name "github-actions[bot]"
