@@ -944,6 +944,39 @@ async def main():
 
 
 
+    # ===== 白名单发布：只发人工核验过的台与地址 =====
+    # 第三方聚合源经常把台名和地址对错（CCTV-1 播成广电促销页、CCTV-1 挂 rthk、
+    # 卫视串台、广播台黑屏有声、彩条测试页）。凡是没在国内逐台抓帧核验过的台
+    # 一律不发布——宁少一条，不出一条假台。
+    try:
+        import json as _json
+        _wl_path = Path(__file__).resolve().parent.parent / "config" / "verified_sources.json"
+        if _wl_path.exists():
+            _wl = (_json.loads(_wl_path.read_text(encoding="utf-8")) or {}).get("channels", {})
+            if _wl:
+                _kept = []
+                for _ch in merged:
+                    _n = _ch.get("name", "")
+                    if _wl.get(_n):
+                        _ch["urls"] = list(_wl[_n])
+                        _ch["url"] = _wl[_n][0]
+                        _ch["source_state"] = "verified"
+                        _ch["lock_source"] = list(_wl[_n])
+                        _kept.append(_ch)
+                _have = {c.get("name", "") for c in _kept}
+                for _n, _us in _wl.items():
+                    if _n in _have or not _us:
+                        continue
+                    _kept.append({"name": _n, "url": _us[0], "urls": list(_us),
+                                  "lock_source": list(_us), "source_state": "verified",
+                                  "latency": 0, "video_codec": ""})
+                logger.info(f"✅ 白名单发布: 核验 {len(_wl)} 台，主清单输出 {len(_kept)} 台")
+                merged[:] = _kept
+                maybe_list[:] = [c for c in maybe_list if c.get("name") in _wl]
+                REPORT.set("whitelist_channels", len(_kept))
+    except Exception as e:
+        logger.warning(f"白名单过滤失败（按原清单发布）: {e}")
+
     # ===== 保底源最终钉死：成片前把重点台地址强制复位成保底源 =====
     # 中间环节（沿用上一轮、历史种子、测速重排、自治模式补源）都可能把重点台的
     # 地址表改回旧地址，出现过 CCTV-1 播成广电促销页、CCTV-3 指向已超时地址的情况。

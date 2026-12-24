@@ -152,7 +152,7 @@ gate_read_bytes: 1048576    # 单段只读到 1MB 就够算吞吐了，省带宽
 
 # 云端测不通，但对应省份+宽带的用户能播。按 省-运营商 分桶单独输出到 output/by-region/
 
-regional_enable: true
+regional_enable: false
 
 regional_min_channels: 3    # 一个分桶不足这么多个频道就不生成文件，免得满是空壳
 
