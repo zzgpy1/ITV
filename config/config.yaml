@@ -18,6 +18,12 @@ http_timeout: 10
 
 probe_timeout: 14            # ffprobe 探测超时（秒），慢源/低码率台多给点时间
 
+probe_http_ok: true          # 只回了 200 的地址也要过一遍 ffprobe，否则永远没有分辨率
+probe_http_ok_timeout: 8     # 这类地址只为拿清晰度，不必像深度验证那样等 14 秒（探不到不丢台）
+
+res_probe_concurrency: 16    # HLS 主清单清晰度解析并发（只读每条地址前 64KB，一轮约 15 秒）
+res_probe_timeout: 6
+
 min_segment_kbps: 90         # 单分片吞吐初筛下限（KB/s，90 ≈ 0.7Mbps，720p 低码率也过）
 
 host_dead_threshold: 30      # 同一主机连续失败多少次，本轮直接跳过该主机其余地址（原来 6 太激进，一台 CDN 挂了会把该主机上所有央视/卫视一起判死）
