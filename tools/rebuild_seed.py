@@ -47,6 +47,13 @@ def find_token() -> str:
     tok = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if tok:
         return tok.strip()
+    # 云主机上把 token 放这里（chmod 600），定时任务直接可用
+    for cand in (pathlib.Path.home() / ".config" / "itv" / "token",
+                 pathlib.Path.home() / ".itv_gh_token"):
+        if cand.exists():
+            t = cand.read_text(encoding="utf-8", errors="ignore").strip()
+            if t.startswith("github_pat_") or t.startswith("ghp_"):
+                return t
     for base in (pathlib.Path.home() / "Desktop" / "ITV-main",
                  pathlib.Path(r"C:\Users\17338\Desktop\ITV-main")):
         if not base.exists():
@@ -57,7 +64,8 @@ def find_token() -> str:
                     m = re.search(r'"(github_pat_[^"]+)"', line)
                     if m:
                         return m.group(1)
-    raise SystemExit("找不到 GitHub token：请设置环境变量 GITHUB_TOKEN，或保留桌面 ITV-main/gh_*.py")
+    raise SystemExit("找不到 GitHub token：设置环境变量 GITHUB_TOKEN，"
+                     "或放到 ~/.config/itv/token，或保留桌面 ITV-main/gh_*.py")
 
 
 def http_get(url: str, timeout: int = 40, token: str = "") -> bytes:
