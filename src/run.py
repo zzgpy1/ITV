@@ -301,9 +301,18 @@ def _merge_priority(channels: list, priority: dict) -> int:
 
             ch["url"] = merged[0]
 
+            # 锁源：这批台只认国内实测地址。
+            # 之前的"置顶"只是把国内源排在前面，海外自建转播源仍留在同一台的地址表里，
+            # 生成器按分辨率重排后（海外源常带 720p 标记、国内源解析不出分辨率）
+            # 排在后面的国内源被挤掉，成品里 CCTV-1 又变回 173.208.212.130 的单条转播。
+            # 转播站常把购物台/影视轮播挂在央视台名下，台名对不上内容就是这么来的。
+            ch["lock_source"] = list(urls)
+
         else:
 
-            channels.append({"name": name, "url": urls[0], "urls": urls})
+            channels.append({"name": name, "url": urls[0], "urls": urls,
+
+                             "lock_source": list(urls)})
 
             added += 1
 
@@ -862,6 +871,20 @@ async def main():
         await annotate_resolutions(merged + maybe_list)
     except Exception as e:
         logger.warning(f"清晰度解析失败（不影响列表）: {e}")
+
+    # ===== 锁源复核：重点台的地址表在清晰度重排后复位成国内实测源 =====
+    # annotate_resolutions 会"让高清源排前面"，海外转播源带 RESOLUTION、国内源解析不出，
+    # 一重排国内源就被挤到末尾。这里把它们重新顶回第一位，并剔掉非保底地址。
+    locked = 0
+    for ch in merged:
+        lock = ch.get("lock_source")
+        if not lock:
+            continue
+        ch["urls"] = list(lock)
+        ch["url"] = lock[0]
+        locked += 1
+    if locked:
+        logger.info(f"🔒 锁源复核: {locked} 个重点台只保留国内实测地址（不再掺海外转播源）")
 
     # 只统计「整台都没有本轮实测、纯靠上轮证据」的台，别把本轮真测过的算进去
 
