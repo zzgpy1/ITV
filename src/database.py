@@ -95,9 +95,18 @@ class DatabaseCache:
                 valid INTEGER,
                 video_codec TEXT,
                 has_video INTEGER,
+                width INTEGER DEFAULT 0,
+                height INTEGER DEFAULT 0,
+                fps REAL DEFAULT 0,
                 updated_at TIMESTAMP
             )
         ''')
+        # 老库补列：分辨率/帧率是后加的，用 ALTER 补，重复执行会被 except 吞掉
+        for col, decl in (("width", "INTEGER DEFAULT 0"), ("height", "INTEGER DEFAULT 0"), ("fps", "REAL DEFAULT 0")):
+            try:
+                await self._conn.execute(f'ALTER TABLE ffprobe_cache ADD COLUMN {col} {decl}')
+            except Exception:
+                pass
         # 失败计数单独存一张表：解冻会删 frozen_sources 行，计数不能跟着丢
         await self._conn.execute('''
             CREATE TABLE IF NOT EXISTS url_failures (
@@ -835,22 +844,29 @@ class DatabaseCache:
     # ------- FFprobe缓存 -------
     async def get_cached_probe_result(self, url: str) -> Optional[Dict]:
         try:
-            cursor = await self._conn.execute('SELECT valid, video_codec, has_video, updated_at FROM ffprobe_cache WHERE url = ?', (url,))
+            cursor = await self._conn.execute(
+                'SELECT valid, video_codec, has_video, width, height, fps, updated_at FROM ffprobe_cache WHERE url = ?', (url,))
             row = await cursor.fetchone()
             if row:
                 # 通过的结果按 ffprobe_cache_hours 复用；失败的结果只缓存很短时间（默认 60 分钟），
                 # 否则一次网络抖动就会让这个源 7 天内不再被验证，永久从输出里消失。
                 hours = (config.ffprobe_cache_hours if row[0]
                          else int(config.get("ffprobe_negative_cache_minutes", 60)) / 60.0)
-                if datetime.now() - datetime.fromisoformat(row[3]) < timedelta(hours=hours):
-                    return {"valid": bool(row[0]), "video_codec": row[1], "has_video": bool(row[2])}
+                if datetime.now() - datetime.fromisoformat(row[6]) < timedelta(hours=hours):
+                    return {"valid": bool(row[0]), "video_codec": row[1], "has_video": bool(row[2]),
+                            "width": int(row[3] or 0), "height": int(row[4] or 0), "fps": float(row[5] or 0)}
         except: pass
         return None
 
     async def save_probe_result(self, url: str, result: dict):
         try:
-            await self._conn.execute('INSERT OR REPLACE INTO ffprobe_cache (url, valid, video_codec, has_video, updated_at) VALUES (?,?,?,?,?)',
-                                     (url, 1 if result.get("valid") else 0, result.get("video_codec",""), 1 if result.get("has_video") else 0, datetime.now().isoformat()))
+            await self._conn.execute(
+                'INSERT OR REPLACE INTO ffprobe_cache (url, valid, video_codec, has_video, width, height, fps, updated_at) '
+                'VALUES (?,?,?,?,?,?,?,?)',
+                (url, 1 if result.get("valid") else 0, result.get("video_codec", ""),
+                 1 if result.get("has_video") else 0,
+                 int(result.get("width") or 0), int(result.get("height") or 0),
+                 float(result.get("fps") or 0), datetime.now().isoformat()))
             await self._conn.commit()
         except: pass
 
