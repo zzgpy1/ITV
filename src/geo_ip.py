@@ -32,6 +32,12 @@ _CHUNK = 100          # 免费接口单次最多 100 个 IP
 _MIN_INTERVAL = 1.6   # 45 次/分钟，留点余量
 _RESOLVE_TIMEOUT = 3.0
 
+# 域名必须用「国内 DNS」解析成 IP 再判归属。
+# 云端 runner 在境外，本地递归解析会把芒果 TV、百视通这类全国 CDN 解析到
+# 美国/新加坡节点（实测 湖南卫视 hlsal-ldvt.qing.mgtv.com → US），
+# 结果把真·国内台整台误杀。改走阿里 DoH（返回的是国内节点）再判。
+_DOH_API = "https://dns.alidns.com/resolve"
+
 
 def _is_ip(host: str) -> bool:
     try:
@@ -92,17 +98,44 @@ class GeoResolver:
         if todo:
             loop = asyncio.get_running_loop()
 
-            async def one(h: str):
+            async def local_dns(h: str):
                 try:
                     info = await asyncio.wait_for(
                         loop.getaddrinfo(h, None, type=0), timeout=_RESOLVE_TIMEOUT)
                     for item in info:
                         ip = item[4][0]
                         if ipaddress.ip_address(ip).version == 4:
-                            return h, ip
-                    return h, info[0][4][0] if info else None
+                            return ip
+                    return info[0][4][0] if info else None
                 except Exception:  # noqa: BLE001
-                    return h, None
+                    return None
+
+            try:
+                from src.http_client import HttpClient
+                session = HttpClient.get_direct_session()
+            except Exception:  # noqa: BLE001
+                session = None
+
+            sem = asyncio.Semaphore(8)
+
+            async def one(h: str):
+                # 先用国内 DoH 拿国内节点，失败再退回本地解析（宁可判未知放行）
+                if session is not None:
+                    async with sem:
+                        try:
+                            async with session.get(_DOH_API, params={"name": h, "type": "A"},
+                                                   timeout=_RESOLVE_TIMEOUT + 3) as r:
+                                if r.status == 200:
+                                    data = await r.json(content_type=None)
+                                    for ans in (data or {}).get("Answer", []) or []:
+                                        if ans.get("type") != 1:
+                                            continue
+                                        ip = str(ans.get("data", "")).strip()
+                                        if ip and ipaddress.ip_address(ip).version == 4:
+                                            return h, ip
+                        except Exception:  # noqa: BLE001
+                            pass
+                return h, await local_dns(h)
 
             for h, ip in await asyncio.gather(*[one(h) for h in todo]):
                 if ip:
