@@ -38,3 +38,6 @@ data/*.db-shm
 output/_dryrun/
 output/**/*.tmp
 
+
+# 源主机归属地缓存（每轮自动生成，不入库）
+data/geo_cache.json

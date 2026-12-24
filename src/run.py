@@ -886,6 +886,16 @@ async def main():
     if locked:
         logger.info(f"🔒 锁源复核: {locked} 个重点台只保留国内实测地址（不再掺海外转播源）")
 
+    # ===== 重点台质量闸门：境外机房不收 + 内容必须是真直播 =====
+    # 探测、ffmpeg、流畅度三道老关都拦不住两类源：美国机房的转载站（m3u8 合法、
+    # 序列也推进，内容是购物广告/影视轮播），以及 HTTP 200 但正文只有一句地域
+    # 限制提示的假源。央视被播成卖货台就是这两个口子进来的，所以成片前再补一道。
+    try:
+        from src.quality_gate import gate_priority_channels
+        merged = await gate_priority_channels(merged, is_priority=_is_priority_channel)
+    except Exception as e:
+        logger.warning(f"重点台质量闸门失败（不影响列表）: {e}")
+
     # 只统计「整台都没有本轮实测、纯靠上轮证据」的台，别把本轮真测过的算进去
 
     recent_channels = sum(
@@ -937,6 +947,15 @@ async def main():
     gen = generate_outputs_from_demo(merged, demo_order, raw_channels=list(channels_dict.values()),
 
                                maybe_channels=maybe_list)
+
+    # ===== 分省包体检：删掉运营商已关停的确定性死链 =====
+    # 分省包里的地址是省网/城域网地址，跨网访问本来就不通，所以只删「连接被拒、
+    # DNS 失败、404/410」这类确定性失效；502 与超时按跨网访问保留，避免误删本省能播的台。
+    try:
+        from src.regional_health import prune_region_outputs
+        await prune_region_outputs()
+    except Exception as e:
+        logger.warning(f"分省包体检失败（不影响主清单）: {e}")
 
     logger.info("✅ 最终输出已生成")
 

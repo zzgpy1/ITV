@@ -40,6 +40,20 @@ def _first_variant(text: str, base: str) -> str | None:
     return None
 
 
+def _looks_like_text(txt: str) -> bool:
+    """短、几乎全是可打印字符 → 是提示页，不是流。
+
+    有些转载站/地域限制网关会回 HTTP 200，正文只有一句
+    "this content is not available in your area, thanks."，
+    前面所有闸门都判它「能播」，点开却是黑屏加一行字。
+    """
+    if not txt:
+        return False
+    sample = txt[:512]
+    printable = sum(1 for c in sample if c.isprintable() or c in "\r\n\t")
+    return printable / max(1, len(sample)) > 0.95
+
+
 async def _get(session, url, timeout=10):
     async with session.get(url, timeout=timeout) as r:
         body = await r.read()
@@ -56,6 +70,8 @@ async def judge(session, url: str, wait: float = 6.0, timeout: float = 10.0):
         if not head.startswith("#EXTM3U"):
             if head.startswith("<"):
                 return False, "错误页"
+            if len(txt) < 512 and _looks_like_text(txt):
+                return False, "文本提示页"
             # 直连 TS / FLV：没有 playlist 语义，交给 ffmpeg 那一层去判，
             # 这里不否决，避免把正常的裸流误杀
             return True, "非HLS裸流"

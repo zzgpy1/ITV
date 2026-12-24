@@ -341,3 +341,25 @@ local_province: ""
 
 
 
+
+# ===== 重点台质量闸门 =====
+# 老的三道关（可达性探测 / ffmpeg 解码 / 流畅度闸门）拦不住两类源：
+#   1. 美国机房（Nocix、WholeSale Internet、GTHost）上的转载站：m3u8 合法、
+#      MEDIA-SEQUENCE 也推进，打开却是购物广告、影视轮播、往期录像；
+#   2. HTTP 200 但正文只有一句 "this content is not available in your area" 的假源。
+# 两道闸只作用于重点台（央视/卫视/港澳台），地方台与分省包不参与，
+# 避免把依赖省网 CDN 的台一刀切砍掉。
+priority_quality_gate: true        # 总开关
+priority_domestic_only: true       # 重点台只留境内主机（按 IP 归属判定；未知归属放行，不误杀）
+priority_live_check: true          # 重点台内容真伪（ENDLIST/VOD/文本提示页/序列不推进 → 剔除）
+priority_live_top_per_channel: 2   # 每个重点台最多判几条候选（只判本轮实测过、且非国内保底源）
+priority_live_max: 150             # 一轮最多判多少条（每条要等一个分片周期，别放太大）
+priority_live_concurrency: 16
+priority_live_wait: 6              # 复检间隔基数（秒），实际取 max(它, 分片时长+3)
+
+# ===== 分省包体检 =====
+# 只删「连接被拒 / DNS 失败 / 404 / 410」这类确定性失效；
+# 502/503 与超时按「跨网访问被运营商网关挡回」保留，避免误删本省能播的台。
+regional_health_check: true
+regional_health_concurrency: 24
+regional_health_max: 2500          # 一轮最多探多少条分省主地址（≈ 分省台数）
