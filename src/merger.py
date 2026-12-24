@@ -85,19 +85,36 @@ def get_cctv_standard_name(name: str) -> str:
     return None
 
 
+def _res_class(channel: dict) -> int:
+    """清晰度档位：1080p=3 / 720p=2 / 标清=1 / 未知=0，用于同一台的多个源排序"""
+    try:
+        h = int(channel.get("height") or 0)
+    except Exception:
+        h = 0
+    if h >= 1080:
+        return 3
+    if h >= 720:
+        return 2
+    if h >= 480:
+        return 1
+    return 0
+
+
 def get_channel_quality_score(channel: dict) -> tuple:
     if channel.get("is_fixed"):
-        return (0, 0, 0, 0, 0)
+        return (0, 0, 0, 0, 0, 0)
     priority = int(channel.get("source_priority", 5))
     codec = channel.get("video_codec", "").lower()
     codec_priority = 1 if codec == "h264" else 2 if codec in ["hevc", "h265"] else 3
     lat = channel.get("latency", 9999)
     latency = int(lat) if isinstance(lat, (int, float)) else 9999   # DB/沿用来源可能给 None
+    # 清晰度排吞吐之前：流畅度闸门已经保证吞吐够播，同一台里当然先给高清的那条
+    res_priority = -_res_class(channel)
     # 闸门测出来的吞吐优先于延迟：吞吐低就会卡，延迟高只是开头等一下
     kbps = float(channel.get("kbps") or 0)
     url = channel.get("url", "").lower()
     url_bonus = 0 if ".m3u8" in url else 1 if ".ts" in url else 2
-    return (priority, codec_priority, -kbps, latency, url_bonus)
+    return (priority, codec_priority, res_priority, -kbps, latency, url_bonus)
 
 
 def merge_channels_by_name(valid_channels: list, fixed_sources: dict = None,
@@ -138,6 +155,9 @@ def merge_channels_by_name(valid_channels: list, fixed_sources: dict = None,
             "url": primary["url"],
             "latency": primary.get("latency", 9999),
             "video_codec": primary.get("video_codec", ""),
+            "width": int(primary.get("width") or 0),
+            "height": int(primary.get("height") or 0),
+            "fps": float(primary.get("fps") or 0),
             "group_title": primary.get("group_title", ""),
             "id": primary.get("tvg_id", ""),
             "logo": logo.get_logo_url(norm) if not primary.get("tvg_logo") else primary.get("tvg_logo"),
