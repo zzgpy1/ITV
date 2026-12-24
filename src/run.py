@@ -944,6 +944,34 @@ async def main():
 
 
 
+    # ===== 保底源最终钉死：成片前把重点台地址强制复位成保底源 =====
+    # 中间环节（沿用上一轮、历史种子、测速重排、自治模式补源）都可能把重点台的
+    # 地址表改回旧地址，出现过 CCTV-1 播成广电促销页、CCTV-3 指向已超时地址的情况。
+    # 这里最后再钉一次：同名台只留保底源，其余重复台一并清掉。
+    try:
+        pri_map = {}
+        for _ch in merged:
+            _lock = _ch.get("lock_source")
+            if _lock:
+                pri_map.setdefault(_ch.get("name", ""), list(_lock))
+        if pri_map:
+            seen = set()
+            pinned = []
+            for _ch in merged:
+                _n = _ch.get("name", "")
+                if _n in pri_map:
+                    if _n in seen:
+                        continue
+                    seen.add(_n)
+                    _ch["urls"] = list(pri_map[_n])
+                    _ch["url"] = pri_map[_n][0]
+                    _ch["source_state"] = "priority_locked"
+                pinned.append(_ch)
+            merged[:] = pinned
+            logger.info(f"📌 保底源钉死: {len(seen)} 个重点台成片前复位")
+    except Exception as e:
+        logger.warning(f"保底源钉死失败（不影响列表）: {e}")
+
     gen = generate_outputs_from_demo(merged, demo_order, raw_channels=list(channels_dict.values()),
 
                                maybe_channels=maybe_list)
