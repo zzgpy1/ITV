@@ -115,17 +115,17 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
     <h1>更新结果</h1>
     <p>复制在线订阅地址，或预览并下载本次生成的文件。</p>
     <div class="stats">
-      <div class="stat"><b>239</b><span>频道</span></div>
-      <div class="stat"><b>434</b><span>可用源</span></div>
+      <div class="stat"><b>598</b><span>频道</span></div>
+      <div class="stat"><b>860</b><span>可用源</span></div>
       <div class="stat"><b>28</b><span>分省包</span></div>
-      <div class="stat"><b>2026-12-24 04:55</b><span>生成时间</span></div>
+      <div class="stat"><b>2026-12-24 05:04</b><span>生成时间</span></div>
     </div>
   </section>
 
   <section class="sec">
     <p class="eyebrow">结果</p>
     <h2>完整结果</h2>
-    <p class="lead">云端实测通过的完整列表，测通的地址排在最前，每台可带多条备用源；央视 18/18、卫视 30/32。 其中 49 台本轮云端未探通，凭上一轮实测记录保留（标注「上轮验证」），下一次调度会重新实测。</p>
+    <p class="lead">云端实测通过的完整列表，测通的地址排在最前，每台可带多条备用源；央视 18/18、卫视 32/32。 其中 443 台本轮云端未探通，凭上一轮实测记录保留（标注「上轮验证」），下一次调度会重新实测。</p>
     <div class="grid c2">
       
       <article class="card">
@@ -165,7 +165,7 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
         </header>
         <p class="hint">IPv4 地址专用，家用宽带 / 4G 通用</p>
         <div class="addr"><code>../output/tv_ipv4.m3u</code></div>
-        <p class="detail">239 台 / 433 条源（云端整合）</p>
+        <p class="detail">598 台 / 859 条源（云端整合）</p>
         <div class="acts"><button class="btn ghost" data-copy="../output/tv_ipv4.m3u">复制链接</button><button class="btn" data-preview="../output/tv_ipv4.m3u" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/tv_ipv4.m3u" data-title="IPv4 播放列表">预览内容</button><a class="btn primary" href="../output/tv_ipv4.m3u" download>下载文件</a></div>
       </article>
       
@@ -176,7 +176,7 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
         </header>
         <p class="hint">IPv4 地址文本列表，影视仓 / DIYP 用</p>
         <div class="addr"><code>../output/tv_ipv4.txt</code></div>
-        <p class="detail">239 台 / 433 条源</p>
+        <p class="detail">598 台 / 859 条源</p>
         <div class="acts"><button class="btn ghost" data-copy="../output/tv_ipv4.txt">复制链接</button><button class="btn" data-preview="../output/tv_ipv4.txt" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/tv_ipv4.txt" data-title="IPv4 文本列表">预览内容</button><a class="btn primary" href="../output/tv_ipv4.txt" download>下载文件</a></div>
       </article>
     </div>
@@ -187,7 +187,7 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
     <h2>按清晰度分档</h2>
     <p class="lead">主清单里同一个台常常挂着标清和 1080P 两条源。这两份只保留实测到对应清晰度的频道，
     适合只想要高清的大屏和盒子。清晰度取自流内的 RESOLUTION 与 ffprobe 探测，没探到的一律不进，宁缺不虚标。
-    本轮主清单有 100 台拿到分辨率，其中 1080P 及以上 53 台、4K 0 台。</p>
+    本轮主清单有 120 台拿到分辨率，其中 1080P 及以上 59 台、4K 0 台。</p>
     <div class="grid c2">
       
       <article class="card">
@@ -214,36 +214,6 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
     </div>
   </section>
 
-  <section class="sec">
-    <p class="eyebrow">待验证</p>
-    <h2>本轮没测到证据的频道</h2>
-    <p class="lead">这些台本轮既没测到、也没有上一轮记录托底（地址刚出现、或上一轮就没上线）。也可能是境外节点探不到、但在国内能播的省级源。
-    所以既不判死，也不冒充可用：单独成表，能播才算，播不了请回主列表。</p>
-    <div class="grid c2">
-      
-      <article class="card">
-        <header class="card-hd">
-          <h3>待验证播放列表</h3>
-          <span class="badge">待验证 M3U</span>
-        </header>
-        <p class="hint">未实测，请自行试播；客户端不支持时忽略即可</p>
-        <div class="addr"><code>../output/tv_maybe.m3u</code></div>
-        <p class="detail">7 台（不进主清单）</p>
-        <div class="acts"><button class="btn ghost" data-copy="../output/tv_maybe.m3u">复制链接</button><button class="btn" data-preview="../output/tv_maybe.m3u" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/tv_maybe.m3u" data-title="待验证播放列表">预览内容</button><a class="btn primary" href="../output/tv_maybe.m3u" download>下载文件</a></div>
-      </article>
-      
-      <article class="card">
-        <header class="card-hd">
-          <h3>待验证文本列表</h3>
-          <span class="badge">待验证 TXT</span>
-        </header>
-        <p class="hint">同上，一行一台的文本格式</p>
-        <div class="addr"><code>../output/tv_maybe.txt</code></div>
-        <p class="detail">7 台</p>
-        <div class="acts"><button class="btn ghost" data-copy="../output/tv_maybe.txt">复制链接</button><button class="btn" data-preview="../output/tv_maybe.txt" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/tv_maybe.txt" data-title="待验证文本列表">预览内容</button><a class="btn primary" href="../output/tv_maybe.txt" download>下载文件</a></div>
-      </article>
-    </div>
-  </section>
 
   <section class="sec">
     <p class="eyebrow">分省</p>
@@ -328,7 +298,7 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
     </section>
 
   <footer>
-    <span>由 IPTV 智能整理 自动生成，北京时间 2026-12-24 04:55:56。</span>
+    <span>由 IPTV 智能整理 自动生成，北京时间 2026-12-24 05:04:53。</span>
     <span>频道与源每轮全量复测，连续 8 次失败的地址永久拉黑。</span>
   </footer>
 </div>
