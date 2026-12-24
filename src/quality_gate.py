@@ -83,7 +83,10 @@ async def _geo_gate(channels: List[dict], is_priority: Callable[[str], bool]) ->
 
     hosts = set()
     for ch in pri:
+        lock = set(ch.get("lock_source") or [])
         for u in _urls_of(ch):
+            if u in lock:      # 保底源是我们用国内出口逐台抓帧确认过的，不再判归属
+                continue
             h = _host(u)
             if h:
                 hosts.add(h)
@@ -99,8 +102,12 @@ async def _geo_gate(channels: List[dict], is_priority: Callable[[str], bool]) ->
             kept_channels.append(ch)
             continue
         urls = _urls_of(ch)
+        lock = set(ch.get("lock_source") or [])
         keep = []
         for u in urls:
+            if u in lock:
+                keep.append(u)
+                continue
             country = cc.get(_host(u))
             if country in (None, "CN"):
                 keep.append(u)
@@ -112,7 +119,6 @@ async def _geo_gate(channels: List[dict], is_priority: Callable[[str], bool]) ->
             dropped_channels += 1
             continue
         _set_urls(ch, keep)
-        lock = ch.get("lock_source")
         if lock:
             lock_keep = [u for u in lock if u in keep]
             if lock_keep:
