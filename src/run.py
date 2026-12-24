@@ -7,6 +7,7 @@ import ipaddress
 import os
 
 import sys
+import time
 
 from pathlib import Path
 
@@ -179,6 +180,7 @@ def split_by_evidence(channels: list):
 
 
 async def main():
+    started_at = time.time()
 
     logger.info("🚀 IPTV 智能整理平台启动")
 
@@ -193,6 +195,7 @@ async def main():
     # 重点台（央视/卫视）本轮没测到时用它兜底，避免一次抖动就掉台
 
     prev_tv = None
+    prev_total = 0
 
     try:
 
@@ -203,6 +206,10 @@ async def main():
             prev_tv = Path(os.environ.get("TEMP", "/tmp")) / f"iptv_prev_tv_{os.getpid()}.m3u"
 
             prev_tv.write_bytes(src_tv.read_bytes())
+            try:
+                prev_total = src_tv.read_text(encoding="utf-8", errors="ignore").count("#EXTINF")
+            except Exception:
+                prev_total = 0
 
     except Exception as e:
 
@@ -749,11 +756,29 @@ async def main():
 
 
 
-    generate_outputs_from_demo(merged, demo_order, raw_channels=list(channels_dict.values()),
+    gen = generate_outputs_from_demo(merged, demo_order, raw_channels=list(channels_dict.values()),
 
                                maybe_channels=maybe_list)
 
     logger.info("✅ 最终输出已生成")
+
+    # 一轮跑完推一条摘要（没配 notify_url 就完全静默）
+    try:
+        from src.notify import notify_run_summary
+        cov = getattr(gen, "coverage", {}) or {}
+        notify_run_summary({
+            "total": cov.get("total", len(merged)),
+            "entries": getattr(gen, "entries", 0),
+            "cctv_have": cov.get("cctv_have", 0),
+            "cctv_total": cov.get("cctv_total", 0),
+            "sat_have": cov.get("sat_have", 0),
+            "sat_total": cov.get("sat_total", 0),
+            "missing": (cov.get("cctv_missing") or []) + (cov.get("sat_missing") or []),
+            "prev_total": prev_total,
+            "elapsed": time.time() - started_at,
+        })
+    except Exception as e:
+        logger.warning(f"通知发送失败（不影响结果）: {e}")
 
 
 
