@@ -1,100 +1,100 @@
 {
- "generated_at": "2026-12-30 13:29:26",
+ "generated_at": "2026-12-30 23:09:19",
  "stages": [
   {
    "stage": "采集",
-   "t": "13:29:29",
+   "t": "23:09:23",
    "subscribe_sources": 19,
    "raw_rows": 19,
    "channels": 14837
   },
   {
    "stage": "预过滤",
-   "t": "13:29:29",
+   "t": "23:09:23",
    "extra_candidates": 84,
    "before": 14921,
    "after": 14116
   },
   {
    "stage": "测速",
-   "t": "13:41:39",
-   "unique_urls": 2821,
-   "ok": 298,
-   "fail": 2524,
+   "t": "23:21:09",
+   "unique_urls": 3109,
+   "ok": 290,
+   "fail": 2820,
    "unaccounted": 0,
-   "frozen_skipped": 11213,
-   "retest": 2895,
-   "channels_in": 3029,
-   "channels_out": 291,
-   "proxy_rescued": 2,
+   "frozen_skipped": 11032,
+   "retest": 3583,
+   "channels_in": 3210,
+   "channels_out": 297,
+   "proxy_rescued": 0,
    "force_direct": false
   },
   {
    "stage": "ffmpeg",
-   "t": "13:42:13",
-   "before": 291,
-   "after": 284
+   "t": "23:21:40",
+   "before": 297,
+   "after": 296
   },
   {
    "stage": "流畅度闸门",
-   "t": "13:43:43",
-   "candidates_probed": 283,
-   "candidates_passed": 257,
+   "t": "23:22:47",
+   "candidates_probed": 296,
+   "candidates_passed": 262,
    "fallback": 0,
-   "channels_total": 242,
-   "channels_covered": 223,
-   "median_kbps": 1299
+   "channels_total": 252,
+   "channels_covered": 227,
+   "median_kbps": 1563
   },
   {
    "stage": "合并",
-   "t": "13:43:43",
-   "channels": 222
+   "t": "23:22:47",
+   "channels": 226
   },
   {
    "stage": "黑名单",
-   "t": "13:43:43",
-   "before": 222,
-   "after": 99
+   "t": "23:22:47",
+   "before": 226,
+   "after": 89
   },
   {
    "stage": "沿用上一轮",
-   "t": "13:43:43",
-   "before": 99,
-   "after": 434
+   "t": "23:22:47",
+   "before": 89,
+   "after": 444
   },
   {
    "stage": "历史种子",
-   "t": "13:43:43",
-   "added": 466,
-   "channels": 900
+   "t": "23:22:47",
+   "added": 463,
+   "channels": 907
   },
   {
    "stage": "内网/组播过滤",
-   "t": "13:43:43",
-   "before": 856,
-   "after": 846
+   "t": "23:22:47",
+   "before": 863,
+   "after": 853
   },
   {
    "stage": "源分级分流",
-   "t": "13:45:27",
-   "main": 845,
+   "t": "23:24:07",
+   "main": 800,
    "maybe": 0,
-   "weak_backup_removed": 3,
-   "recent": 752
+   "weak_backup_removed": 2,
+   "recent": 720
   }
  ],
  "counters": {
   "subscribe_sources": 19,
-  "frozen_skipped": 11213,
-  "revived": 2895,
-  "frozen_total": 12251,
-  "probe_pool": 2821,
+  "frozen_skipped": 11032,
+  "revived": 3583,
+  "frozen_total": 11122,
+  "probe_pool": 3109,
   "recent_urls": 583,
-  "main_channels": 845,
+  "main_channels": 800,
   "maybe_channels": 0,
-  "recent_channels": 752,
+  "recent_channels": 720,
   "whitelist_channels": 51,
-  "updated": "2026-12-30 13:45:43",
+  "updated": "2026-12-30 23:24:27",
   "channels": 51,
   "entries": 92,
   "cctv": 18,
@@ -102,8 +102,8 @@
   "sat_total": 32,
   "regions": 27,
   "region_channels": 1941,
-  "res_known": 1,
-  "q1080_channels": 1,
+  "res_known": 0,
+  "q1080_channels": 0,
   "q4k_channels": 0,
   "local_channels": 329,
   "local_entries": 495,
@@ -118,38 +118,28 @@
  },
  "notes": [],
  "probe_reasons": {
-  "exc_probe": 799,
-  "ctype_text/html": 94,
-  "not_stream": 139,
-  "http_406": 8,
-  "seg_no_data": 342,
-  "http_404": 124,
-  "seg_small": 454,
-  "http_403": 149,
-  "invalid_content": 45,
-  "seg_exc_TypeError": 1,
-  "hls_segment": 117,
-  "ctype_image/bmp": 1,
-  "empty_body": 112,
-  "http_302": 10,
+  "not_stream": 950,
+  "seg_small": 447,
+  "exc_probe": 563,
+  "empty_body": 144,
+  "http_503": 33,
+  "http_403": 79,
+  "hls_segment": 127,
+  "seg_slow": 94,
+  "seg_no_data": 103,
+  "skip_dead_host": 4,
+  "http_404": 11,
+  "ctype_text/html": 174,
+  "http_302": 3,
   "ctype_application/x-javasc": 1,
-  "http_429": 3,
-  "ctype_application/json": 17,
-  "seg_slow": 73,
+  "http_502": 1,
+  "invalid_content": 15,
   "ctype_application/x-shockw": 5,
-  "http_520": 1,
-  "skip_dead_host": 6,
-  "http_500": 1,
   "http_410": 11,
-  "http_567": 4,
-  "http_503": 1,
-  "http_502": 3,
-  "http_405": 1,
-  "seg_no_ref": 1,
-  "http_523": 1
+  "ctype_application/json": 54,
+  "seg_no_ref": 1
  },
  "provenance": {
-  "live": 9,
-  "fresh": 2
+  "fresh": 3
  }
 }

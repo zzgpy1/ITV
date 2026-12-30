@@ -40,23 +40,6 @@
 
 ---
 
-## 🖥 桌面客户端
-
-不想每次开网页看榜、也不想把地址往播放器里一个个贴，仓库里带了份 Windows 桌面工具，源码在 [`desktop/`](desktop/README.md)。
-
-- 搜台、当场测速、双击就播；播放走本地代理，自动带 UA / Referer，m3u8 里的分片地址也会转回本地
-- 本地也能自己拉 19 个公开源测一轮，导出 `tv_local.m3u / .txt`
-- 点「云端更新」触发的是本仓库上面那个采集工作流，跑完自动把新清单拉回本地
-- 闸门和并发跟云端一套，同一个台实际能不能播，两边结论不会打架
-
-下载：去 [Releases](https://github.com/zzgpy1/ITV/releases) 拿 `ITV-Desktop.exe`，单文件双击，不用装 Python。
-
-> 测速类的活只在本地跑才准。Actions 的机器在海外机房，它测出来的首字节和速度跟你家宽到同一路源完全两码事，拿那个筛「可用源」对你是假的。所以桌面工具里的「检测此台」「本地全量检测」都留在本机，不往云端丢。
-
-改完 `desktop/` 下的代码直接提，`打包桌面客户端` 那个工作流会自动重打包，覆盖同一个 Release。
-
----
-
 ## 🚀 快速开始
 
 1. 先 **Fork** 到自己账号。
@@ -352,7 +335,6 @@ ITV/
 │  ├─ stable/              # 稳定源管理
 │  ├─ source_pool/         # 新源发现
 │  └─ database.py          # SQLite 状态库、失败计数与冻结
-├─ desktop/                # Windows 桌面客户端（PySide6 源码、打包配置、构建工作流）
 ├─ output/                 # tv.m3u、tv.txt、tv_maybe、index.html、by-region/
 ├─ index.html              # Pages 首页（由 src/site.py 生成）
 └─ data/                   # 运行期状态（不入库）
