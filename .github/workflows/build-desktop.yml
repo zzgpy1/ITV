@@ -1,0 +1,72 @@
+name: 打包桌面客户端
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/build-desktop.yml'
+    tags:
+      - 'desktop-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install PySide6 requests pyinstaller
+
+      - name: 打包 exe
+        run: python -m PyInstaller --noconfirm itv_desktop.spec
+
+      - name: 确认产物
+        shell: pwsh
+        run: |
+          Get-ChildItem dist
+          if (-not (Test-Path "dist\ITV桌面.exe")) { throw "没生成 ITV桌面.exe" }
+          Copy-Item "dist\ITV桌面.exe" "dist\ITV-Desktop.exe" -Force
+          Get-ChildItem dist
+
+      - name: 存一份构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: ITV-Desktop
+          path: desktop/dist/ITV-Desktop.exe
+
+      - name: 发到 Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || 'desktop-v1.0.0' }}
+          name: ITV 桌面客户端
+          body: |
+            电视源桌面工具，单文件 exe，双击即用，不用装 Python。
+
+            - 搜台 → 当场测速 → 双击播放（自动起本地代理，带 UA/Referer）
+            - 本地全量检测：拉订阅源自己测，导出 m3u/txt
+            - 云端更新：触发本仓库的采集工作流，5 分钟后拉回最新清单
+
+            用法和源码都在仓库的 desktop 目录，详见 desktop/README.md。
+          files: desktop/dist/ITV-Desktop.exe
+          make_latest: true
+          draft: false
+          prerelease: false
