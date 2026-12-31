@@ -492,6 +492,9 @@ async def _final_verify_batch(session: aiohttp.ClientSession, channels: list, se
     return kept
 
 
+_REGISTRY_RESET_DONE = False   # 每进程只重置一次证据等级，后续候选/IPv6 小测速不再清空主测速结论
+
+
 async def test_channels_concurrent(channels_dict: dict, revive_names: dict = None,
                                    revived_urls: list = None, report: bool = True) -> list:
     db = await get_db_cache()
@@ -558,7 +561,11 @@ async def test_channels_concurrent(channels_dict: dict, revive_names: dict = Non
     _HOST_FAILS.clear()
     PROBE_OUTCOME.clear()
     PROBE_OK.clear()
-    provenance.reset()   # 每轮重新记证据等级：上一轮的结论不能当本轮的
+    global _REGISTRY_RESET_DONE
+    if not _REGISTRY_RESET_DONE:
+        # 每轮（每进程）只重置一次：主测速写完的 342 条证据不能被阶段1.5 候选源小测速抹掉
+        provenance.reset()
+        _REGISTRY_RESET_DONE = True
 
     async with HttpClient.probe_session() as session:
         async def probe_with_semaphore(ch):
