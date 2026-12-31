@@ -36,9 +36,41 @@ class _Handler(BaseHTTPRequestHandler):
     def cfg(self) -> Settings:
         return self.server.cfg  # type: ignore[attr-defined]
 
+    @property
+    def owner(self):
+        return self.server.owner  # type: ignore[attr-defined]
+
     def _proxy_abs(self, target: str) -> str:
         port = self.server.server_address[1]  # type: ignore[attr-defined]
         return f"http://127.0.0.1:{port}/play?u={b64e(target)}"
+
+    def _build_playlist(self, kind: str = "m3u") -> bytes | None:
+        """把当前源库里每个有可用源的台挑最好的一条，拼成播放器能直接加载的播放列表"""
+        prov = getattr(self.owner, "cat_provider", None)
+        cat = prov() if prov else None
+        if cat is None:
+            return None
+        chans = [c for c in cat.channels.values() if c.ok_count]
+        ordp = getattr(self.owner, "order_provider", None)
+        order = ordp() if ordp else None
+        if order is not None:
+            chans.sort(key=lambda c: (order.sort_key(c.name, c.group),
+                                      order.group_rank(c.group)))
+        else:
+            chans.sort(key=lambda c: (c.group, c.name))
+        lines = ["#EXTM3U"]
+        for ch in chans:
+            ok = [s for s in ch.sources if s.status == "ok"]
+            if not ok:
+                continue
+            best = max(ok, key=lambda s: s.kbps)
+            if kind == "txt":
+                lines.append(f"{ch.name},{self._proxy_abs(best.url)}")
+            else:
+                lines.append(f'#EXTINF:-1 tvg-id="{ch.tvg_id}" '
+                             f'group-title="{ch.group}",{ch.name}')
+                lines.append(self._proxy_abs(best.url))
+        return ("\n".join(lines) + "\n").encode("utf-8")
 
     def _rewrite_m3u8(self, text: str, base: str) -> str:
         out = []
@@ -60,13 +92,33 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         if parsed.path in ("/", "/index.html"):
-            body = ("<!doctype html><meta charset=utf-8><h3>ITV 桌面代理在跑</h3>"
-                    "<p>用法：把播放地址换成 /play?u=&lt;base64url&gt;</p>").encode("utf-8")
+            port = self.server.server_address[1]  # type: ignore[attr-defined]
+            body = ("<!doctype html><meta charset=utf-8>"
+                    "<h3>ITV 桌面代理在跑</h3>"
+                    f"<p>全部频道播放列表：<code>http://127.0.0.1:{port}/list.m3u</code></p>"
+                    "<p>单条源代理：<code>/play?u=&lt;base64url&gt;</code></p>"
+                    "<p>把播放列表地址贴到播放器的「打开网络串流」里，"
+                    "就能一个地址切全部频道。</p>").encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+            return
+        if parsed.path in ("/list.m3u", "/list", "/list.txt"):
+            kind = "txt" if parsed.path == "/list.txt" else "m3u"
+            data = self._build_playlist(kind)
+            if data is None:
+                self.send_error(503, "源库还没加载")
+                return
+            self.send_response(200)
+            self.send_header("Content-Type",
+                             "text/plain; charset=utf-8" if kind == "txt"
+                             else "application/vnd.apple.mpegurl")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(data)
             return
         if parsed.path == "/health":
             body = b"ok"
@@ -159,6 +211,9 @@ class ProxyServer:
         self.httpd: ThreadingHTTPServer | None = None
         self.thread: threading.Thread | None = None
         self.port = settings.proxy_port
+        # 由界面注入：返回当前源库和频道顺序，用来生成 /list.m3u
+        self.cat_provider = None     # callable -> Catalog
+        self.order_provider = None   # callable -> ChannelOrder
 
     def start(self) -> tuple[bool, str]:
         if self.httpd:
@@ -167,6 +222,7 @@ class ProxyServer:
             try:
                 httpd = ThreadingHTTPServer(("127.0.0.1", port), _Handler)
                 httpd.cfg = self.cfg          # type: ignore[attr-defined]
+                httpd.owner = self            # type: ignore[attr-defined]
                 httpd.daemon_threads = True
                 self.httpd = httpd
                 self.port = port
@@ -192,3 +248,7 @@ class ProxyServer:
 
     def play_url(self, url: str) -> str:
         return f"http://127.0.0.1:{self.port}/play?u={b64e(url)}"
+
+    def playlist_url(self, kind: str = "m3u") -> str:
+        name = "list.txt" if kind == "txt" else "list.m3u"
+        return f"http://127.0.0.1:{self.port}/{name}"
