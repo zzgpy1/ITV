@@ -24,6 +24,8 @@ from src.config_loader import config
 from src.logger import logger
 from src import provenance
 
+SEED_STALE_DAYS = 8
+
 CARRY_PATTERNS = [
     re.compile(r"^CCTV[-－]?\s*(\d{1,2}|\dK|\d{1,2}\+|\dK\+)", re.IGNORECASE),
     re.compile(r"CCTV[-－]?\s*(4K|8K)", re.IGNORECASE),
@@ -110,6 +112,11 @@ async def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit
     else:
         max_age_h = float(config.get("carry_max_age_hours", 24))
         label = "上一轮结果"
+    # 种子超过这个天数就该重建了：过期种子补进来的地址不再算「上轮验证」，
+    # 只进待验证清单（tv_maybe），不再顶着「可用」进主清单。
+    stale_seed = bool(kind == "seed" and age_h is not None and age_h > SEED_STALE_DAYS * 24)
+    if stale_seed:
+        logger.warning(f"🌱 历史种子已 {age_h / 24:.1f} 天未重建（阈值 {SEED_STALE_DAYS} 天），本轮补入的地址降级为待验证，不进主清单；请跑 tools/rebuild_seed.py")
     if age_h is not None and age_h > max_age_h:
         logger.warning(f"⏳ {label}已 {age_h:.1f} 小时（上限 {max_age_h:.0f}h），本轮不沿用：{prev_path.name}")
         return 0
@@ -157,6 +164,11 @@ async def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit
         logger.info(f"🧹 连续沿用已达 {max_rounds} 轮仍未实测通过，停止沿用 {expired - kept} 条地址"
                     f"（{kept} 条因上轮验证保留）")
 
+    def _tier_for(u: str) -> str:
+        if kind == "seed":
+            return "carried" if stale_seed else "recent"
+        return "recent" if u in (recent_urls or set()) else "carried"
+
     have = {ch.get("name", "") for ch in channels}
     added = 0
     backed = 0
@@ -182,7 +194,7 @@ async def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit
                     # 只有真正没证据的老地址才降级成 carried（进待验证）
                     # 历史种子一律算 recent：它是早前在国内实测通过的清单，进主清单当兜底源，
                     # 排序时会排在本轮实测源后面，不会被误当成首选。
-                    provenance.mark(u, "recent" if (kind == "seed" or u in (recent_urls or set())) else "carried")
+                    provenance.mark(u, _tier_for(u))
             if cur:
                 ch["urls"] = cur
                 ch.setdefault("url", cur[0])
@@ -191,7 +203,7 @@ async def carry_over_missing(channels: List[Dict], prev_path: Path = None, limit
             continue
         use = urls[:limit]
         for u in use:
-            provenance.mark(u, "recent" if (kind == "seed" or u in (recent_urls or set())) else "carried")
+            provenance.mark(u, _tier_for(u))
         carried_urls.extend(use)
         channels.append({
             "name": name,

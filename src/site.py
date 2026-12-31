@@ -269,6 +269,7 @@ footer{{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
       {_stat(s.get("regions", 0), "分省包")}
       {_stat(updated[:16], "生成时间")}
     </div>
+    <p style="margin:12px 0 0;font-size:13px;opacity:.72">本轮实测通过 {s.get("fresh_channels", 0)} 台 / {s.get("fresh_entries", 0)} 条地址，其余为本轮没测到、沿用上一轮或历史种子的地址。</p>
   </section>
 
   <section class="sec">
@@ -790,6 +791,8 @@ def build_site(categorized: Dict[str, List[Dict]], maybe_cat: Dict[str, List[Dic
         "sat_total": sat_total,
         "maybe_channels": sum(len(v) for v in (maybe_cat or {}).values()),
         "recent_channels": int(REPORT.data.get("counters", {}).get("recent_channels") or 0),
+        "fresh_channels": int(REPORT.data.get("counters", {}).get("fresh_channels") or 0),
+        "fresh_entries": int(REPORT.data.get("counters", {}).get("fresh_entries") or 0),
         "regions": regions,
         "region_channels": region_channels,
         "res_known": sum(1 for chs in categorized.values() for ch in chs

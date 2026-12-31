@@ -296,6 +296,11 @@ class Generator:
             self._generate_quality_splits(categorized, output_dir)
         except Exception as e:
             logger.warning(f"清晰度分档失败: {e}")
+        # 3d) 本轮实测清单：只含 live/fresh 证据，每轮跟着实测结果变
+        try:
+            self._generate_fresh_split(categorized, output_dir)
+        except Exception as e:
+            logger.warning(f"本轮实测清单生成失败: {e}")
         # 清理历史遗留的多余产物，避免旧文件一直被提交
         for legacy in ("tv_multi.m3u", "channels.json", "tv_lite.m3u", "tv_epg.m3u"):
             p = output_dir / legacy
@@ -325,6 +330,45 @@ class Generator:
             build_report_page(REPORT.to_dict())
         except Exception as e:
             logger.warning(f"站点首页/体检报告生成失败: {e}")
+
+    def _generate_fresh_split(self, categorized, output_dir) -> None:
+        """只留本轮真拉到流（live/fresh）的台与源，单独出一份 tv_fresh.m3u。
+
+        为什么单独出：成品里很大一部分地址是「沿用上一轮 / 历史种子」，
+        每天看着一模一样，没法判断这一轮到底测出了什么。
+        这份文件每轮跟着实测结果变，拿它看真实产出最直接。
+        """
+        tiers = ("live", "fresh")
+        fresh_cat = {}
+        n_ch = n_url = 0
+        for cat, chs in categorized.items():
+            keep = []
+            for ch in chs:
+                urls = [u for u in self._url_list(ch) if provenance.tier(u) in tiers]
+                if not urls:
+                    continue
+                item = dict(ch)
+                item["urls"] = urls
+                item["url"] = urls[0]
+                keep.append(item)
+                n_ch += 1
+                n_url += len(urls)
+            if keep:
+                fresh_cat[cat] = keep
+        path = output_dir / "tv_fresh.m3u"
+        if fresh_cat:
+            self._generate_m3u(fresh_cat, path,
+                               note="本表只含本轮实测拉到流的地址，每轮随实测结果变化")
+            logger.info(f"🧪 本轮实测清单: {n_ch} 台 / {n_url} 条 → tv_fresh.m3u")
+        else:
+            try:
+                if path.exists():
+                    path.unlink()
+            except Exception:
+                pass
+            logger.info("🧪 本轮实测清单: 0 台（本轮没有任何新证据，只有沿用/种子）")
+        REPORT.set("fresh_channels", n_ch)
+        REPORT.set("fresh_entries", n_url)
 
     def _log_coverage(self, categorized) -> None:
         """打出央视/卫视覆盖缺口，方便一眼看出到底缺哪几个台"""
