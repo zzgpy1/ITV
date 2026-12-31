@@ -60,6 +60,8 @@ class MainWindow(QMainWindow):
         self.cat = Catalog.load()
         self.order = ChannelOrder(load_demo())
         self.proxy = ProxyServer(self.settings)
+        self.proxy.cat_provider = lambda: self.cat
+        self.proxy.order_provider = lambda: self.order
         self.worker = None
         self.current: Channel | None = None
         self.url_rows: dict[str, int] = {}
@@ -179,6 +181,11 @@ class MainWindow(QMainWindow):
         self.btn_copy_proxy = QPushButton("复制代理地址")
         self.btn_copy_proxy.clicked.connect(self.copy_proxy)
         head.addWidget(self.btn_copy_proxy)
+
+        self.btn_all = QPushButton("全部频道")
+        self.btn_all.setToolTip("复制一份播放列表地址，播放器加载后就能一个地址切全部频道")
+        self.btn_all.clicked.connect(self.copy_playlist)
+        head.addWidget(self.btn_all)
 
         self.btn_probe_one = QPushButton("检测选中")
         self.btn_probe_one.clicked.connect(self.probe_selected)
@@ -370,6 +377,21 @@ class MainWindow(QMainWindow):
         self._ensure_proxy()
         QGuiApplication.clipboard().setText(self.proxy.play_url(s.url))
         self._log("代理地址已复制")
+
+    def copy_playlist(self):
+        self._ensure_proxy()
+        url = self.proxy.playlist_url()
+        QGuiApplication.clipboard().setText(url)
+        n = sum(1 for c in self.cat.channels.values() if c.ok_count)
+        self._log(f"全部频道播放地址：{url}（{n} 台）")
+        QMessageBox.information(
+            self, "全部频道播放地址",
+            f"已复制到剪贴板：\n{url}\n\n"
+            f"里面是 {n} 个有可用源的台，每台自动挑最快的一条源，顺序按节目单。\n\n"
+            "用法：\n"
+            "· PotPlayer：右键 →「打开」→「打开 URL/文件」，粘贴地址\n"
+            "· VLC：「媒体」→「打开网络串流」，粘贴地址\n"
+            "加载后就能在播放器里直接换台，所有请求都走本机代理。")
 
     def _table_menu(self, pos):
         s = self._selected_source()
