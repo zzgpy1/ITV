@@ -13,6 +13,15 @@ import requests
 from .config import Settings
 
 EXT_RE = re.compile(r'URI="([^"]+)"')
+# 明显是纯音频的源：播出来只有声音没画面，列表里别挑它
+AUDIO_URL_RE = re.compile(
+    r"(/audio/|/audio_|/audio-|audioonly|audio_only|/mp3/|\\.mp3|\\.aac|\\.m4a|\\.flac)", re.I)
+
+
+class _Server(ThreadingHTTPServer):
+    daemon_threads = True
+    # Windows 上开着 reuse 会让第二个实例也绑上同一端口，请求串到旧进程上去
+    allow_reuse_address = False
 
 
 def b64e(s: str) -> str:
@@ -60,16 +69,21 @@ class _Handler(BaseHTTPRequestHandler):
             chans.sort(key=lambda c: (c.group, c.name))
         lines = ["#EXTM3U"]
         for ch in chans:
-            ok = [s for s in ch.sources if s.status == "ok"]
+            allok = [s for s in ch.sources if s.status == "ok"]
+            ok = [s for s in allok if not AUDIO_URL_RE.search(s.url)] or allok
             if not ok:
                 continue
-            best = max(ok, key=lambda s: s.kbps)
+            # 码率封顶：测速偶尔飙到几十 M 是假值，不能让这种源霸榜
+            best = max(ok, key=lambda s: min(float(s.kbps or 0), 20000.0))
+            # HLS 直接给原始地址，播放器自己按需取分片；
+            # 走本地代理的话一片一片转，直播跟不动，就会出现有声音没画面
+            addr = best.url if best.is_hls else self._proxy_abs(best.url)
             if kind == "txt":
-                lines.append(f"{ch.name},{self._proxy_abs(best.url)}")
+                lines.append(f"{ch.name},{addr}")
             else:
                 lines.append(f'#EXTINF:-1 tvg-id="{ch.tvg_id}" '
                              f'group-title="{ch.group}",{ch.name}')
-                lines.append(self._proxy_abs(best.url))
+                lines.append(addr)
         return ("\n".join(lines) + "\n").encode("utf-8")
 
     def _rewrite_m3u8(self, text: str, base: str) -> str:
@@ -97,6 +111,8 @@ class _Handler(BaseHTTPRequestHandler):
                     "<h3>ITV 桌面代理在跑</h3>"
                     f"<p>全部频道播放列表：<code>http://127.0.0.1:{port}/list.m3u</code></p>"
                     "<p>单条源代理：<code>/play?u=&lt;base64url&gt;</code></p>"
+                    "<p>列表里 HLS 源是原始地址（播放器自己取分片，跟得上直播），"
+                    "直连 TS 源走本机代理补 UA/Referer。</p>"
                     "<p>把播放列表地址贴到播放器的「打开网络串流」里，"
                     "就能一个地址切全部频道。</p>").encode("utf-8")
             self.send_response(200)
@@ -220,10 +236,9 @@ class ProxyServer:
             return True, f"已在运行 127.0.0.1:{self.port}"
         for port in range(self.cfg.proxy_port, self.cfg.proxy_port + 12):
             try:
-                httpd = ThreadingHTTPServer(("127.0.0.1", port), _Handler)
+                httpd = _Server(("127.0.0.1", port), _Handler)
                 httpd.cfg = self.cfg          # type: ignore[attr-defined]
                 httpd.owner = self            # type: ignore[attr-defined]
-                httpd.daemon_threads = True
                 self.httpd = httpd
                 self.port = port
                 self.thread = threading.Thread(target=httpd.serve_forever, daemon=True)
