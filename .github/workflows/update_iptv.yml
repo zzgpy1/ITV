@@ -108,18 +108,11 @@ jobs:
           FFMPEG_ENABLE: true
           FFMPEG_MODE: deep
           MAX_WORKERS: 12
-          # 有国内出口代理就填仓库 Secret IPTV_PROXY（http://user:pass@host:port），
-          # 采集、测速、流畅度闸门都会走它，测出来的结果才等于你家的实际观感
           IPTV_PROXY: ${{ secrets.IPTV_PROXY }}
-          # 配了 IPTV_PROXY 时，探活/测速/闸门仍走 runner 直连（拉源才走代理），
-          # 避免代理抖动把国内源成批判死。没配代理时保持 false 即可。
           PROBE_DIRECT: ${{ vars.PROBE_DIRECT || 'false' }}
-          # 设为 "1" 才在每轮跑「新源发现」；发现阶段较慢，默认关
           AUTO_DISCOVER: "0"
           TIMEOUT: 6
 
-      # 种子过期只告警、不改文件：以前那套「把 # Generated 改成今天」等于让
-      # 几个月前的老地址长期冒充新鲜数据，主清单天天看着一样就是这么来的。
       - name: 种子过期检查（只告警，不再自动改时间戳）
         run: python tools/seed_age_check.py
 
@@ -132,13 +125,14 @@ jobs:
             echo "没有更改，跳过提交"
             exit 0
           fi
-
-          # output/ 下的产物是每轮全量重写的文本，没有「行级合并」的语义，
-          # 所以不能用 git pull --rebase 做三方合并（会在 tv.m3u / index.html 上冲突）。
-          # 做法：把本轮已生成的内容整体重放到远端最新 main 之上再推。
           for attempt in 1 2 3 4 5; do
             echo "--- 尝试 ${attempt}/5 ---"
             git fetch --no-tags origin main || true
+            # GITHUB_TOKEN 不允许推送 .github/workflows 下的任何变更（GitHub 会报
+            # without workflows permission），一旦本地树里混进了临时工作流文件、
+            # 或远端刚删掉某个工作流，整轮提交就会被拒、白跑一次。
+            # 所以先把工作流目录的 index 重置为远端版本，只推 output 等产物。
+            git reset origin/main -- .github/workflows 2>/dev/null || true
             git reset --soft origin/main
             if ! git diff --staged --quiet; then
               git commit -m "Auto update IPTV list $(date '+%Y-%m-%d %H:%M:%S')"
@@ -151,7 +145,6 @@ jobs:
               exit 0
             fi
             echo "⚠️ 推送被拒，${attempt}/5，10 秒后重试"
-            git log --oneline -3 || true
             sleep 10
           done
           echo "❌ 连续 5 次推送失败"
