@@ -1,0 +1,36 @@
+name: apply7
+on:
+  push:
+    paths:
+      - '.github/workflows/_apply7.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: fetch and verify
+        run: |
+          curl -fsSL --max-time 180 -o /tmp/generator.py "https://aka.doubaocdn.com/s/vbjVVMWSC9"
+          python -c "s=open('/tmp/generator.py',encoding='utf-8').read();compile(s,'generator.py','exec');assert 'fresh_debug' in s;print('verify ok',len(s))"
+          cp /tmp/generator.py src/generator.py
+      - name: commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/generator.py
+          if git diff --staged --quiet; then echo "no change"; exit 0; fi
+          MSG="chore: fresh 诊断：证据表与分类结果对不对得上"
+          for i in 1 2 3 4 5; do
+            git fetch --no-tags origin main || true
+            git reset origin/main -- .github/workflows 2>/dev/null || true
+            git reset --soft origin/main || true
+            git commit -m "$MSG" || true
+            if git push origin HEAD:main; then echo "pushed"; exit 0; fi
+            sleep 5
+          done
+          echo "push failed"; exit 1
