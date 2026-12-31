@@ -586,6 +586,20 @@ async def main():
 
     logger.info(f"📊 通过测速: {len(valid_channels)}")
 
+    # 本轮真正测速通过（拉到数据）的地址全部登记成 fresh。
+    # 不登记的话 provenance 里只剩 quality_gate 顺手标的几条 live，
+    # 「本轮到底测出了什么」在产物和首页上完全看不出来
+    # （2026-12-31 实测：测速通过 300 多条，provenance 里只有 5 条）。
+    # 放在测速之后而不是闸门之后：闸门只抽查重点台，过闸的往往不到十条。
+    _fresh_marked = 0
+    for _ch in valid_channels:
+        _us = _ch.get("urls") or ([_ch["url"]] if _ch.get("url") else [])
+        for _u in _us:
+            if provenance.tier(_u) in ("unknown", "carried", "recent", "probe_only"):
+                provenance.mark(_u, "fresh")
+                _fresh_marked += 1
+    logger.info(f"🧾 本轮测速通过的地址登记为 fresh: {_fresh_marked} 条")
+
 
 
     if config.ffmpeg_enable and valid_channels:
@@ -603,18 +617,6 @@ async def main():
     # 流畅度闸门：真播几段，首字节慢 / 吞吐低的直接剔除，保证点开就能看
 
     valid_channels = await apply_playback_gate(valid_channels)
-
-    # 本轮真通过「测速 + 流畅度闸门」的地址，统一登记成 fresh。
-    # 不登记的话 provenance 里只有 quality_gate 顺手标的少数 live，
-    # 结果「本轮到底测出了什么」在产物里根本看不出来（2026-12-31 实测只有 5 条）。
-    _fresh_marked = 0
-    for _ch in valid_channels:
-        _us = _ch.get("urls") or ([_ch["url"]] if _ch.get("url") else [])
-        for _u in _us:
-            if provenance.tier(_u) in ("unknown", "carried", "recent", "probe_only"):
-                provenance.mark(_u, "fresh")
-                _fresh_marked += 1
-    logger.info(f"🧾 本轮通过测速+闸门的地址登记为 fresh: {_fresh_marked} 条")
 
     logger.info(f"📊 通过流畅度: {len(valid_channels)}")
 
