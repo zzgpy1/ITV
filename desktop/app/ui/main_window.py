@@ -18,6 +18,7 @@ from ..core import player
 from ..core.catalog import Catalog, Channel, Source
 from ..core.config import Settings, app_dir
 from ..core.local_task import OUT_DIR
+from ..core.order import ChannelOrder, load_demo
 from ..core.proxy import ProxyServer
 from ..core.sources import DEFAULT_SUBSCRIBE
 from ..core.workers import CloudWorker, LocalWorker, ProbeWorker, RefreshWorker
@@ -57,6 +58,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.settings = Settings.load()
         self.cat = Catalog.load()
+        self.order = ChannelOrder(load_demo())
         self.proxy = ProxyServer(self.settings)
         self.worker = None
         self.current: Channel | None = None
@@ -242,7 +244,8 @@ class MainWindow(QMainWindow):
     # ---------------- 频道列表 ----------------
     def _fill_groups(self):
         cur = self.group.currentText() or "全部分组"
-        groups = sorted({c.group for c in self.cat.channels.values()})
+        groups = sorted({c.group for c in self.cat.channels.values()},
+                        key=lambda g: (self.order.group_rank(g), g))
         self.group.blockSignals(True)
         self.group.clear()
         self.group.addItem("全部分组")
@@ -270,9 +273,10 @@ class MainWindow(QMainWindow):
             low = kw.lower()
             items = [c for c in items if low in c.name.lower()]
         if g == "全部分组" and not kw:
-            items.sort(key=lambda c: (group_rank(c.group), c.group, c.name))
+            items.sort(key=lambda c: (self.order.sort_key(c.name, c.group),
+                                      self.order.group_rank(c.group)))
         else:
-            items.sort(key=lambda c: (0 if c.ok_count else 1, -c.ok_count, c.name))
+            items.sort(key=lambda c: self.order.sort_key(c.name, c.group))
 
         self.list.blockSignals(True)
         self.list.clear()
@@ -477,6 +481,7 @@ class MainWindow(QMainWindow):
     def _on_refresh_done(self, cat: Catalog, msg: str):
         self._log(f"源库刷新：{msg}")
         self.cat = cat
+        self.order = ChannelOrder(load_demo())
         self._refresh_channels()
 
     # ---------------- 本地全量 ----------------
