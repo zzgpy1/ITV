@@ -16,7 +16,7 @@ on:
         default: false
         type: boolean
   # 改这个文件就自动跑一轮，省得改完等定时任务。
-  # 2026-12-31 16:33 证据等级重置修复落地后，手动触发一轮验证 fresh 清单。
+  # 2026-12-31 16:52 带上 fresh 诊断再跑一轮，看证据表与分类结果差在哪。
   push:
     paths:
       - '.github/workflows/update_iptv.yml'
