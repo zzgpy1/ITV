@@ -938,6 +938,44 @@ async def main():
 
     logger.info(f"🎖️ {provenance.describe()}")
 
+    # ===== 本轮实测清单（tv_fresh.m3u）=====
+    # 必须在这里导出：下面白名单发布（只留 51 个重点台，并把地址强制换成人工核验源）
+    # 与锁源复核都会把地址换回老地址，那之后再按证据等级筛就只剩个位数了
+    # （2026-12-31 实测：后筛只有 2 台，registry 里明明有 360 条 fresh）。
+    try:
+        _fresh_rows = []
+        for _ch in merged:
+            _us = []
+            for _u in ([_ch.get("url")] + list(_ch.get("urls") or [])):
+                if _u and _u not in _us and provenance.tier(_u) in ("live", "fresh"):
+                    _us.append(_u)
+            if _us:
+                _fresh_rows.append((_ch, _us))
+        _fp = Path(config.output_dir) / "tv_fresh.m3u"
+        _n_url = sum(len(u) for _, u in _fresh_rows)
+        if _fresh_rows:
+            _out = [
+                '#EXTM3U x-tvg-url="https://itv.19860519.xyz/output/tv.xml.gz"',
+                '# Generated: ' + time.strftime("%Y-%m-%dT%H:%M:%S"),
+                '# Total channels: %d' % len(_fresh_rows),
+                '# NOTE: 本表只含本轮实测拉到流的地址，每轮随实测结果变化',
+                '',
+            ]
+            for _ch, _us in _fresh_rows:
+                for _u in _us:
+                    _out.append('#EXTINF:-1 group-title="✅ 本轮实测",' + str(_ch.get("name", "")))
+                    _out.append(_u)
+            _fp.write_text("\n".join(_out) + "\n", encoding="utf-8")
+            logger.info("🧪 本轮实测清单: %d 台 / %d 条 → tv_fresh.m3u" % (len(_fresh_rows), _n_url))
+        else:
+            if _fp.exists():
+                _fp.unlink()
+            logger.info("🧪 本轮实测清单: 0 台（本轮没有任何新证据）")
+        REPORT.set("fresh_channels", len(_fresh_rows))
+        REPORT.set("fresh_entries", _n_url)
+    except Exception as e:
+        logger.warning("本轮实测清单生成失败（不影响主清单）: %s" % e)
+
 
 
     # ===== 关键：直接让 Generator 做分类，不再预先调用 filter_and_order_by_demo =====

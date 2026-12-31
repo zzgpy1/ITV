@@ -298,7 +298,9 @@ class Generator:
             logger.warning(f"清晰度分档失败: {e}")
         # 3d) 本轮实测清单：只含 live/fresh 证据，每轮跟着实测结果变
         try:
-            self._generate_fresh_split(categorized, output_dir)
+            # 本轮实测清单改由 src/run.py 在「白名单发布/锁源复核」之前导出：
+            # 那之后 merged 已被换成人工核验的 51 台老地址，按证据等级筛只剩个位数。
+            pass
         except Exception as e:
             logger.warning(f"本轮实测清单生成失败: {e}")
         # 清理历史遗留的多余产物，避免旧文件一直被提交
@@ -332,6 +334,7 @@ class Generator:
             logger.warning(f"站点首页/体检报告生成失败: {e}")
 
     def _generate_fresh_split(self, categorized, output_dir) -> None:
+        # 注意：已不再从 generate_all 调用（顺序不对会漏掉绝大多数实测台）。保留仅备查。
         """只留本轮真拉到流（live/fresh）的台与源，单独出一份 tv_fresh.m3u。
 
         为什么单独出：成品里很大一部分地址是「沿用上一轮 / 历史种子」，
