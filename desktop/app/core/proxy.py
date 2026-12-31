@@ -13,9 +13,9 @@ import requests
 from .config import Settings
 
 EXT_RE = re.compile(r'URI="([^"]+)"')
-# 明显是纯音频的源：播出来只有声音没画面，列表里别挑它
+# 明呈是纯音频的源：播出来只有声音没画面，列表里别挑它
 AUDIO_URL_RE = re.compile(
-    r"(/audio/|/audio_|/audio-|audioonly|audio_only|/mp3/|\\.mp3|\\.aac|\\.m4a|\\.flac)", re.I)
+    r"(/audio/|/audio_|/audio-|audioonly|audio_only|/mp3/|[.](mp3|aac|m4a|flac))", re.I)
 
 
 class _Server(ThreadingHTTPServer):
