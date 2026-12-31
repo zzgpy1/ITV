@@ -307,6 +307,13 @@ class Catalog:
                 log.append(f"{path} 失败 {e}")
         self.refreshed_at = time.time()
         self.save()
+        # 顺带把频道的节目单顺序也拉下来，列表排序靠它
+        try:
+            from .order import refresh_demo
+            if refresh_demo(settings):
+                log.append("频道顺序 demo.txt 已更新")
+        except Exception as e:
+            log.append(f"demo.txt 失败 {e}")
         return "；".join(log)
 
     def fetch_all_source_urls(self, settings: Settings, progress=None) -> list[str]:
