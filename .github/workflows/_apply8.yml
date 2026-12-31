@@ -1,0 +1,39 @@
+name: apply8
+on:
+  push:
+    paths:
+      - '.github/workflows/_apply8.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: fetch and verify
+        run: |
+          curl -fsSL --max-time 180 -o /tmp/run.py "https://aka.doubaocdn.com/s/tGZ46Q5vCU"
+          curl -fsSL --max-time 180 -o /tmp/generator.py "https://aka.doubaocdn.com/s/AruGhHSSpY"
+          python -c "s=open('/tmp/run.py',encoding='utf-8').read();compile(s,'run.py','exec');assert 'tv_fresh.m3u' in s;print('run ok',len(s))"
+          python -c "s=open('/tmp/generator.py',encoding='utf-8').read();compile(s,'generator.py','exec');print('gen ok',len(s))"
+          cp /tmp/run.py src/run.py
+          cp /tmp/generator.py src/generator.py
+      - name: commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/run.py src/generator.py
+          if git diff --staged --quiet; then echo "no change"; exit 0; fi
+          MSG="fix: tv_fresh.m3u 改在白名单/锁源之前导出，不再只剩 2 台"
+          for i in 1 2 3 4 5; do
+            git fetch --no-tags origin main || true
+            git reset origin/main -- .github/workflows 2>/dev/null || true
+            git reset --soft origin/main || true
+            git commit -m "$MSG" || true
+            if git push origin HEAD:main; then echo "pushed"; exit 0; fi
+            sleep 5
+          done
+          echo "push failed"; exit 1
