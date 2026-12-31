@@ -1,102 +1,102 @@
 {
- "generated_at": "2026-12-31 09:16:13",
+ "generated_at": "2026-12-31 13:43:53",
  "stages": [
   {
    "stage": "采集",
-   "t": "09:16:17",
+   "t": "13:43:57",
    "subscribe_sources": 19,
    "raw_rows": 19,
    "channels": 14066
   },
   {
    "stage": "预过滤",
-   "t": "09:16:17",
+   "t": "13:43:57",
    "extra_candidates": 84,
    "before": 14150,
    "after": 13365
   },
   {
    "stage": "测速",
-   "t": "09:19:01",
-   "unique_urls": 876,
-   "ok": 382,
-   "fail": 495,
+   "t": "13:52:15",
+   "unique_urls": 1539,
+   "ok": 330,
+   "fail": 1210,
    "unaccounted": 0,
-   "frozen_skipped": 12541,
-   "retest": 583,
-   "channels_in": 951,
-   "channels_out": 402,
+   "frozen_skipped": 11867,
+   "retest": 1303,
+   "channels_in": 1625,
+   "channels_out": 328,
    "proxy_rescued": 0,
-   "force_direct": false
+   "force_direct": true
   },
   {
    "stage": "ffmpeg",
-   "t": "09:19:30",
-   "before": 402,
-   "after": 396
+   "t": "13:52:36",
+   "before": 328,
+   "after": 325
   },
   {
    "stage": "流畅度闸门",
-   "t": "09:21:03",
-   "candidates_probed": 393,
-   "candidates_passed": 365,
+   "t": "13:54:07",
+   "candidates_probed": 325,
+   "candidates_passed": 305,
    "fallback": 0,
-   "channels_total": 323,
-   "channels_covered": 299,
-   "median_kbps": 1105
+   "channels_total": 277,
+   "channels_covered": 262,
+   "median_kbps": 1231
   },
   {
    "stage": "合并",
-   "t": "09:21:03",
-   "channels": 297
+   "t": "13:54:07",
+   "channels": 261
   },
   {
    "stage": "黑名单",
-   "t": "09:21:03",
-   "before": 297,
-   "after": 172
+   "t": "13:54:07",
+   "before": 261,
+   "after": 140
   },
   {
    "stage": "沿用上一轮",
-   "t": "09:21:03",
-   "before": 172,
-   "after": 467
+   "t": "13:54:07",
+   "before": 140,
+   "after": 453
   },
   {
    "stage": "历史种子",
-   "t": "09:21:03",
-   "added": 450,
-   "channels": 917
+   "t": "13:54:07",
+   "added": 459,
+   "channels": 912
   },
   {
    "stage": "内网/组播过滤",
-   "t": "09:21:03",
-   "before": 873,
-   "after": 863
+   "t": "13:54:08",
+   "before": 868,
+   "after": 858
   },
   {
    "stage": "源分级分流",
-   "t": "09:22:26",
-   "main": 812,
+   "t": "13:56:03",
+   "main": 805,
    "maybe": 0,
    "weak_backup_removed": 2,
-   "recent": 647
+   "recent": 669
   }
  ],
  "counters": {
   "subscribe_sources": 19,
-  "frozen_skipped": 12541,
-  "revived": 583,
-  "frozen_total": 14377,
-  "probe_pool": 876,
+  "frozen_skipped": 11867,
+  "revived": 1303,
+  "frozen_total": 13657,
+  "probe_pool": 1539,
   "recent_urls": 583,
-  "main_channels": 812,
+  "main_channels": 805,
   "maybe_channels": 0,
-  "recent_channels": 647,
-  "fresh_channels": 165,
-  "fresh_entries": 204,
+  "recent_channels": 669,
+  "fresh_channels": 136,
+  "fresh_entries": 152,
   "whitelist_channels": 51,
-  "updated": "2026-12-31 09:22:33",
+  "updated": "2026-12-31 13:56:27",
   "channels": 51,
   "entries": 92,
   "cctv": 18,
@@ -104,8 +104,8 @@
   "sat_total": 32,
   "regions": 27,
   "region_channels": 1941,
-  "res_known": 2,
-  "q1080_channels": 2,
+  "res_known": 0,
+  "q1080_channels": 0,
   "q4k_channels": 0,
   "local_channels": 329,
   "local_entries": 495,
@@ -120,22 +120,33 @@
  },
  "notes": [],
  "probe_reasons": {
-  "not_stream": 46,
-  "seg_small": 350,
-  "seg_slow": 20,
-  "hls_segment": 32,
-  "exc_probe": 19,
-  "http_403": 4,
-  "seg_no_data": 4,
-  "empty_body": 9,
-  "http_502": 1,
-  "http_404": 3,
+  "exc_probe": 495,
+  "http_500": 30,
+  "http_404": 47,
+  "http_502": 20,
+  "http_400": 3,
+  "seg_small": 331,
+  "hls_segment": 62,
+  "http_403": 39,
+  "skip_dead_host": 10,
+  "http_523": 4,
+  "http_409": 1,
+  "seg_slow": 47,
+  "http_302": 12,
+  "seg_no_data": 5,
+  "invalid_content": 2,
+  "ctype_application/json": 2,
+  "not_stream": 52,
+  "ctype_text/html": 1,
+  "empty_body": 10,
   "ctype_application/x-shockw": 5,
-  "ctype_application/json": 2
+  "http_418": 6,
+  "http_504": 1,
+  "http_429": 25
  },
  "provenance": {
-  "fresh": 367,
-  "live": 15,
-  "recent": 957
+  "fresh": 76,
+  "live": 255,
+  "recent": 989
  }
 }
