@@ -15,6 +15,10 @@ on:
         required: false
         default: false
         type: boolean
+  # 改这个文件就自动跑一轮，省得改完等定时任务。
+  push:
+    paths:
+      - '.github/workflows/update_iptv.yml'
 
 permissions:
   contents: write
@@ -40,8 +44,8 @@ jobs:
           # 那样一排队就会落后一整个 commit，产物基线与远端对不上
           ref: main
           # 全量历史：原来是 fetch-depth: 1（浅克隆），推送前 git fetch --depth=1
-          # 后再 reset --soft 会因浅边界不是公共祖先而推成 non-fast-forward，
-          # 重试多少次都一样被拒（实测一轮白跑）。
+          # 后 reset --soft 会因浅边界不是公共祖先而推成 non-fast-forward，
+          # 重试多少次都一样被拒（实测 2026-12-31 那轮就白跑了）。
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
