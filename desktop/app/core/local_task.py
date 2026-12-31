@@ -105,10 +105,15 @@ def prune(cat: Catalog) -> tuple[int, int]:
 
 
 def pick_best(cat: Catalog, per_channel: int = 3) -> None:
+    """每台留最好的几条源，但不清空——测过的源留在库里，方便下次直接复用"""
     for ch in cat.channels.values():
         ch.sources.sort(key=lambda s: (0 if s.status == "ok" else 1, -s.kbps))
         ok = [s for s in ch.sources if s.status == "ok"]
-        ch.sources = ok[:per_channel]
+        if ok:
+            ch.sources = ok[:per_channel]
+        else:
+            # 一条都没通过闸门时留最多 2 条待复测，别把台变成空壳
+            ch.sources = ch.sources[:2]
 
 
 def export(cat: Catalog, name: str = "tv_local") -> tuple[str, str]:
@@ -138,6 +143,15 @@ def export(cat: Catalog, name: str = "tv_local") -> tuple[str, str]:
             for s in ch.sources:
                 if s.status == "ok":
                     f.write(f"{ch.name},{s.url}\n")
+
+    # 一条可用源都没有的台，单独列一份清单，方便拿去补订阅源
+    miss_path = os.path.join(OUT_DIR, f"{name}_缺源台.txt")
+    dead = sorted(c.name for c in cat.channels.values() if c.ok_count == 0)
+    with open(miss_path, "w", encoding="utf-8") as f:
+        f.write(f"# 本地检测后一条可用源都没有的台（共 {len(dead)} 个）\n")
+        f.write(f"# 生成时间 {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+        for n in dead:
+            f.write(n + "\n")
     return m3u_path, txt_path
 
 

@@ -39,6 +39,61 @@ def guess_group(name: str) -> str:
     return "其它"
 
 
+# ---------- 台名归一 ----------
+
+_CCTV_RE = re.compile(r"(?i)\bcctv[\s\-_]*(\d{1,2})\s*(\+|plus|p)?")
+_CETV_RE = re.compile(r"(?i)\bcetv[\s\-_]*(\d)")
+# 央视台名后面常跟一串中文后缀（CCTV-3综艺、CCTV-16奥林匹克…），归一时一并去掉
+_CCTV_SUFFIX = re.compile(r"^(CCTV-\d+[+]?)[\s\u4e00-\u9fa5]+$")
+# 「中国教育1台」「中央5台」这类写法统一成标准 id
+_CETV_CN = re.compile(r"^中国教育\s*(\d)\s*台?$")
+_CCTV_CN = re.compile(r"^中央\s*(\d+)\s*台?$")
+
+# 明显不是电视频道的东西：更新时间戳、纯数字、点播合集、试看测试项
+JUNK_RE = re.compile(
+    r"(^\d{4}[-/年]\d{1,2}[-/月]\d{1,2})"          # 2026-08-27 14:06:22
+    r"|^(更新时间|更新日期|更新|生成时间|最后更新)"
+    r"|^[\d\s:：\-\.]+$"                            # 纯数字 / 纯时间
+    r"|(DJ|慢摇|串烧|神曲|情歌|舞曲|小品|相声|合集|精选集)"
+    r"|(试看|测试源|测试频道|测速|空频道)")
+
+
+def normalize_name(name: str) -> str:
+    """台名归一：去空白与符号差异、统一 CCTV/CETV 写法，让同一台归到一个桶里"""
+    n = GROUP_EMOJI.sub("", name or "").strip()
+    if not n:
+        return ""
+    n = (n.replace("（", "(").replace("）", ")")
+          .replace("＋", "+").replace("　", " ")
+          .replace("｜", "|").replace("／", "/"))
+    n = re.sub(r"\s+", " ", n).strip()
+
+    def _cctv(m):
+        num = int(m.group(1))
+        plus = "+" if (m.group(2) or "").lower() in ("+", "plus", "p") else ""
+        return f"CCTV-{num}{plus}"
+
+    n = _CCTV_RE.sub(_cctv, n)
+    n = _CETV_RE.sub(lambda m: f"CETV-{int(m.group(1))}", n)
+    m = _CCTV_CN.match(n)
+    if m:
+        n = f"CCTV-{int(m.group(1))}"
+    m = _CETV_CN.match(n)
+    if m:
+        n = f"CETV-{int(m.group(1))}"
+    m = _CCTV_SUFFIX.match(n)
+    if m:
+        n = m.group(1)
+    return n
+
+
+def is_junk_name(name: str) -> bool:
+    n = (name or "").strip()
+    if len(n) < 2:
+        return True
+    return bool(JUNK_RE.search(n))
+
+
 @dataclass
 class Source:
     url: str
@@ -132,7 +187,9 @@ class Catalog:
         tag = tag.strip()
         if not url.lower().startswith(("http://", "https://", "rtp://", "rtsp://")):
             return False
-        key = name.strip()
+        key = normalize_name(name)
+        if not key or is_junk_name(key):
+            return False
         ch = self.channels.get(key)
         if ch is None:
             ch = Channel(name=key,
@@ -195,7 +252,33 @@ class Catalog:
                 c.channels[ch.name] = ch
         except Exception:
             pass
+        # 老数据校正：台名归一合并（CCTV1 / CCTV-1 归成一个）+ 丢掉空壳台与垃圾台名
+        c.compact()
         return c
+
+    def compact(self) -> None:
+        """就地整理：按归一后的台名合并同台多写法，丢掉没有任何源的台"""
+        merged: dict[str, Channel] = {}
+        for ch in self.channels.values():
+            key = normalize_name(ch.name)
+            if not key or is_junk_name(key):
+                continue
+            tgt = merged.get(key)
+            if tgt is None:
+                ch.name = key
+                if not ch.group or ch.group == "其它":
+                    ch.group = guess_group(key)
+                merged[key] = ch
+                continue
+            if not tgt.tvg_id and ch.tvg_id:
+                tgt.tvg_id = ch.tvg_id
+            known = {s.url for s in tgt.sources}
+            for s in ch.sources:
+                if s.url in known:
+                    continue
+                known.add(s.url)
+                tgt.sources.append(s)
+        self.channels = {k: v for k, v in merged.items() if v.sources}
 
     # ---------- 拉取 ----------
     def refresh_from_site(self, settings: Settings, progress=None) -> str:
@@ -225,3 +308,7 @@ class Catalog:
         self.refreshed_at = time.time()
         self.save()
         return "；".join(log)
+
+    def fetch_all_source_urls(self, settings: Settings, progress=None) -> list[str]:
+        """本地全量采集：从 ITV 的订阅源列表里抓所有地址"""
+        return []
