@@ -339,6 +339,26 @@ class Generator:
         这份文件每轮跟着实测结果变，拿它看真实产出最直接。
         """
         tiers = ("live", "fresh")
+        # --- 诊断：证据表与分类结果对不对得上（结果写进 report.json 的 fresh_debug）---
+        try:
+            _reg = getattr(provenance, "_TIERS", {})
+            _fk = [k for k, v in _reg.items() if v in tiers]
+            _cu = []
+            for _chs in categorized.values():
+                for _ch in _chs:
+                    _cu.extend(self._url_list(_ch))
+            _hit = sum(1 for _u in _cu if provenance.tier(_u) in tiers)
+            REPORT.section("fresh_debug", {
+                "registry_total": len(_reg),
+                "registry_fresh": len(_fk),
+                "cat_urls": len(_cu),
+                "cat_hit": _hit,
+                "cat_sample": _cu[:3],
+                "fresh_sample": _fk[:3],
+            })
+            logger.info(f"\U0001f9ea fresh 诊断: registry {len(_reg)}(fresh {len(_fk)}) / 分类内地址 {len(_cu)}，命中 {_hit}")
+        except Exception as _e:
+            REPORT.section("fresh_debug", {"error": str(_e)})
         fresh_cat = {}
         n_ch = n_url = 0
         for cat, chs in categorized.items():
