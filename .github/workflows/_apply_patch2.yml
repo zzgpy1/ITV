@@ -1,0 +1,78 @@
+name: 应用补丁二期（只改 py，跑完自删由外部处理）
+
+on:
+  push:
+    paths:
+      - '.github/workflows/_apply_patch2.yml'
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: 下载改好的 python
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o src/generator.py "https://aka.doubaocdn.com/s/dY922WSlVs"
+          curl -fsSL --retry 3 -o src/site.py "https://aka.doubaocdn.com/s/oWtvn2gll5"
+          curl -fsSL --retry 3 -o src/carryover.py "https://aka.doubaocdn.com/s/achqoSLADm"
+          curl -fsSL --retry 3 -o tools/seed_age_check.py "https://aka.doubaocdn.com/s/fTBnlUerOD"
+          echo '--- 体积 ---'
+          wc -c src/generator.py src/site.py src/carryover.py tools/seed_age_check.py
+          echo '--- 关键点计数 ---'
+          grep -c '_generate_fresh_split' src/generator.py
+          grep -c 'fresh_channels' src/site.py
+          grep -c 'SEED_STALE_DAYS' src/carryover.py
+
+      - name: 语法校验
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import pathlib
+          for p in ['src/generator.py', 'src/site.py', 'src/carryover.py', 'tools/seed_age_check.py']:
+              compile(pathlib.Path(p).read_text(encoding='utf-8'), p, 'exec')
+              print('OK', p)
+          PY
+
+      - name: 提交推送
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "没有改动，跳过"
+            exit 0
+          fi
+          git commit -m "结果可见化：新增 tv_fresh.m3u 与首页本轮实测提示；种子过期不再自动续命，补入降级为待验证"
+          for attempt in 1 2 3; do
+            git fetch --depth=1 origin main
+            git reset --soft origin/main
+            if ! git diff --staged --quiet; then
+              git commit -m "结果可见化：新增 tv_fresh.m3u 与首页本轮实测提示；种子过期不再自动续命，补入降级为待验证"
+            else
+              echo "无改动"
+              exit 0
+            fi
+            if git push origin main; then
+              echo "✅ 推送成功（第 ${attempt} 次）"
+              exit 0
+            fi
+            echo "⚠️ 被拒 ${attempt}/3"
+            sleep 5
+          done
+          echo "❌ 推送失败"
+          exit 1
+
+      - name: 立刻跑一轮验证
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run update_iptv.yml --ref main || echo "触发失败，等定时任务"
