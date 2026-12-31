@@ -16,7 +16,6 @@ on:
         default: false
         type: boolean
   # 改这个文件就自动跑一轮，省得改完等定时任务。
-  # 2026-12-31：本轮开始登记「测速+闸门通过的地址 → fresh」，先跑一轮看真实数字。
   push:
     paths:
       - '.github/workflows/update_iptv.yml'
