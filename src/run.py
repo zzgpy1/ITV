@@ -604,6 +604,18 @@ async def main():
 
     valid_channels = await apply_playback_gate(valid_channels)
 
+    # 本轮真通过「测速 + 流畅度闸门」的地址，统一登记成 fresh。
+    # 不登记的话 provenance 里只有 quality_gate 顺手标的少数 live，
+    # 结果「本轮到底测出了什么」在产物里根本看不出来（2026-12-31 实测只有 5 条）。
+    _fresh_marked = 0
+    for _ch in valid_channels:
+        _us = _ch.get("urls") or ([_ch["url"]] if _ch.get("url") else [])
+        for _u in _us:
+            if provenance.tier(_u) in ("unknown", "carried", "recent", "probe_only"):
+                provenance.mark(_u, "fresh")
+                _fresh_marked += 1
+    logger.info(f"🧾 本轮通过测速+闸门的地址登记为 fresh: {_fresh_marked} 条")
+
     logger.info(f"📊 通过流畅度: {len(valid_channels)}")
 
 
