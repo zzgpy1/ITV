@@ -118,15 +118,15 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
       <div class="stat"><b>380</b><span>总频道</span></div>
       <div class="stat"><b>587</b><span>可用源</span></div>
       <div class="stat"><b>27</b><span>分省包</span></div>
-      <div class="stat"><b>2027-01-01 14:29</b><span>生成时间</span></div>
+      <div class="stat"><b>2027-01-01 23:18</b><span>生成时间</span></div>
     </div>
-    <p style="margin:12px 0 0;font-size:13px;opacity:.72">本轮实测通过 86 台 / 94 条地址，其余为本轮没测到、沿用上一轮或历史种子的地址。</p>
+    <p style="margin:12px 0 0;font-size:13px;opacity:.72">本轮实测通过 185 台 / 224 条地址，其余为本轮没测到、沿用上一轮或历史种子的地址。</p>
   </section>
 
   <section class="sec">
     <p class="eyebrow">结果</p>
     <h2>完整结果</h2>
-    <p class="lead">云端实测通过的完整列表，测通的地址排在最前，每台可带多条备用源；央视 18/18、卫视 26/32，另含省市地方频道 329 台（已在同一个订阅地址里）。 其中 710 台本轮云端未探通，凭上一轮实测记录保留（标注「上轮验证」），下一次调度会重新实测。</p>
+    <p class="lead">云端实测通过的完整列表，测通的地址排在最前，每台可带多条备用源；央视 18/18、卫视 26/32，另含省市地方频道 329 台（已在同一个订阅地址里）。 其中 356 台本轮云端未探通，凭上一轮实测记录保留（标注「上轮验证」），下一次调度会重新实测。</p>
     <div class="grid c2">
       
       <article class="card">
@@ -188,7 +188,7 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
     <h2>按清晰度分档</h2>
     <p class="lead">主清单里同一个台常常挂着标清和 1080P 两条源。这两份只保留实测到对应清晰度的频道，
     适合只想要高清的大屏和盒子。清晰度取自流内的 RESOLUTION 与 ffprobe 探测，没探到的一律不进，宁缺不虚标。
-    本轮主清单有 1 台拿到分辨率，其中 1080P 及以上 1 台、4K 0 台。</p>
+    本轮主清单有 2 台拿到分辨率，其中 1080P 及以上 2 台、4K 0 台。</p>
     <div class="grid c2">
       
       <article class="card">
@@ -215,6 +215,36 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
     </div>
   </section>
 
+  <section class="sec">
+    <p class="eyebrow">待验证</p>
+    <h2>本轮没测到证据的频道</h2>
+    <p class="lead">这些台本轮既没测到、也没有上一轮记录托底（地址刚出现、或上一轮就没上线）。也可能是境外节点探不到、但在国内能播的省级源。
+    所以既不判死，也不冒充可用：单独成表，能播才算，播不了请回主列表。</p>
+    <div class="grid c2">
+      
+      <article class="card">
+        <header class="card-hd">
+          <h3>待验证播放列表</h3>
+          <span class="badge">待验证 M3U</span>
+        </header>
+        <p class="hint">未实测，请自行试播；客户端不支持时忽略即可</p>
+        <div class="addr"><code>../output/tv_maybe.m3u</code></div>
+        <p class="detail">2 台（不进主清单）</p>
+        <div class="acts"><button class="btn ghost" data-copy="../output/tv_maybe.m3u">复制链接</button><button class="btn" data-preview="../output/tv_maybe.m3u" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/tv_maybe.m3u" data-title="待验证播放列表">预览内容</button><a class="btn primary" href="../output/tv_maybe.m3u" download>下载文件</a></div>
+      </article>
+      
+      <article class="card">
+        <header class="card-hd">
+          <h3>待验证文本列表</h3>
+          <span class="badge">待验证 TXT</span>
+        </header>
+        <p class="hint">同上，一行一台的文本格式</p>
+        <div class="addr"><code>../output/tv_maybe.txt</code></div>
+        <p class="detail">2 台</p>
+        <div class="acts"><button class="btn ghost" data-copy="../output/tv_maybe.txt">复制链接</button><button class="btn" data-preview="../output/tv_maybe.txt" data-alt="https://cdn.jsdelivr.net/gh/zzgpy1/ITV@main/output/tv_maybe.txt" data-title="待验证文本列表">预览内容</button><a class="btn primary" href="../output/tv_maybe.txt" download>下载文件</a></div>
+      </article>
+    </div>
+  </section>
 
   <section class="sec">
     <p class="eyebrow">分省</p>
@@ -299,7 +329,7 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);
     </section>
 
   <footer>
-    <span>由 IPTV 智能整理 自动生成，北京时间 2027-01-01 14:29:10。</span>
+    <span>由 IPTV 智能整理 自动生成，北京时间 2027-01-01 23:18:16。</span>
     <span>频道与源每轮全量复测，连续 8 次失败的地址永久拉黑。</span>
   </footer>
 </div>
